@@ -206,11 +206,15 @@ def run_project_ui_scan(
     """Run deterministic text + layout scan across approved viewports and persist findings."""
     get_project_or_404(session, project_id)
     _env, allowed_origins, allowed_paths = _validate_scope(session, project_id, environment_id, url)
+    warn_pct, susp_pct, shut_pct = settings.effective_memory_thresholds()
     mem_snap = enforce_memory_safeguard(
         enabled=settings.memory_safeguards_enabled,
-        warn_pct=settings.memory_warn_pct,
-        suspend_pct=settings.memory_suspend_pct,
-        shutdown_pct=settings.memory_shutdown_pct,
+        warn_pct=warn_pct,
+        suspend_pct=susp_pct,
+        shutdown_pct=shut_pct,
+        enforce_emergency_cleanup=(
+            settings.environment_mode == "production" or settings.emergency_cleanup_enabled
+        ),
         on_shutdown=session_manager.stop_all,
     )
     targets = viewports or [(1440, 900)]
@@ -230,6 +234,9 @@ def run_project_ui_scan(
             allowed_paths=allowed_paths,
             viewports=targets,
             timeout_ms=settings.run_step_timeout_seconds * 1000,
+            mask_sensitive=settings.screenshot_mask_sensitive,
+            mask_selectors=settings.effective_screenshot_mask_selectors(),
+            mask_color=settings.screenshot_mask_color,
         )
     except ValueError as exc:
         raise PolicyDeniedError(str(exc), code="out_of_scope_redirect") from exc
@@ -353,6 +360,10 @@ def run_project_ui_scan(
                         "title": c.title,
                         "excerpt": c.excerpt,
                         "location": c.location,
+                        "element_selector": c.element_selector,
+                        "rationale": c.rationale,
+                        "expected": c.expected_hint,
+                        "confidence": c.confidence,
                         "fingerprint": c.fingerprint,
                         "suspected_severity": c.suspected_severity,
                     }
@@ -364,6 +375,10 @@ def run_project_ui_scan(
                         "title": c.title,
                         "actual": c.actual,
                         "viewport": c.viewport,
+                        "element_selector": c.element_selector,
+                        "rationale": c.rationale,
+                        "expected": c.expected_hint,
+                        "confidence": c.confidence,
                         "fingerprint": c.fingerprint,
                         "suspected_severity": c.suspected_severity,
                     }

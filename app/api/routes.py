@@ -171,10 +171,11 @@ def health_detail(
     disk = shutil.disk_usage(settings.resolved_data_dir)
     from app.policy.memory import get_memory_snapshot
 
+    warn_pct, susp_pct, shut_pct = settings.effective_memory_thresholds()
     mem_snap = get_memory_snapshot(
-        warn_pct=settings.memory_warn_pct,
-        suspend_pct=settings.memory_suspend_pct,
-        shutdown_pct=settings.memory_shutdown_pct,
+        warn_pct=warn_pct,
+        suspend_pct=susp_pct,
+        shutdown_pct=shut_pct,
     )
     last_job = session.execute(
         select(Job).where(Job.heartbeat_at.is_not(None)).order_by(Job.heartbeat_at.desc()).limit(1)
@@ -185,7 +186,11 @@ def health_detail(
             "db_integrity_ok": check_db_integrity(session),
             "db_migration": get_migration_revision(session) or "untracked",
             "disk_free_gb": round(disk.free / (1024**3), 2),
-            "memory": mem_snap.to_dict(),
+            "memory": {
+                **mem_snap.to_dict(),
+                "profile": settings.effective_memory_profile_spec(),
+            },
+            "screenshot_mask_sensitive": settings.screenshot_mask_sensitive,
             "ollama": {
                 "provider": ai_health.provider,
                 "reachable": ai_health.reachable,
@@ -234,6 +239,9 @@ def get_preferences(
                 if tz_row
                 else settings.app_timezone
             ),
+            "memory_profile": settings.effective_memory_profile_spec(),
+            "screenshot_mask_sensitive": settings.screenshot_mask_sensitive,
+            "screenshot_mask_selectors": settings.effective_screenshot_mask_selectors(),
             "capabilities": settings.capabilities(),
         },
         request,

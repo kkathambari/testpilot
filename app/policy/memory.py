@@ -246,10 +246,16 @@ def enforce_memory_safeguard(
     warn_pct: int = 85,
     suspend_pct: int = 90,
     shutdown_pct: int = 95,
+    enforce_emergency_cleanup: bool = True,
     telemetry_override: dict[str, Any] | None = None,
     on_shutdown: Callable[[], None] | None = None,
 ) -> MemorySnapshot:
-    """Enforce configured RAM thresholds; returns snapshot or raises TooManyJobsError (429)."""
+    """Enforce configured RAM thresholds; returns snapshot or raises TooManyJobsError (429).
+
+    Emergency cleanup at ``>= shutdown_pct`` runs unconditionally when
+    ``enforce_emergency_cleanup=True`` (the production default), even if non-emergency
+    warning/suspend safeguards are disabled.
+    """
     from app.domain.enums import TooManyJobsError
 
     snap = get_memory_snapshot(
@@ -258,12 +264,12 @@ def enforce_memory_safeguard(
         shutdown_pct=shutdown_pct,
         telemetry_override=telemetry_override,
     )
-    if not enabled:
-        return snap
-    if snap.status == "shutdown":
+    if snap.status == "shutdown" and (enabled or enforce_emergency_cleanup):
         if on_shutdown is not None:
             on_shutdown()
         raise TooManyJobsError(snap.message, code="memory_shutdown")
+    if not enabled:
+        return snap
     if snap.status == "suspend":
         raise TooManyJobsError(snap.message, code="memory_suspended")
     return snap

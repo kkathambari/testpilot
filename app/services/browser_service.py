@@ -217,7 +217,14 @@ def capture_live_session_page(
 ) -> dict[str, Any]:
     bs, live = _require_live_session(session, project_id, session_id)
     try:
-        inventory, screenshot_bytes, events = live.call("capture_current")
+        inventory, screenshot_bytes, events = live.call(
+            "capture_current",
+            {
+                "mask_sensitive": settings.screenshot_mask_sensitive,
+                "mask_selectors": settings.effective_screenshot_mask_selectors(),
+                "mask_color": settings.screenshot_mask_color,
+            },
+        )
     except ValueError as exc:
         raise PolicyDeniedError(str(exc), code="out_of_scope_url") from exc
 
@@ -263,16 +270,27 @@ def scan_live_session_page(
     from app.inspections.text_rules import run_text_rules
     from app.inspections.ui_rules import run_layout_rules
 
+    warn_pct, susp_pct, shut_pct = settings.effective_memory_thresholds()
     mem_snap = enforce_memory_safeguard(
         enabled=settings.memory_safeguards_enabled,
-        warn_pct=settings.memory_warn_pct,
-        suspend_pct=settings.memory_suspend_pct,
-        shutdown_pct=settings.memory_shutdown_pct,
+        warn_pct=warn_pct,
+        suspend_pct=susp_pct,
+        shutdown_pct=shut_pct,
+        enforce_emergency_cleanup=(
+            settings.environment_mode == "production" or settings.emergency_cleanup_enabled
+        ),
         on_shutdown=session_manager.stop_all,
     )
     bs, live = _require_live_session(session, project_id, session_id)
     try:
-        raw = live.call("scan_current")
+        raw = live.call(
+            "scan_current",
+            {
+                "mask_sensitive": settings.screenshot_mask_sensitive,
+                "mask_selectors": settings.effective_screenshot_mask_selectors(),
+                "mask_color": settings.screenshot_mask_color,
+            },
+        )
     except ValueError as exc:
         raise PolicyDeniedError(str(exc), code="out_of_scope_url") from exc
 
@@ -469,6 +487,9 @@ def capture_session_checkpoint(
             viewport_height=bs.viewport_height,
             timeout_ms=settings.run_step_timeout_seconds * 1000,
             headless=headless,
+            mask_sensitive=settings.screenshot_mask_sensitive,
+            mask_selectors=settings.effective_screenshot_mask_selectors(),
+            mask_color=settings.screenshot_mask_color,
         )
     except ValueError as exc:
         raise PolicyDeniedError(str(exc), code="out_of_scope_redirect") from exc
@@ -801,6 +822,9 @@ def execute_approved_workflow(
         run_timeout_s=float(settings.run_timeout_seconds),
         headless=headless,
         secrets=secrets,
+        mask_sensitive=settings.screenshot_mask_sensitive,
+        mask_selectors=settings.effective_screenshot_mask_selectors(),
+        mask_color=settings.screenshot_mask_color,
     )
 
     saved_steps: list[dict[str, Any]] = []

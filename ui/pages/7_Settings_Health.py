@@ -35,6 +35,14 @@ if mem:
     m3.metric("Chromium RSS", f"{mem.get('chromium_rss_mb', 0)} MB ({mem.get('chromium_procs', 0)} procs)")
     m4.metric("Safeguard Status", str(mem.get("status", "ok")).upper())
     st.caption(mem.get("message", ""))
+    prof = mem.get("profile", {})
+    if prof:
+        st.caption(
+            f"**Operating Profile:** `{prof.get('profile', 'standard')}` · "
+            f"**Thresholds:** warn `{prof.get('warn_pct')}%` / suspend `{prof.get('suspend_pct')}%` / shutdown `{prof.get('shutdown_pct')}%` · "
+            f"**Emergency Cleanup:** `{'ENFORCED' if prof.get('emergency_cleanup_enforced') else 'OFF'}` · "
+            f"**Screenshot Masking:** `{'ON' if health.get('screenshot_mask_sensitive', True) else 'OFF'}`"
+        )
 
 st.divider()
 ollama = health.get("ollama", {})

@@ -14,6 +14,36 @@ from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 from pydantic import Field, field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
+from app.runners.screenshot_privacy import DEFAULT_SENSITIVE_SELECTORS
+
+# Named low-memory operating profiles for 8 GB Windows laptops
+MEMORY_PROFILES: dict[str, dict[str, int]] = {
+    "standard": {
+        "warn_pct": 85,
+        "suspend_pct": 90,
+        "shutdown_pct": 95,
+        "ai_context_tokens": 2048,
+        "ai_case_batch": 2,
+        "idle_timeout_seconds": 300,
+    },
+    "low_memory": {
+        "warn_pct": 75,
+        "suspend_pct": 85,
+        "shutdown_pct": 92,
+        "ai_context_tokens": 1536,
+        "ai_case_batch": 1,
+        "idle_timeout_seconds": 120,
+    },
+    "ultra_low": {
+        "warn_pct": 70,
+        "suspend_pct": 80,
+        "shutdown_pct": 88,
+        "ai_context_tokens": 1024,
+        "ai_case_batch": 1,
+        "idle_timeout_seconds": 60,
+    },
+}
+
 
 def _is_loopback_host(host: str) -> bool:
     normalized = host.strip().lower().strip("[]")
@@ -63,14 +93,22 @@ class Settings(BaseSettings):
 
     # Worker, memory safeguard & automation limits (NFR-03, NFR-05; 8 GB Windows baseline)
     max_active_jobs: int = Field(default=1, ge=1, le=1)
+    environment_mode: Literal["production", "development", "test"] = Field(default="production")
+    memory_profile: Literal["standard", "low_memory", "ultra_low", "custom"] = Field(default="standard")
     memory_safeguards_enabled: bool = Field(default=True)
     memory_warn_pct: int = Field(default=85, ge=50, le=99)
     memory_suspend_pct: int = Field(default=90, ge=55, le=99)
     memory_shutdown_pct: int = Field(default=95, ge=60, le=100)
+    emergency_cleanup_enabled: bool = Field(default=True)
     job_lease_seconds: int = Field(default=240, ge=30, le=1800)
     run_step_timeout_seconds: int = Field(default=30, ge=5, le=300)
     run_timeout_seconds: int = Field(default=300, ge=30, le=1800)
     approval_ttl_minutes: int = Field(default=15, ge=1, le=60)
+
+    # Screenshot privacy masking (default ON; protects password/token/sensitive elements)
+    screenshot_mask_sensitive: bool = Field(default=True)
+    screenshot_mask_selectors: str = Field(default="")
+    screenshot_mask_color: str = Field(default="#1f2937", max_length=32)
 
     # Upload & retention limits (Section 11)
     max_upload_mb: int = Field(default=10, ge=1, le=50)
@@ -136,6 +174,47 @@ class Settings(BaseSettings):
                 "Telemetry and production execution are disabled in SRS v1.0 baseline."
             )
         return False
+
+    @field_validator("emergency_cleanup_enabled")
+    @classmethod
+    def enforce_emergency_cleanup_true(cls, v: bool) -> bool:
+        if not v:
+            raise ValueError(
+                "Emergency browser cleanup cannot be disabled in production."
+            )
+        return True
+
+    def effective_memory_thresholds(self) -> tuple[int, int, int]:
+        """Resolve (warn_pct, suspend_pct, shutdown_pct) from active memory_profile."""
+        if self.memory_profile in MEMORY_PROFILES:
+            prof = MEMORY_PROFILES[self.memory_profile]
+            return prof["warn_pct"], prof["suspend_pct"], prof["shutdown_pct"]
+        warn = min(self.memory_warn_pct, self.memory_suspend_pct - 1)
+        susp = min(self.memory_suspend_pct, self.memory_shutdown_pct - 1)
+        return warn, susp, self.memory_shutdown_pct
+
+    def effective_memory_profile_spec(self) -> dict[str, object]:
+        warn, susp, shut = self.effective_memory_thresholds()
+        prof = MEMORY_PROFILES.get(self.memory_profile)
+        return {
+            "profile": self.memory_profile,
+            "safeguards_enabled": self.memory_safeguards_enabled,
+            "emergency_cleanup_enforced": True
+            if self.environment_mode == "production"
+            else self.emergency_cleanup_enabled,
+            "warn_pct": warn,
+            "suspend_pct": susp,
+            "shutdown_pct": shut,
+            "ai_context_tokens": prof["ai_context_tokens"] if prof else self.ai_context_tokens,
+            "ai_case_batch": prof["ai_case_batch"] if prof else self.ai_case_batch,
+            "idle_timeout_seconds": prof["idle_timeout_seconds"] if prof else 300,
+        }
+
+    def effective_screenshot_mask_selectors(self) -> list[str]:
+        """Return configured comma-separated selectors or built-in sensitive field defaults."""
+        if self.screenshot_mask_selectors.strip():
+            return [s.strip() for s in self.screenshot_mask_selectors.split(",") if s.strip()]
+        return list(DEFAULT_SENSITIVE_SELECTORS)
 
     @property
     def resolved_data_dir(self) -> Path:
@@ -226,6 +305,12 @@ class Settings(BaseSettings):
             "ollama_model": self.ollama_model,
             "ai_case_batch": self.ai_case_batch,
             "ai_context_tokens": self.ai_context_tokens,
+            "memory_profile": self.memory_profile,
+            "memory_safeguards_enabled": self.memory_safeguards_enabled,
+            "emergency_cleanup_enforced": True
+            if self.environment_mode == "production"
+            else self.emergency_cleanup_enabled,
+            "screenshot_mask_sensitive": self.screenshot_mask_sensitive,
             "timezone": self.app_timezone,
         }
 

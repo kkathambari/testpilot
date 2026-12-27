@@ -8,6 +8,7 @@ from app.inspections.input_cases import FieldTestCase
 from app.runners.browser import _install_scope_guard
 from app.runners.contracts import ConsoleOrNetworkEvent
 from app.runners.policy_adapter import is_url_in_scope, sanitize_route
+from app.runners.screenshot_privacy import DEFAULT_MASK_COLOR, capture_masked_screenshot
 
 PHASE3_SCAN_SCRIPT = r"""() => {
   const isVisible = (el) => {
@@ -16,14 +17,72 @@ PHASE3_SCAN_SCRIPT = r"""() => {
     const r = el.getBoundingClientRect();
     return r.width > 0 && r.height > 0;
   };
+  const escAttr = (val) => String(val).replace(/\\/g, '\\\\').replace(/"/g, '\\"');
+  const isUnique = (sel) => {
+    try {
+      return document.querySelectorAll(sel).length === 1;
+    } catch (_e) {
+      return false;
+    }
+  };
+  const safeClasses = (el) => {
+    if (!el.classList || !el.classList.length) return [];
+    const out = [];
+    for (const c of Array.from(el.classList)) {
+      if (c && /^[a-zA-Z_-][a-zA-Z0-9_-]*$/.test(c)) out.push(c);
+      if (out.length >= 2) break;
+    }
+    return out;
+  };
+  const nthOfType = (el) => {
+    if (!el.parentElement) return '';
+    const sameTag = Array.from(el.parentElement.children).filter(ch => ch.tagName === el.tagName);
+    if (sameTag.length <= 1) return '';
+    return `:nth-of-type(${sameTag.indexOf(el) + 1})`;
+  };
   const cssSelector = (el) => {
+    if (!el || !el.tagName) return '';
     const tag = el.tagName.toLowerCase();
-    if (el.id) return `${tag}#${el.id}`;
+    if (el.id) {
+      const idSel = `${tag}#${CSS.escape(el.id)}`;
+      if (isUnique(idSel)) return idSel;
+    }
     const tid = el.getAttribute('data-testid');
-    if (tid) return `[data-testid="${tid}"]`;
+    if (tid) {
+      const tidSel = `[data-testid="${escAttr(tid)}"]`;
+      if (isUnique(tidSel)) return tidSel;
+    }
     const name = el.getAttribute('name');
-    if (name) return `${tag}[name="${name}"]`;
-    return tag;
+    if (name) {
+      const nameSel = `${tag}[name="${escAttr(name)}"]`;
+      if (isUnique(nameSel)) return nameSel;
+    }
+    const classes = safeClasses(el);
+    if (classes.length) {
+      const clsSel = `${tag}.${classes.map(c => CSS.escape(c)).join('.')}`;
+      if (isUnique(clsSel)) return clsSel;
+    }
+    // Build a minimal unique ancestor path (up to 4 levels)
+    const parts = [];
+    let cur = el;
+    for (let depth = 0; cur && cur.nodeType === 1 && cur !== document.body && cur !== document.documentElement && depth < 5; depth++) {
+      const cTag = cur.tagName.toLowerCase();
+      if (cur.id) {
+        const anchor = `${cTag}#${CSS.escape(cur.id)}`;
+        parts.unshift(anchor);
+        const cand = parts.join(' > ');
+        if (isUnique(cand)) return cand;
+      } else {
+        const cCls = safeClasses(cur);
+        const base = cCls.length ? `${cTag}.${cCls.map(c => CSS.escape(c)).join('.')}` : cTag;
+        const seg = isUnique(base) ? base : `${base}${nthOfType(cur)}`;
+        parts.unshift(seg);
+        const cand = parts.join(' > ');
+        if (isUnique(cand)) return cand;
+      }
+      cur = cur.parentElement;
+    }
+    return parts.length ? parts.join(' > ') : tag;
   };
   const labelFor = (el) => {
     const aria = el.getAttribute('aria-label');
@@ -179,6 +238,9 @@ def run_ui_scan(
     allowed_paths: list[str] | None = None,
     viewports: list[tuple[int, int]] | None = None,
     timeout_ms: int = 30_000,
+    mask_sensitive: bool = True,
+    mask_selectors: list[str] | None = None,
+    mask_color: str = DEFAULT_MASK_COLOR,
 ) -> list[dict[str, Any]]:
     """Run read-only text + layout scan across one or more approved viewports."""
     if not is_url_in_scope(url, allowed_origins=allowed_origins, allowed_paths=allowed_paths):
@@ -211,7 +273,14 @@ def run_ui_scan(
                     page.goto(url, wait_until="load", timeout=timeout_ms)
                     page.wait_for_timeout(200)
                     raw = page.evaluate(PHASE3_SCAN_SCRIPT)
-                    shot = page.screenshot(type="png", full_page=True, timeout=timeout_ms)
+                    shot, masked_count = capture_masked_screenshot(
+                        page,
+                        mask_enabled=mask_sensitive,
+                        selectors=mask_selectors,
+                        full_page=True,
+                        timeout_ms=timeout_ms,
+                        mask_color=mask_color,
+                    )
                     results.append(
                         {
                             "route": sanitize_route(page.url),
@@ -220,6 +289,7 @@ def run_ui_scan(
                             "text_items": raw.get("text_items", []),
                             "layout": raw.get("layout", {}),
                             "screenshot_bytes": shot,
+                            "masked_elements_count": masked_count,
                         }
                     )
                 finally:

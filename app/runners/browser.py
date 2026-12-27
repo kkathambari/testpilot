@@ -26,6 +26,7 @@ from app.runners.contracts import (
     WorkflowRunResult,
 )
 from app.runners.policy_adapter import is_url_in_scope, sanitize_route
+from app.runners.screenshot_privacy import DEFAULT_MASK_COLOR, capture_masked_screenshot
 
 
 def check_playwright_available() -> tuple[bool, str]:
@@ -145,6 +146,9 @@ def capture_page_snapshot(
     viewport_height: int = 900,
     timeout_ms: int = 30_000,
     headless: bool = True,
+    mask_sensitive: bool = True,
+    mask_selectors: list[str] | None = None,
+    mask_color: str = DEFAULT_MASK_COLOR,
 ) -> tuple[dict[str, Any], bytes, list[ConsoleOrNetworkEvent]]:
     """Open an isolated ephemeral Chromium context, capture one approved page, and close cleanly."""
     if not is_url_in_scope(url, allowed_origins=allowed_origins, allowed_paths=allowed_paths):
@@ -180,7 +184,14 @@ def capture_page_snapshot(
             raw_inv = page.evaluate(READ_ONLY_INSPECT_SCRIPT)
             inventory = summarize_inventory(raw_inv)
             inventory["sanitized_url"] = sanitize_route(page.url)
-            screenshot = page.screenshot(type="png", full_page=True, timeout=timeout_ms)
+            screenshot, _masked = capture_masked_screenshot(
+                page,
+                mask_enabled=mask_sensitive,
+                selectors=mask_selectors,
+                full_page=True,
+                timeout_ms=timeout_ms,
+                mask_color=mask_color,
+            )
             return inventory, screenshot, events
         finally:
             context.close()
@@ -405,6 +416,9 @@ def run_workflow_plan(
     headless: bool = True,
     secrets: dict[str, str] | None = None,
     cancel_check: Callable[[], bool] | None = None,
+    mask_sensitive: bool = True,
+    mask_selectors: list[str] | None = None,
+    mask_color: str = DEFAULT_MASK_COLOR,
 ) -> WorkflowRunResult:
     """Execute an approved typed ActionPlan inside a fresh isolated Chromium context."""
     from playwright.sync_api import sync_playwright
@@ -463,7 +477,14 @@ def run_workflow_plan(
                 res.step_index = idx
                 if res.status in {"fail", "blocked"}:
                     try:
-                        res.screenshot_bytes = page.screenshot(type="png", timeout=10_000)
+                        res.screenshot_bytes, _masked = capture_masked_screenshot(
+                            page,
+                            mask_enabled=mask_sensitive,
+                            selectors=mask_selectors,
+                            full_page=False,
+                            timeout_ms=10_000,
+                            mask_color=mask_color,
+                        )
                     except Exception:
                         res.screenshot_bytes = None
                 step_results.append(res)

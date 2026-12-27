@@ -30,6 +30,7 @@ from app.runners.browser import _attach_listeners, _install_scope_guard
 from app.runners.browser_inspect import READ_ONLY_INSPECT_SCRIPT, summarize_inventory
 from app.runners.contracts import ConsoleOrNetworkEvent
 from app.runners.policy_adapter import is_url_in_scope, sanitize_route
+from app.runners.screenshot_privacy import DEFAULT_MASK_COLOR, capture_masked_screenshot
 from app.runners.ui_runner import PHASE3_SCAN_SCRIPT
 
 
@@ -173,9 +174,17 @@ class PersistentBrowserSession:
                         raw_inv = page.evaluate(READ_ONLY_INSPECT_SCRIPT)
                         inv = summarize_inventory(raw_inv)
                         inv["sanitized_url"] = self.current_url
-                        shot = page.screenshot(type="png", full_page=True, timeout=30_000)
+                        shot, masked_count = capture_masked_screenshot(
+                            page,
+                            mask_enabled=bool(cmd.payload.get("mask_sensitive", True)),
+                            selectors=cmd.payload.get("mask_selectors"),
+                            full_page=True,
+                            timeout_ms=30_000,
+                            mask_color=str(cmd.payload.get("mask_color") or DEFAULT_MASK_COLOR),
+                        )
                         ev_slice = list(self.events)
                         self.events.clear()
+                        inv["masked_elements_count"] = masked_count
                         cmd.reply.put((True, (inv, shot, ev_slice)))
                     elif cmd.action == "scan_current":
                         if not is_url_in_scope(
@@ -183,7 +192,14 @@ class PersistentBrowserSession:
                         ):
                             raise ValueError("Current page is outside the approved environment scope.")
                         raw_scan = page.evaluate(PHASE3_SCAN_SCRIPT)
-                        shot = page.screenshot(type="png", full_page=True, timeout=30_000)
+                        shot, masked_count = capture_masked_screenshot(
+                            page,
+                            mask_enabled=bool(cmd.payload.get("mask_sensitive", True)),
+                            selectors=cmd.payload.get("mask_selectors"),
+                            full_page=True,
+                            timeout_ms=30_000,
+                            mask_color=str(cmd.payload.get("mask_color") or DEFAULT_MASK_COLOR),
+                        )
                         cmd.reply.put(
                             (
                                 True,
@@ -194,6 +210,7 @@ class PersistentBrowserSession:
                                     "text_items": raw_scan.get("text_items", []),
                                     "layout": raw_scan.get("layout", {}),
                                     "screenshot_bytes": shot,
+                                    "masked_elements_count": masked_count,
                                 },
                             )
                         )

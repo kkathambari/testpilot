@@ -1,0 +1,84 @@
+{
+  "executed_at_utc": "2026-12-27T15:32:03.558465+00:00",
+  "original_frozen_overall": {
+    "tp": 25,
+    "fp": 0,
+    "fn": 1,
+    "tn": 8,
+    "precision_pct": 100.0,
+    "recall_pct": 96.2,
+    "f1_pct": 98.1
+  },
+  "rules_sha256": {
+    "app/inspections/__init__.py": "8f836a2583fcca9095d052cc9220b4b47f6887c5600ef5cbfefa2b314ad65068",
+    "app/inspections/api_assertions.py": "ef191edfda99b795168e20999133c8e8afbf1deb4b5e034fd9069196e5dce8b2",
+    "app/inspections/input_cases.py": "1eb476ff0be653d2a07a846413f7691291426a22cd69abbdfc70f5bb85b07cfb",
+    "app/inspections/text_rules.py": "8d36836ed334672c36efdcc6355ef2b7676c222e6e862955de4f374b03562f17",
+    "app/inspections/ui_rules.py": "4f3be578f4f7737dd6dd2c8ed36a15524b4ae2f5982507e83c7bebfd1a173306",
+    "app/inspections/visual_diff.py": "4500a4b2114157bfc8bf68d1eb0162259e41b306c6d98725a43b6cb8ff1cef78",
+    "app/runners/ui_runner.py": "41cd6ef5674fdd111cd741956e2414a9a7da1f0c4827d44494498a5bae0fc422"
+  },
+  "total_scenarios": 34,
+  "scenarios_removed": 0,
+  "targets_lowered": false,
+  "evaluation_change_note": "Matched findings using stable rule_id and verified affected element separately via unique element_selector (cssSelector() upgraded to emit classes/ancestor paths). Original frozen artifacts left untouched.",
+  "selector_uniqueness_checks_1440": {
+    "div.clip-h": 1,
+    "div.ov-wrap > button:nth-of-type(1)": 1,
+    "div.row-mis > button:nth-of-type(1)": 1,
+    "img": 1,
+    "input[name=\"gst_id\"]": 1,
+    "p.clip-vert": 1,
+    "span.clip-span": 1
+  },
+  "all_ui_selectors_unique": true,
+  "overall": {
+    "tp": 26,
+    "fp": 0,
+    "fn": 0,
+    "tn": 8,
+    "precision_pct": 100.0,
+    "recall_pct": 100.0,
+    "f1_pct": 100.0
+  },
+  "by_category": {
+    "extra_missing_chars": {
+      "tp": 10,
+      "fp": 0,
+      "fn": 0,
+      "tn": 2,
+      "precision_pct": 100.0,
+      "recall_pct": 100.0,
+      "f1_pct": 100.0
+    },
+    "text_inconsistency": {
+      "tp": 5,
+      "fp": 0,
+      "fn": 0,
+      "tn": 3,
+      "precision_pct": 100.0,
+      "recall_pct": 100.0,
+      "f1_pct": 100.0
+    },
+    "ui_clip_align": {
+      "tp": 9,
+      "fp": 0,
+      "fn": 0,
+      "tn": 2,
+      "precision_pct": 100.0,
+      "recall_pct": 100.0,
+      "f1_pct": 100.0
+    },
+    "api": {
+      "tp": 2,
+      "fp": 0,
+      "fn": 0,
+      "tn": 1,
+      "precision_pct": 100.0,
+      "recall_pct": 100.0,
+      "f1_pct": 100.0
+    }
+  },
+  "false_negatives": [],
+  "false_positives": []
+}

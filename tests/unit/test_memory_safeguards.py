@@ -82,8 +82,55 @@ def test_custom_thresholds_and_disabled_safeguard() -> None:
     )
     assert snap.status == "suspend"
 
+    # When enforce_emergency_cleanup=True (production default), shutdown cleanup STILL runs!
+    cleaned = False
+
+    def _cleanup() -> None:
+        nonlocal cleaned
+        cleaned = True
+
+    with pytest.raises(TooManyJobsError) as exc_emg:
+        enforce_memory_safeguard(
+            enabled=False,
+            enforce_emergency_cleanup=True,
+            telemetry_override={"used_pct": 98, "total_gb": 8.0, "used_gb": 7.84, "avail_gb": 0.16},
+            on_shutdown=_cleanup,
+        )
+    assert exc_emg.value.code == "memory_shutdown"
+    assert cleaned is True
+
+    # Only explicit unit-test bypass (both flags False) skips emergency cleanup.
     bypass = enforce_memory_safeguard(
         enabled=False,
+        enforce_emergency_cleanup=False,
         telemetry_override={"used_pct": 98, "total_gb": 8.0, "used_gb": 7.84, "avail_gb": 0.16},
     )
     assert bypass.status == "shutdown"
+
+
+def test_memory_profiles_and_hard_emergency_cleanup_rail(tmp_path) -> None:
+    from pydantic import ValidationError
+
+    std = Settings(data_dir=tmp_path / "p1")
+    assert std.memory_profile == "standard"
+    assert std.effective_memory_thresholds() == (85, 90, 95)
+
+    low = Settings(data_dir=tmp_path / "p2", memory_profile="low_memory")
+    assert low.effective_memory_thresholds() == (75, 85, 92)
+    assert low.effective_memory_profile_spec()["ai_case_batch"] == 1
+
+    ultra = Settings(data_dir=tmp_path / "p3", memory_profile="ultra_low")
+    assert ultra.effective_memory_thresholds() == (70, 80, 88)
+    assert ultra.effective_memory_profile_spec()["idle_timeout_seconds"] == 60
+
+    custom = Settings(
+        data_dir=tmp_path / "p4",
+        memory_profile="custom",
+        memory_warn_pct=72,
+        memory_suspend_pct=82,
+        memory_shutdown_pct=91,
+    )
+    assert custom.effective_memory_thresholds() == (72, 82, 91)
+
+    with pytest.raises(ValidationError):
+        Settings(data_dir=tmp_path / "p5", emergency_cleanup_enabled=False)
