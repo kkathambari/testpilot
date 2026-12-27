@@ -1,0 +1,235 @@
+"""Curated Playwright runners for Phase 3 text, layout, responsive & non-submitting field scans."""
+
+from __future__ import annotations
+
+from typing import Any
+
+from app.inspections.input_cases import FieldTestCase
+from app.runners.browser import _install_scope_guard
+from app.runners.contracts import ConsoleOrNetworkEvent
+from app.runners.policy_adapter import is_url_in_scope, sanitize_route
+
+PHASE3_SCAN_SCRIPT = r"""() => {
+  const isVisible = (el) => {
+    const s = window.getComputedStyle(el);
+    if (!s || s.display === 'none' || s.visibility === 'hidden' || s.opacity === '0') return false;
+    const r = el.getBoundingClientRect();
+    return r.width > 0 && r.height > 0;
+  };
+  const labelFor = (el) => {
+    const aria = el.getAttribute('aria-label');
+    if (aria) return aria.trim();
+    if (el.id) {
+      const lbl = document.querySelector(`label[for="${CSS.escape(el.id)}"]`);
+      if (lbl && lbl.innerText) return lbl.innerText.trim();
+    }
+    const parent = el.closest('label');
+    if (parent && parent.innerText) return parent.innerText.trim();
+    return '';
+  };
+
+  const textItems = [];
+  const candidates = document.querySelectorAll('h1,h2,h3,h4,p,button,a,label,span,li');
+  for (const el of Array.from(candidates).slice(0, 200)) {
+    if (!isVisible(el)) continue;
+    // Prefer leaf-ish text to avoid duplicating ancestor container strings
+    if (el.children.length > 0 && el.tagName !== 'P' && el.tagName !== 'BUTTON') continue;
+    const txt = (el.innerText || '').trim();
+    if (!txt) continue;
+    textItems.push({
+      text: txt.slice(0, 300),
+      role: el.tagName.toLowerCase(),
+      location: `${el.tagName.toLowerCase()}${el.id ? '#' + el.id : ''}`,
+    });
+  }
+
+  const vw = window.innerWidth;
+  const vh = window.innerHeight;
+  const docEl = document.documentElement;
+  const scrollWidth = Math.max(docEl.scrollWidth || 0, document.body ? document.body.scrollWidth : 0);
+  const clientWidth = docEl.clientWidth || vw;
+
+  const offViewportControls = [];
+  const clippedElements = [];
+  for (const el of Array.from(document.querySelectorAll('button,input,select,textarea,a,div')).slice(0, 200)) {
+    if (!isVisible(el)) continue;
+    const r = el.getBoundingClientRect();
+    const s = window.getComputedStyle(el);
+    if (['BUTTON', 'INPUT', 'SELECT', 'TEXTAREA', 'A'].includes(el.tagName) && r.right > vw + 2) {
+      offViewportControls.push({
+        tag: el.tagName.toLowerCase(),
+        label: (labelFor(el) || el.innerText || el.getAttribute('name') || '').slice(0, 80),
+        right: Math.round(r.right),
+      });
+    }
+    if ((s.overflow === 'hidden' || s.overflowX === 'hidden') && el.scrollWidth > el.clientWidth + 2) {
+      clippedElements.push({
+        tag: el.tagName.toLowerCase(),
+        text: (el.innerText || '').trim().slice(0, 80),
+        scrollWidth: el.scrollWidth,
+        clientWidth: el.clientWidth,
+      });
+    }
+  }
+
+  const brokenImages = Array.from(document.querySelectorAll('img'))
+    .filter(el => el.complete && el.naturalWidth === 0)
+    .slice(0, 40)
+    .map(el => ({ src: (el.getAttribute('src') || '').slice(0, 240), alt: (el.getAttribute('alt') || '').slice(0, 120) }));
+
+  const unlabeledInputs = Array.from(document.querySelectorAll('input,textarea,select'))
+    .filter(el => isVisible(el) && !['hidden', 'submit', 'button'].includes((el.getAttribute('type') || '').toLowerCase()))
+    .filter(el => !labelFor(el) && !(el.getAttribute('placeholder') || '').trim())
+    .slice(0, 40)
+    .map(el => ({
+      tag: el.tagName.toLowerCase(),
+      type: (el.getAttribute('type') || el.tagName).toLowerCase(),
+      name: (el.getAttribute('name') || '').slice(0, 80),
+    }));
+
+  return {
+    title: (document.title || '').slice(0, 200),
+    text_items: textItems,
+    layout: {
+      viewport_width: vw,
+      viewport_height: vh,
+      scroll_width: scrollWidth,
+      client_width: clientWidth,
+      off_viewport_controls: offViewportControls,
+      clipped_elements: clippedElements,
+      broken_images: brokenImages,
+      unlabeled_inputs: unlabeledInputs,
+    },
+  };
+}"""
+
+
+def run_ui_scan(
+    *,
+    url: str,
+    allowed_origins: list[str],
+    allowed_paths: list[str] | None = None,
+    viewports: list[tuple[int, int]] | None = None,
+    timeout_ms: int = 30_000,
+) -> list[dict[str, Any]]:
+    """Run read-only text + layout scan across one or more approved viewports."""
+    if not is_url_in_scope(url, allowed_origins=allowed_origins, allowed_paths=allowed_paths):
+        raise ValueError("Scan URL is outside the approved environment scope.")
+
+    from playwright.sync_api import sync_playwright
+
+    targets = viewports or [(1440, 900)]
+    results: list[dict[str, Any]] = []
+    events: list[ConsoleOrNetworkEvent] = []
+
+    with sync_playwright() as p:
+        browser = p.chromium.launch(headless=True)
+        try:
+            for vw, vh in targets:
+                context = browser.new_context(
+                    viewport={"width": vw, "height": vh},
+                    accept_downloads=False,
+                    service_workers="block",
+                )
+                try:
+                    _install_scope_guard(
+                        context,
+                        allowed_origins=allowed_origins,
+                        allowed_paths=allowed_paths,
+                        events=events,
+                    )
+                    page = context.new_page()
+                    page.on("popup", lambda pop: pop.close())
+                    page.goto(url, wait_until="load", timeout=timeout_ms)
+                    page.wait_for_timeout(200)
+                    raw = page.evaluate(PHASE3_SCAN_SCRIPT)
+                    shot = page.screenshot(type="png", full_page=True, timeout=timeout_ms)
+                    results.append(
+                        {
+                            "route": sanitize_route(page.url),
+                            "viewport": f"{vw}x{vh}",
+                            "title": raw.get("title", ""),
+                            "text_items": raw.get("text_items", []),
+                            "layout": raw.get("layout", {}),
+                            "screenshot_bytes": shot,
+                        }
+                    )
+                finally:
+                    context.close()
+        finally:
+            browser.close()
+    return results
+
+
+def run_field_validation_matrix(
+    *,
+    url: str,
+    field_selector: str,
+    cases: list[FieldTestCase],
+    allowed_origins: list[str],
+    allowed_paths: list[str] | None = None,
+    allow_submit: bool = False,
+    timeout_ms: int = 30_000,
+) -> list[dict[str, Any]]:
+    """Run benign field-validation inputs strictly without submitting unless opt-in is enabled."""
+    if allow_submit:
+        raise ValueError("Form submission is disabled in default field-matrix mode; use explicit workflow approval.")
+    if not is_url_in_scope(url, allowed_origins=allowed_origins, allowed_paths=allowed_paths):
+        raise ValueError("Field test URL is outside the approved environment scope.")
+
+    from playwright.sync_api import sync_playwright
+
+    outcomes: list[dict[str, Any]] = []
+    events: list[ConsoleOrNetworkEvent] = []
+    with sync_playwright() as p:
+        browser = p.chromium.launch(headless=True)
+        context = browser.new_context(
+            viewport={"width": 1440, "height": 900},
+            accept_downloads=False,
+            service_workers="block",
+        )
+        try:
+            _install_scope_guard(
+                context, allowed_origins=allowed_origins, allowed_paths=allowed_paths, events=events
+            )
+            page = context.new_page()
+            page.on("popup", lambda pop: pop.close())
+            page.goto(url, wait_until="load", timeout=timeout_ms)
+            loc = page.locator(field_selector)
+            if loc.count() != 1:
+                raise ValueError(f"Field selector '{field_selector}' matched {loc.count()} elements (expected 1).")
+
+            for tc in cases:
+                loc.fill("", timeout=timeout_ms)
+                loc.fill(tc.value, timeout=timeout_ms)
+                # Trigger HTML5 constraint validation WITHOUT submitting the form!
+                validity = loc.evaluate(
+                    """el => ({
+                        valid: el.checkValidity(),
+                        message: el.validationMessage || '',
+                        valueLength: (el.value || '').length
+                    })"""
+                )
+                actual_valid = bool(validity.get("valid"))
+                if tc.expected_valid is None:
+                    status = "candidate"
+                else:
+                    status = "pass" if actual_valid == tc.expected_valid else "fail"
+                outcomes.append(
+                    {
+                        "case_id": tc.case_id,
+                        "label": tc.label,
+                        "category": tc.category,
+                        "input_value": tc.value,
+                        "expected_valid": tc.expected_valid,
+                        "expected_source": tc.expected_source,
+                        "actual_valid": actual_valid,
+                        "validation_message": str(validity.get("message") or ""),
+                        "actual_length": int(validity.get("valueLength") or 0),
+                        "status": status,
+                    }
+                )
+            return outcomes
+        finally:
+            context.close()
+            browser.close()

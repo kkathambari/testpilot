@@ -965,8 +965,42 @@ class Finding(Base):
     confidence_label: Mapped[str] = mapped_column(String(32), default="observed", nullable=False)
     review_note: Mapped[str] = mapped_column(Text, default="", nullable=False)
     evidence_key: Mapped[str | None] = mapped_column(String(255), nullable=True)
+    fingerprint: Mapped[str | None] = mapped_column(String(64), nullable=True, index=True)
     version: Mapped[int] = mapped_column(Integer, default=1, nullable=False)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utc_now, nullable=False)
     updated_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), default=utc_now, onupdate=utc_now, nullable=False
     )
+
+
+# ---- Phase 3 (SRS v2.0): Visual Baselines & Finding Rule Exceptions ----
+
+
+class VisualBaseline(Base):
+    __tablename__ = "visual_baselines"
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=new_id)
+    project_id: Mapped[str] = mapped_column(
+        String(36), ForeignKey("projects.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    route: Mapped[str] = mapped_column(String(1000), nullable=False)
+    viewport: Mapped[str] = mapped_column(String(32), nullable=False)
+    build_label: Mapped[str] = mapped_column(String(120), default="", nullable=False)
+    screenshot_key: Mapped[str] = mapped_column(String(255), nullable=False)
+    screenshot_sha256: Mapped[str] = mapped_column(String(64), nullable=False)
+    masks_json: Mapped[list[list[int]]] = mapped_column(JSON, default=list, nullable=False)
+    tolerance_percent: Mapped[str] = mapped_column(String(16), default="0.5", nullable=False)
+    approved_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utc_now, nullable=False)
+
+
+class FindingRuleException(Base):
+    __tablename__ = "finding_rule_exceptions"
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=new_id)
+    project_id: Mapped[str] = mapped_column(
+        String(36), ForeignKey("projects.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    rule_id: Mapped[str] = mapped_column(String(64), nullable=False)
+    pattern: Mapped[str] = mapped_column(String(255), nullable=False)
+    reason: Mapped[str] = mapped_column(Text, default="", nullable=False)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utc_now, nullable=False)

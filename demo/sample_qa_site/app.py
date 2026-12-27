@@ -247,6 +247,39 @@ def create_fixture_app(default_mode: str = "clean") -> FastAPI:
     def redirect_outside() -> RedirectResponse:
         return RedirectResponse(url="https://example.invalid/blocked", status_code=302)
 
+    @fixture.get("/ui-showcase", response_class=HTMLResponse)
+    def ui_showcase(mode: str | None = Query(default=None)) -> HTMLResponse:
+        if _mode(mode):
+            return _page(
+                "Sample Shop QA — UI Flawed",
+                """
+                <h1>Order Details@@</h1>
+                <p>வணக்கம் வாடிக்கையாளர் — Price ₹100 · SampleShop™</p>
+                <p>Status: Pending&#xFFFD; order order</p>
+                <div style="width: 520px; border: 1px solid #999; padding: 8px;">
+                  Wide box causing overflow at 390px viewport.
+                </div>
+                <div style="width: 80px; overflow: hidden; white-space: nowrap;">
+                  Very long clipped heading label text
+                </div>
+                <img src="/missing-ui-icon.png" alt="Broken UI icon" />
+                <input type="text" name="unlabeled_code" placeholder="" />
+                <button type="button">Submit!!</button>
+                """,
+            )
+        return _page(
+            "Sample Shop QA — UI Clean",
+            """
+            <h1>Order Details</h1>
+            <p>வணக்கம் வாடிக்கையாளர் — Price ₹100 · SampleShop™</p>
+            <div class="card">
+              <label for="promo_ok">Promo code</label>
+              <input id="promo_ok" name="promo_ok" type="text" maxlength="20" />
+              <button type="button">Save</button>
+            </div>
+            """,
+        )
+
     return fixture
 
 
