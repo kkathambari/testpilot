@@ -46,6 +46,13 @@ Endpoints:
 .venv\Scripts\python.exe -m mypy app
 ```
 
+## Phase 2 — Website Testing Engine (`ENABLE_BROWSER=true`)
+- **Playwright Chromium** installed into `.venv` (`playwright==1.66.1`, Chromium `161.0.8219.4` v1260).
+- **Synthetic localhost fixture**: `.venv\Scripts\python.exe -m uvicorn demo.sample_qa_site.app:app --host 127.0.0.1 --port 9001` (supports `?mode=clean|flawed`).
+- **UI pages**: `Website Inspector`, `Workflows`, `Findings` (set `ENABLE_BROWSER=true` in `.env` and restart API).
+- **Forward migration**: `e48de3e61c1b` (`browser_sessions`, `workflows`, `workflow_revisions`, `workflow_approvals`, `workflow_runs`, `workflow_run_steps`, `observations`, `findings`).
+- **Acceptance report**: [docs/phase_acceptance/phase2_v2_report.md](docs/phase_acceptance/phase2_v2_report.md).
+
 ## Phase 1B Quality Stabilization Highlights
 - **Strict grounded schema (`app/ai/schemas.py`)**: `type`, `priority`, `requirement_refs`, `assumptions`, `unanswered_questions`, `test_objective`, `test_technique`, `input_data`, `preconditions`, and `confirmed_facts` are all explicitly required with zero silent defaults. Non-exploratory cases require `>=1` valid project-scoped requirement reference; exploratory cases must explicitly set `is_exploratory=true`.
 - **Contradiction & consistency checker (`app/ai/consistency.py`)**: Post-generation stage flags `BLOCKED` or `NEEDS_REQUIREMENT_CLARIFICATION` for lockout hallucinations, email-existence privacy disclosures, password/token/promo contradictions, wrong step ordering, and invented redirects/spec gaps (never auto-discarding drafts).

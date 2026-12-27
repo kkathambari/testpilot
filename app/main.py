@@ -12,6 +12,7 @@ from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 
 from app import __version__
+from app.api.browser_routes import browser_router
 from app.api.routes import router as api_v1_router
 from app.config import Settings, get_settings
 from app.db.session import get_session_factory, init_db
@@ -119,6 +120,7 @@ def create_app(settings_override: Settings | None = None) -> FastAPI:
         return {"status": "ok"}
 
     application.include_router(api_v1_router)
+    application.include_router(browser_router)
     return application
 
 
