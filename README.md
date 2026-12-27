@@ -71,6 +71,13 @@ Endpoints:
 - **Migration**: None required (reused existing Phase 1–4 schema).
 - **Acceptance report**: [docs/phase_acceptance/phase5_v2_report.md](docs/phase_acceptance/phase5_v2_report.md).
 
+## Phase 6 — Supervised Intelligent Testing Agent (`ENABLE_AGENT=true`)
+- **Core modules**: `app/services/agent_service.py` (word-boundary deterministic intent parser, allowlisted finite tools max 10 steps, canonical SHA-256 single-use plan approvals, bounded sequential orchestration, cancel support, advisory regression recommendations, append-only audit trail) and `app/api/agent_routes.py`.
+- **UI page**: `Agent Workspace` (`ui/pages/15_Agent_Workspace.py`).
+- **Forward migration**: `09d1f585463f` (`agent_tasks`, `agent_audit_events`).
+- **Acceptance report**: [docs/phase_acceptance/phase6_v2_report.md](docs/phase_acceptance/phase6_v2_report.md).
+- **Complete 6-phase summary & verbatim test logs**: [docs/ALL_PHASES_SUMMARY_AND_TEST_LOGS.md](docs/ALL_PHASES_SUMMARY_AND_TEST_LOGS.md).
+
 ## Phase 1B Quality Stabilization Highlights
 - **Strict grounded schema (`app/ai/schemas.py`)**: `type`, `priority`, `requirement_refs`, `assumptions`, `unanswered_questions`, `test_objective`, `test_technique`, `input_data`, `preconditions`, and `confirmed_facts` are all explicitly required with zero silent defaults. Non-exploratory cases require `>=1` valid project-scoped requirement reference; exploratory cases must explicitly set `is_exploratory=true`.
 - **Contradiction & consistency checker (`app/ai/consistency.py`)**: Post-generation stage flags `BLOCKED` or `NEEDS_REQUIREMENT_CLARIFICATION` for lockout hallucinations, email-existence privacy disclosures, password/token/promo contradictions, wrong step ordering, and invented redirects/spec gaps (never auto-discarding drafts).

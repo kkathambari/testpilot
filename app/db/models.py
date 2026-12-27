@@ -1154,3 +1154,60 @@ class ApiRunResult(Base):
     error_category: Mapped[str] = mapped_column(String(48), default="", nullable=False)
     error_message: Mapped[str] = mapped_column(Text, default="", nullable=False)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utc_now, nullable=False)
+
+
+# ---- Phase 6 (SRS v2.0): Supervised Intelligent Testing Agent ----
+
+
+class AgentTask(Base):
+    __tablename__ = "agent_tasks"
+    __table_args__ = (
+        UniqueConstraint("project_id", "display_id", name="uq_agent_tasks_proj_display"),
+        Index("ix_agent_tasks_proj_state", "project_id", "state"),
+    )
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=new_id)
+    project_id: Mapped[str] = mapped_column(
+        String(36), ForeignKey("projects.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    display_id: Mapped[str] = mapped_column(String(32), nullable=False)
+    environment_id: Mapped[str | None] = mapped_column(
+        String(36), ForeignKey("environments.id", ondelete="SET NULL"), nullable=True
+    )
+    build_id: Mapped[str | None] = mapped_column(
+        String(36), ForeignKey("builds.id", ondelete="SET NULL"), nullable=True
+    )
+    prompt_text: Mapped[str] = mapped_column(Text, nullable=False)
+    intent_json: Mapped[dict[str, Any]] = mapped_column(JSON, default=dict, nullable=False)
+    state: Mapped[str] = mapped_column(String(32), default="Draft", nullable=False)
+    plan_json: Mapped[list[dict[str, Any]]] = mapped_column(JSON, default=list, nullable=False)
+    plan_hash: Mapped[str] = mapped_column(String(64), default="", nullable=False)
+    approved_plan_hash: Mapped[str] = mapped_column(String(64), default="", nullable=False)
+    approved_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    approval_expires_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    approval_consumed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    unresolved_questions_json: Mapped[list[str]] = mapped_column(JSON, default=list, nullable=False)
+    execution_log_json: Mapped[list[dict[str, Any]]] = mapped_column(JSON, default=list, nullable=False)
+    summary_json: Mapped[dict[str, Any]] = mapped_column(JSON, default=dict, nullable=False)
+    version: Mapped[int] = mapped_column(Integer, default=1, nullable=False)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utc_now, nullable=False)
+    updated_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), default=utc_now, onupdate=utc_now, nullable=False
+    )
+
+
+class AgentAuditEvent(Base):
+    __tablename__ = "agent_audit_events"
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=new_id)
+    project_id: Mapped[str] = mapped_column(
+        String(36), ForeignKey("projects.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    agent_task_id: Mapped[str] = mapped_column(
+        String(36), ForeignKey("agent_tasks.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    event_type: Mapped[str] = mapped_column(String(64), nullable=False)
+    tool_name: Mapped[str] = mapped_column(String(64), default="", nullable=False)
+    status: Mapped[str] = mapped_column(String(32), default="ok", nullable=False)
+    details_json: Mapped[dict[str, Any]] = mapped_column(JSON, default=dict, nullable=False)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utc_now, nullable=False)
