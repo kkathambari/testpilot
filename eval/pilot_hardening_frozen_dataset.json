@@ -1,0 +1,240 @@
+[
+  {
+    "id": "EX-01",
+    "category": "extra_missing_chars",
+    "expected_defect": true,
+    "detected": true,
+    "note": "Billing Portal$$"
+  },
+  {
+    "id": "EX-02",
+    "category": "extra_missing_chars",
+    "expected_defect": true,
+    "detected": true,
+    "note": "Customer|Profile"
+  },
+  {
+    "id": "EX-03",
+    "category": "extra_missing_chars",
+    "expected_defect": true,
+    "detected": true,
+    "note": "Tax\\Code"
+  },
+  {
+    "id": "EX-04",
+    "category": "extra_missing_chars",
+    "expected_defect": true,
+    "detected": true,
+    "note": "Export^"
+  },
+  {
+    "id": "EX-05",
+    "category": "extra_missing_chars",
+    "expected_defect": true,
+    "detected": true,
+    "note": "Replacement char"
+  },
+  {
+    "id": "EX-06",
+    "category": "extra_missing_chars",
+    "expected_defect": true,
+    "detected": true,
+    "note": "Notice!!!"
+  },
+  {
+    "id": "EX-07",
+    "category": "extra_missing_chars",
+    "expected_defect": true,
+    "detected": true,
+    "note": "Typo 'recieve'"
+  },
+  {
+    "id": "EX-08",
+    "category": "extra_missing_chars",
+    "expected_defect": true,
+    "detected": true,
+    "note": "Missing char 'quantiy'"
+  },
+  {
+    "id": "EX-09",
+    "category": "extra_missing_chars",
+    "expected_defect": true,
+    "detected": true,
+    "note": "Typo 'verfiy'"
+  },
+  {
+    "id": "EX-10",
+    "category": "extra_missing_chars",
+    "expected_defect": true,
+    "detected": true,
+    "note": "Missing char 'setings'"
+  },
+  {
+    "id": "EX-C1",
+    "category": "extra_missing_chars",
+    "expected_defect": false,
+    "detected": false,
+    "note": "Legitimate 'Invoice #77812'"
+  },
+  {
+    "id": "EX-C2",
+    "category": "extra_missing_chars",
+    "expected_defect": false,
+    "detected": false,
+    "note": "Legitimate 'Ticket #9901'"
+  },
+  {
+    "id": "TX-01",
+    "category": "text_inconsistency",
+    "expected_defect": true,
+    "detected": true,
+    "note": "Inverted case 'subMit'"
+  },
+  {
+    "id": "TX-02",
+    "category": "text_inconsistency",
+    "expected_defect": true,
+    "detected": true,
+    "note": "Inverted case 'cANCEL'"
+  },
+  {
+    "id": "TX-03",
+    "category": "text_inconsistency",
+    "expected_defect": true,
+    "detected": true,
+    "note": "Duplicate word"
+  },
+  {
+    "id": "TX-04",
+    "category": "text_inconsistency",
+    "expected_defect": true,
+    "detected": true,
+    "note": "Double rendered space"
+  },
+  {
+    "id": "TX-05",
+    "category": "text_inconsistency",
+    "expected_defect": true,
+    "detected": true,
+    "note": "Glossary mismatch"
+  },
+  {
+    "id": "TX-C1",
+    "category": "text_inconsistency",
+    "expected_defect": false,
+    "detected": false,
+    "note": "Allowed brand mixed case"
+  },
+  {
+    "id": "TX-C2",
+    "category": "text_inconsistency",
+    "expected_defect": false,
+    "detected": false,
+    "note": "Tamil + currency preserved"
+  },
+  {
+    "id": "TX-C3",
+    "category": "text_inconsistency",
+    "expected_defect": false,
+    "detected": false,
+    "note": "Trademark preserved"
+  },
+  {
+    "id": "UI-01",
+    "category": "ui_clip_align",
+    "expected_defect": true,
+    "detected": true,
+    "note": "Mobile-only overflow"
+  },
+  {
+    "id": "UI-02",
+    "category": "ui_clip_align",
+    "expected_defect": true,
+    "detected": true,
+    "note": "Clipped <span> badge"
+  },
+  {
+    "id": "UI-03",
+    "category": "ui_clip_align",
+    "expected_defect": true,
+    "detected": true,
+    "note": "Vertically clipped <p>"
+  },
+  {
+    "id": "UI-04",
+    "category": "ui_clip_align",
+    "expected_defect": true,
+    "detected": false,
+    "note": "Horizontally clipped div"
+  },
+  {
+    "id": "UI-05",
+    "category": "ui_clip_align",
+    "expected_defect": true,
+    "detected": true,
+    "note": "Misaligned same-row buttons"
+  },
+  {
+    "id": "UI-06",
+    "category": "ui_clip_align",
+    "expected_defect": true,
+    "detected": true,
+    "note": "Overlapping buttons"
+  },
+  {
+    "id": "UI-07",
+    "category": "ui_clip_align",
+    "expected_defect": true,
+    "detected": true,
+    "note": "Broken avatar img"
+  },
+  {
+    "id": "UI-08",
+    "category": "ui_clip_align",
+    "expected_defect": true,
+    "detected": true,
+    "note": "Unlabeled gst_id input"
+  },
+  {
+    "id": "UI-09",
+    "category": "ui_clip_align",
+    "expected_defect": true,
+    "detected": true,
+    "note": "Off-viewport button at 390px"
+  },
+  {
+    "id": "UI-C1",
+    "category": "ui_clip_align",
+    "expected_defect": false,
+    "detected": false,
+    "note": "Clean aligned UI layout findings=0"
+  },
+  {
+    "id": "UI-C2",
+    "category": "ui_clip_align",
+    "expected_defect": false,
+    "detected": false,
+    "note": "Clean Ticket #5510 text findings=0"
+  },
+  {
+    "id": "AP-01",
+    "category": "api",
+    "expected_defect": true,
+    "detected": true,
+    "note": "HTTP 503 vs 200"
+  },
+  {
+    "id": "AP-02",
+    "category": "api",
+    "expected_defect": true,
+    "detected": true,
+    "note": "String vs number"
+  },
+  {
+    "id": "AP-C1",
+    "category": "api",
+    "expected_defect": false,
+    "detected": false,
+    "note": "Healthy API"
+  }
+]

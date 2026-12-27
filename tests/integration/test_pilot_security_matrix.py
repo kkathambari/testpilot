@@ -115,6 +115,7 @@ def test_pilot_redaction_isolation_and_scope_matrix(tmp_path: Path, pilot_sec_ur
         enable_ui_checks=True,
         enable_api_lab=True,
         enable_reporting=True,
+        memory_safeguards_enabled=False,
         app_token="pilot-sec-token-12345678",
     )
     cfg = Config("alembic.ini")

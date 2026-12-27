@@ -30,7 +30,7 @@ if active_project is None:
 pid = active_project["id"]
 status_pick = st.selectbox(
     "Filter Status",
-    ["ALL", "NEW", "NEEDS_REVIEW", "CONFIRMED", "REJECTED", "NEEDS_CLARIFICATION", "DUPLICATE"],
+    ["ALL", "NEW", "CONFIRMED", "FALSE_POSITIVE", "NEEDS_CLARIFICATION", "NEEDS_REVIEW", "REJECTED", "DUPLICATE"],
 )
 params = {} if status_pick == "ALL" else {"status_filter": status_pick}
 
@@ -46,9 +46,17 @@ if not findings:
 
 for f in findings:
     with st.expander(f"[{f['status']}] {f['display_id']} — {f['title']} ({f['category']} · {f['confidence_label']})"):
-        st.write(f"**Rule:** `{f['rule_id']}` · **Severity (suspected):** {f['suspected_severity']}")
+        st.write(f"**Rule:** `{f['rule_id']}` · **Severity (suspected):** {f['suspected_severity']} · **Confidence:** `{f['confidence_label']}`")
+        if f.get("element_selector"):
+            st.write(f"**Element Selector:** `{f['element_selector']}`")
         st.write(f"**Actual:** {f['actual']}")
         st.write(f"**Expected:** {f['expected'] or '(Not specified — clarification needed)'}")
+        if f.get("rationale"):
+            st.write(f"**Detection Rationale:** {f['rationale']}")
+        if f.get("repro_steps"):
+            st.markdown("**Manual Reproduction Steps:**")
+            for idx, step in enumerate(f["repro_steps"], 1):
+                st.write(f"{idx}. {step}")
         if f.get("expected_source"):
             st.caption(f"Expected source: `{f['expected_source']}`")
         if f.get("evidence_key"):
@@ -60,7 +68,7 @@ for f in findings:
         with st.form(f"rev_fnd_{f['id']}"):
             new_status = st.selectbox(
                 "Review Status",
-                ["NEEDS_REVIEW", "CONFIRMED", "REJECTED", "NEEDS_CLARIFICATION", "DUPLICATE"],
+                ["NEW", "CONFIRMED", "FALSE_POSITIVE", "NEEDS_CLARIFICATION", "NEEDS_REVIEW", "REJECTED", "DUPLICATE"],
             )
             note = st.text_input("Review Note", value=f.get("review_note", ""))
             if st.form_submit_button("Save Review"):

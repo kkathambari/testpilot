@@ -89,6 +89,7 @@ def test_phase3_real_playwright_acceptance_at3_01_to_at3_05(
         ai_provider="disabled",  # AT3-05: completely offline without AI!
         enable_browser=True,
         enable_ui_checks=True,
+        memory_safeguards_enabled=False,
         app_token="phase3-test-token-123456",
     )
     cfg = Config("alembic.ini")

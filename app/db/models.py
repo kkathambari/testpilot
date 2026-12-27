@@ -964,6 +964,9 @@ class Finding(Base):
     suspected_severity: Mapped[str] = mapped_column(String(32), default="Medium", nullable=False)
     confidence_label: Mapped[str] = mapped_column(String(32), default="observed", nullable=False)
     review_note: Mapped[str] = mapped_column(Text, default="", nullable=False)
+    rationale: Mapped[str] = mapped_column(Text, default="", nullable=False)
+    element_selector: Mapped[str] = mapped_column(String(255), default="", nullable=False)
+    repro_steps_json: Mapped[list[str]] = mapped_column(JSON, default=list, nullable=False)
     evidence_key: Mapped[str | None] = mapped_column(String(255), nullable=True)
     fingerprint: Mapped[str | None] = mapped_column(String(64), nullable=True, index=True)
     version: Mapped[int] = mapped_column(Integer, default=1, nullable=False)
@@ -1210,4 +1213,24 @@ class AgentAuditEvent(Base):
     tool_name: Mapped[str] = mapped_column(String(64), default="", nullable=False)
     status: Mapped[str] = mapped_column(String(32), default="ok", nullable=False)
     details_json: Mapped[dict[str, Any]] = mapped_column(JSON, default=dict, nullable=False)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utc_now, nullable=False)
+
+
+# ---- Pilot Comparison Tracking ----
+
+
+class PilotComparisonEntry(Base):
+    __tablename__ = "pilot_comparison_entries"
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=new_id)
+    project_id: Mapped[str] = mapped_column(
+        String(36), ForeignKey("projects.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    module_name: Mapped[str] = mapped_column(String(200), nullable=False)
+    manual_minutes: Mapped[int] = mapped_column(Integer, default=0, nullable=False)
+    assisted_minutes: Mapped[int] = mapped_column(Integer, default=0, nullable=False)
+    confirmed_defects: Mapped[int] = mapped_column(Integer, default=0, nullable=False)
+    false_positives: Mapped[int] = mapped_column(Integer, default=0, nullable=False)
+    defects_missed: Mapped[int] = mapped_column(Integer, default=0, nullable=False)
+    notes: Mapped[str] = mapped_column(Text, default="", nullable=False)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utc_now, nullable=False)

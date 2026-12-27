@@ -103,6 +103,7 @@ def test_persistent_live_session_and_subresource_isolation(tmp_path: Path, sec_f
         ai_provider="disabled",
         enable_browser=True,
         enable_ui_checks=True,
+        memory_safeguards_enabled=False,
         app_token="sec-test-token-12345678",
     )
     cfg = Config("alembic.ini")

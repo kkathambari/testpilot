@@ -110,6 +110,7 @@ def test_phase6_supervised_agent_acceptance_at6_01_to_at6_05(
         enable_api_lab=True,
         enable_reporting=True,
         enable_agent=True,
+        memory_safeguards_enabled=False,
         app_token="phase6-test-token-123456",
     )
     cfg = Config("alembic.ini")

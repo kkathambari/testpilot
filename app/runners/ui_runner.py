@@ -16,6 +16,15 @@ PHASE3_SCAN_SCRIPT = r"""() => {
     const r = el.getBoundingClientRect();
     return r.width > 0 && r.height > 0;
   };
+  const cssSelector = (el) => {
+    const tag = el.tagName.toLowerCase();
+    if (el.id) return `${tag}#${el.id}`;
+    const tid = el.getAttribute('data-testid');
+    if (tid) return `[data-testid="${tid}"]`;
+    const name = el.getAttribute('name');
+    if (name) return `${tag}[name="${name}"]`;
+    return tag;
+  };
   const labelFor = (el) => {
     const aria = el.getAttribute('aria-label');
     if (aria) return aria.trim();
@@ -29,10 +38,9 @@ PHASE3_SCAN_SCRIPT = r"""() => {
   };
 
   const textItems = [];
-  const candidates = document.querySelectorAll('h1,h2,h3,h4,p,button,a,label,span,li');
-  for (const el of Array.from(candidates).slice(0, 200)) {
+  const candidates = document.querySelectorAll('h1,h2,h3,h4,p,button,a,label,span,li,td,th');
+  for (const el of Array.from(candidates).slice(0, 220)) {
     if (!isVisible(el)) continue;
-    // Prefer leaf-ish text to avoid duplicating ancestor container strings
     if (el.children.length > 0 && el.tagName !== 'P' && el.tagName !== 'BUTTON') continue;
     const txt = (el.innerText || '').trim();
     if (!txt) continue;
@@ -40,6 +48,7 @@ PHASE3_SCAN_SCRIPT = r"""() => {
       text: txt.slice(0, 300),
       role: el.tagName.toLowerCase(),
       location: `${el.tagName.toLowerCase()}${el.id ? '#' + el.id : ''}`,
+      selector: cssSelector(el),
     });
   }
 
@@ -51,31 +60,87 @@ PHASE3_SCAN_SCRIPT = r"""() => {
 
   const offViewportControls = [];
   const clippedElements = [];
-  for (const el of Array.from(document.querySelectorAll('button,input,select,textarea,a,div')).slice(0, 200)) {
+  const clipTags = 'button,input,select,textarea,a,div,span,p,label,h1,h2,h3,h4,li,td,th';
+  for (const el of Array.from(document.querySelectorAll(clipTags)).slice(0, 240)) {
     if (!isVisible(el)) continue;
     const r = el.getBoundingClientRect();
     const s = window.getComputedStyle(el);
     if (['BUTTON', 'INPUT', 'SELECT', 'TEXTAREA', 'A'].includes(el.tagName) && r.right > vw + 2) {
       offViewportControls.push({
         tag: el.tagName.toLowerCase(),
+        selector: cssSelector(el),
         label: (labelFor(el) || el.innerText || el.getAttribute('name') || '').slice(0, 80),
         right: Math.round(r.right),
       });
     }
-    if ((s.overflow === 'hidden' || s.overflowX === 'hidden') && el.scrollWidth > el.clientWidth + 2) {
+    const ovx = s.overflow === 'hidden' || s.overflowX === 'hidden' || s.textOverflow === 'ellipsis';
+    const ovy = s.overflow === 'hidden' || s.overflowY === 'hidden';
+    if (ovx && el.scrollWidth > el.clientWidth + 2) {
       clippedElements.push({
         tag: el.tagName.toLowerCase(),
+        selector: cssSelector(el),
+        axis: 'horizontal',
         text: (el.innerText || '').trim().slice(0, 80),
         scrollWidth: el.scrollWidth,
         clientWidth: el.clientWidth,
       });
+    } else if (ovy && el.clientHeight > 0 && el.scrollHeight > el.clientHeight + 4) {
+      clippedElements.push({
+        tag: el.tagName.toLowerCase(),
+        selector: cssSelector(el),
+        axis: 'vertical',
+        text: (el.innerText || '').trim().slice(0, 80),
+        scrollHeight: el.scrollHeight,
+        clientHeight: el.clientHeight,
+      });
+    }
+  }
+
+  // Detect overlapping or vertically misaligned visible buttons/interactive controls
+  const overlappingControls = [];
+  const misalignedControls = [];
+  const ctrls = Array.from(document.querySelectorAll('button,a,input')).filter(isVisible).slice(0, 40);
+  for (let i = 0; i < ctrls.length; i++) {
+    const a = ctrls[i];
+    const ra = a.getBoundingClientRect();
+    for (let j = i + 1; j < ctrls.length; j++) {
+      const b = ctrls[j];
+      if (a.contains(b) || b.contains(a)) continue;
+      const rb = b.getBoundingClientRect();
+      const ix = Math.min(ra.right, rb.right) - Math.max(ra.left, rb.left);
+      const iy = Math.min(ra.bottom, rb.bottom) - Math.max(ra.top, rb.top);
+      const aLbl = (labelFor(a) || a.innerText || a.tagName).slice(0, 40);
+      const bLbl = (labelFor(b) || b.innerText || b.tagName).slice(0, 40);
+      if (ix > 4 && iy > 4) {
+        overlappingControls.push({
+          a_label: aLbl,
+          b_label: bLbl,
+          a_selector: cssSelector(a),
+          overlap_px: Math.round(ix * iy),
+        });
+      } else if (a.tagName === 'BUTTON' && b.tagName === 'BUTTON' && a.parentElement === b.parentElement) {
+        // Same-parent buttons in same horizontal band with >6px vertical offset
+        const topDiff = Math.abs(Math.round(ra.top - rb.top));
+        if (iy > 0 && topDiff > 6 && topDiff < 40) {
+          misalignedControls.push({
+            a_label: aLbl,
+            b_label: bLbl,
+            a_selector: cssSelector(a),
+            delta_y: topDiff,
+          });
+        }
+      }
     }
   }
 
   const brokenImages = Array.from(document.querySelectorAll('img'))
     .filter(el => el.complete && el.naturalWidth === 0)
     .slice(0, 40)
-    .map(el => ({ src: (el.getAttribute('src') || '').slice(0, 240), alt: (el.getAttribute('alt') || '').slice(0, 120) }));
+    .map(el => ({
+      src: (el.getAttribute('src') || '').slice(0, 240),
+      alt: (el.getAttribute('alt') || '').slice(0, 120),
+      selector: cssSelector(el),
+    }));
 
   const unlabeledInputs = Array.from(document.querySelectorAll('input,textarea,select'))
     .filter(el => isVisible(el) && !['hidden', 'submit', 'button'].includes((el.getAttribute('type') || '').toLowerCase()))
@@ -85,6 +150,7 @@ PHASE3_SCAN_SCRIPT = r"""() => {
       tag: el.tagName.toLowerCase(),
       type: (el.getAttribute('type') || el.tagName).toLowerCase(),
       name: (el.getAttribute('name') || '').slice(0, 80),
+      selector: cssSelector(el),
     }));
 
   return {
@@ -97,6 +163,8 @@ PHASE3_SCAN_SCRIPT = r"""() => {
       client_width: clientWidth,
       off_viewport_controls: offViewportControls,
       clipped_elements: clippedElements,
+      overlapping_controls: overlappingControls,
+      misaligned_controls: misalignedControls,
       broken_images: brokenImages,
       unlabeled_inputs: unlabeledInputs,
     },

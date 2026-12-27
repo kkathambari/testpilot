@@ -30,8 +30,8 @@ if active_project is None:
     st.stop()
 
 pid = active_project["id"]
-tab_dash, tab_inbox, tab_runs, tab_rep, tab_bak = st.tabs(
-    ["Dashboard Metrics", "Unified Findings → Bug", "Runs & Retest", "Daily / Weekly Report", "Backup & Verify"]
+tab_dash, tab_inbox, tab_runs, tab_rep, tab_pilot, tab_bak = st.tabs(
+    ["Dashboard Metrics", "Unified Findings → Bug", "Runs & Retest", "Daily / Weekly Report", "Pilot Comparison", "Backup & Verify"]
 )
 
 with tab_dash:
@@ -136,6 +136,53 @@ with tab_rep:
         rep = st.session_state["last_p5_report"]
         st.markdown(rep.get("markdown", ""))
         st.code(rep.get("markdown", ""), language="markdown")
+
+with tab_pilot:
+    st.subheader("Manual vs. TestPilot-Assisted Pilot Comparison")
+    try:
+        pc = client.get(f"/projects/{pid}/pilot/comparisons").get("data", {})
+    except ApiClientError as exc:
+        st.error(exc.message)
+        pc = {}
+    tot = pc.get("totals", {})
+    p1, p2, p3, p4, p5, p6 = st.columns(6)
+    p1.metric("Manual (min)", tot.get("manual_minutes", 0))
+    p2.metric("Assisted (min)", tot.get("assisted_minutes", 0))
+    p3.metric("Time Saved", f"{tot.get('time_saved_minutes', 0)} min")
+    p4.metric("Confirmed Defects", tot.get("confirmed_defects", 0))
+    p5.metric("False Positives", tot.get("false_positives", 0))
+    p6.metric("Requiring Review", tot.get("findings_requiring_review", 0))
+
+    with st.form("pilot_comp_form"):
+        mod_name = st.text_input("Module Name", placeholder="Orders Listing")
+        c1, c2, c3, c4, c5 = st.columns(5)
+        m_min = c1.number_input("Manual Min", min_value=0, value=0)
+        a_min = c2.number_input("Assisted Min", min_value=0, value=0)
+        c_def = c3.number_input("Confirmed Defects", min_value=0, value=0)
+        fp_cnt = c4.number_input("False Positives", min_value=0, value=0)
+        miss_cnt = c5.number_input("Defects Missed", min_value=0, value=0)
+        p_notes = st.text_input("Notes")
+        if st.form_submit_button("Log Pilot Session"):
+            try:
+                client.post(
+                    f"/projects/{pid}/pilot/comparisons",
+                    json_body={
+                        "module_name": mod_name,
+                        "manual_minutes": int(m_min),
+                        "assisted_minutes": int(a_min),
+                        "confirmed_defects": int(c_def),
+                        "false_positives": int(fp_cnt),
+                        "defects_missed": int(miss_cnt),
+                        "notes": p_notes,
+                    },
+                )
+                st.success("Pilot comparison logged.")
+                st.rerun()
+            except ApiClientError as exc:
+                st.error(exc.message)
+
+    if pc.get("entries"):
+        st.dataframe(pc["entries"], use_container_width=True)
 
 with tab_bak:
     st.subheader("Online SQLite Backup & Integrity Check")

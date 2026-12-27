@@ -30,6 +30,7 @@ from app.db.models import (
     CaseRevision,
     Finding,
     Observation,
+    PilotComparisonEntry,
     Requirement,
     RequirementRevision,
     Run,
@@ -128,6 +129,9 @@ def list_unified_findings(
                 "status": f.status,
                 "suspected_severity": f.suspected_severity,
                 "confidence_label": f.confidence_label,
+                "rationale": f.rationale,
+                "element_selector": f.element_selector,
+                "repro_steps": f.repro_steps_json,
                 "evidence_key": f.evidence_key,
                 "fingerprint": f.fingerprint,
                 "build_id": f.build_id,
@@ -827,3 +831,99 @@ def log_workspace_event(session: Session, project_id: str, event_type: str, obj_
         object_type="workspace",
         object_id=obj_id,
     )
+
+
+# ---- Pilot Comparison Dashboard ----
+
+
+def record_pilot_comparison(
+    session: Session,
+    project_id: str,
+    *,
+    module_name: str,
+    manual_minutes: int,
+    assisted_minutes: int,
+    confirmed_defects: int = 0,
+    false_positives: int = 0,
+    defects_missed: int = 0,
+    notes: str = "",
+) -> dict[str, Any]:
+    get_project_or_404(session, project_id)
+    entry = PilotComparisonEntry(
+        project_id=project_id,
+        module_name=module_name.strip()[:200] or "Unnamed Module",
+        manual_minutes=max(0, manual_minutes),
+        assisted_minutes=max(0, assisted_minutes),
+        confirmed_defects=max(0, confirmed_defects),
+        false_positives=max(0, false_positives),
+        defects_missed=max(0, defects_missed),
+        notes=notes.strip(),
+    )
+    session.add(entry)
+    session.commit()
+    session.refresh(entry)
+    return {
+        "id": entry.id,
+        "module_name": entry.module_name,
+        "manual_minutes": entry.manual_minutes,
+        "assisted_minutes": entry.assisted_minutes,
+        "time_saved_minutes": entry.manual_minutes - entry.assisted_minutes,
+        "confirmed_defects": entry.confirmed_defects,
+        "false_positives": entry.false_positives,
+        "defects_missed": entry.defects_missed,
+        "notes": entry.notes,
+        "created_at": entry.created_at.isoformat(),
+    }
+
+
+def get_pilot_comparison_dashboard(session: Session, project_id: str) -> dict[str, Any]:
+    get_project_or_404(session, project_id)
+    entries = list(
+        session.execute(
+            select(PilotComparisonEntry)
+            .where(PilotComparisonEntry.project_id == project_id)
+            .order_by(PilotComparisonEntry.created_at.desc())
+        )
+        .scalars()
+        .all()
+    )
+    findings = list(
+        session.execute(select(Finding).where(Finding.project_id == project_id)).scalars().all()
+    )
+    total_manual = sum(e.manual_minutes for e in entries)
+    total_assisted = sum(e.assisted_minutes for e in entries)
+    time_saved = total_manual - total_assisted
+    time_saved_pct = round(time_saved / total_manual * 100.0, 1) if total_manual > 0 else None
+    requiring_review = sum(1 for f in findings if f.status in {"NEW", "NEEDS_REVIEW", "NEEDS_CLARIFICATION"})
+    live_confirmed = sum(1 for f in findings if f.status == "CONFIRMED")
+    live_fp = sum(1 for f in findings if f.status == "FALSE_POSITIVE")
+    return {
+        "sessions_count": len(entries),
+        "totals": {
+            "manual_minutes": total_manual,
+            "assisted_minutes": total_assisted,
+            "time_saved_minutes": time_saved,
+            "time_saved_pct": time_saved_pct,
+            "confirmed_defects": sum(e.confirmed_defects for e in entries),
+            "false_positives": sum(e.false_positives for e in entries),
+            "defects_missed": sum(e.defects_missed for e in entries),
+            "findings_requiring_review": requiring_review,
+            "live_findings_confirmed": live_confirmed,
+            "live_findings_false_positive": live_fp,
+        },
+        "entries": [
+            {
+                "id": e.id,
+                "module_name": e.module_name,
+                "manual_minutes": e.manual_minutes,
+                "assisted_minutes": e.assisted_minutes,
+                "time_saved_minutes": e.manual_minutes - e.assisted_minutes,
+                "confirmed_defects": e.confirmed_defects,
+                "false_positives": e.false_positives,
+                "defects_missed": e.defects_missed,
+                "notes": e.notes,
+                "created_at": e.created_at.isoformat(),
+            }
+            for e in entries
+        ],
+    }

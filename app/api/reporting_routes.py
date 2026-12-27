@@ -24,9 +24,11 @@ from app.services.reporting_service import (
     export_report_csv,
     find_similar_bugs_polarity_aware,
     generate_qa_report,
+    get_pilot_comparison_dashboard,
     list_runs_with_metrics,
     list_suites,
     list_unified_findings,
+    record_pilot_comparison,
     record_run_case_result,
     retry_run_case,
     verify_backup_staged,
@@ -84,6 +86,16 @@ class ReportSummaryBody(BaseModel):
 class BackupVerifyBody(BaseModel):
     backup_path: str
     staged_dir: str
+
+
+class PilotComparisonBody(BaseModel):
+    module_name: str = Field(min_length=1, max_length=200)
+    manual_minutes: int = Field(ge=0)
+    assisted_minutes: int = Field(ge=0)
+    confirmed_defects: int = Field(default=0, ge=0)
+    false_positives: int = Field(default=0, ge=0)
+    defects_missed: int = Field(default=0, ge=0)
+    notes: str = ""
 
 
 @reporting_router.get("/reporting/capability")
@@ -336,3 +348,41 @@ def api_backup_verify(
 ) -> dict[str, Any]:
     _gate(settings)
     return _env(verify_backup_staged(Path(body.backup_path), Path(body.staged_dir)), request)
+
+
+@reporting_router.get("/projects/{project_id}/pilot/comparisons")
+def api_get_pilot_comparisons(
+    project_id: str,
+    request: Request,
+    session: Session = Depends(get_db),
+    settings: Settings = Depends(get_settings),
+) -> dict[str, Any]:
+    _gate(settings)
+    return _env(get_pilot_comparison_dashboard(session, project_id), request)
+
+
+@reporting_router.post(
+    "/projects/{project_id}/pilot/comparisons", status_code=status.HTTP_201_CREATED
+)
+def api_post_pilot_comparison(
+    project_id: str,
+    body: PilotComparisonBody,
+    request: Request,
+    session: Session = Depends(get_db),
+    settings: Settings = Depends(get_settings),
+) -> dict[str, Any]:
+    _gate(settings)
+    return _env(
+        record_pilot_comparison(
+            session,
+            project_id,
+            module_name=body.module_name,
+            manual_minutes=body.manual_minutes,
+            assisted_minutes=body.assisted_minutes,
+            confirmed_defects=body.confirmed_defects,
+            false_positives=body.false_positives,
+            defects_missed=body.defects_missed,
+            notes=body.notes,
+        ),
+        request,
+    )

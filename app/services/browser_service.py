@@ -32,6 +32,7 @@ from app.db.repositories import (
 from app.domain.enums import ConflictError, PolicyDeniedError, ValidationError
 from app.domain.time_utils import utc_now
 from app.evidence.storage import compute_sha256, write_bytes_atomic
+from app.policy.memory import enforce_memory_safeguard
 from app.runners.browser import capture_page_snapshot, run_workflow_plan
 from app.runners.contracts import ActionPlan, export_playwright_python
 from app.runners.policy_adapter import (
@@ -44,7 +45,15 @@ from app.runners.policy_adapter import (
 from app.runners.session_manager import session_manager
 
 VALID_FINDING_STATUSES = frozenset(
-    {"NEW", "NEEDS_REVIEW", "CONFIRMED", "REJECTED", "NEEDS_CLARIFICATION", "DUPLICATE"}
+    {
+        "NEW",
+        "NEEDS_REVIEW",
+        "CONFIRMED",
+        "FALSE_POSITIVE",
+        "REJECTED",
+        "NEEDS_CLARIFICATION",
+        "DUPLICATE",
+    }
 )
 
 
@@ -254,6 +263,13 @@ def scan_live_session_page(
     from app.inspections.text_rules import run_text_rules
     from app.inspections.ui_rules import run_layout_rules
 
+    mem_snap = enforce_memory_safeguard(
+        enabled=settings.memory_safeguards_enabled,
+        warn_pct=settings.memory_warn_pct,
+        suspend_pct=settings.memory_suspend_pct,
+        shutdown_pct=settings.memory_shutdown_pct,
+        on_shutdown=session_manager.stop_all,
+    )
     bs, live = _require_live_session(session, project_id, session_id)
     try:
         raw = live.call("scan_current")
@@ -295,9 +311,14 @@ def scan_live_session_page(
             category=tc.category,
             title=tc.title,
             actual=f"{tc.detail} Excerpt: '{tc.excerpt}' (location: {tc.location})",
+            expected=tc.expected_hint,
+            expected_source="deterministic_rule" if tc.expected_hint else None,
             suspected_severity=tc.suspected_severity,
-            confidence_label="candidate",
+            confidence_label=tc.confidence,
             evidence_key=shot_key,
+            rationale=tc.rationale,
+            element_selector=tc.element_selector,
+            repro_steps=tc.repro_steps,
         )
         created.append({"id": fnd.id, "display_id": fnd.display_id, "title": fnd.title, "rule_id": fnd.rule_id})
     for lc in layout_cands:
@@ -310,9 +331,14 @@ def scan_live_session_page(
             category=lc.category,
             title=lc.title,
             actual=lc.actual,
+            expected=lc.expected_hint,
+            expected_source="deterministic_rule" if lc.expected_hint else None,
             suspected_severity=lc.suspected_severity,
-            confidence_label="observed" if lc.rule_id == "layout.broken_image" else "candidate",
+            confidence_label=lc.confidence,
             evidence_key=shot_key,
+            rationale=lc.rationale,
+            element_selector=lc.element_selector,
+            repro_steps=lc.repro_steps,
         )
         created.append({"id": fnd.id, "display_id": fnd.display_id, "title": fnd.title, "rule_id": fnd.rule_id})
     bs.heartbeat_at = utc_now()
@@ -325,6 +351,7 @@ def scan_live_session_page(
         "text_findings_count": len(text_cands),
         "layout_findings_count": len(layout_cands),
         "findings_created": created,
+        "memory": mem_snap.to_dict(),
     }
 
 
@@ -383,6 +410,9 @@ def _create_finding(
     suspected_severity: str = "Medium",
     confidence_label: str = "observed",
     evidence_key: str | None = None,
+    rationale: str = "",
+    element_selector: str = "",
+    repro_steps: list[str] | None = None,
 ) -> Finding:
     display_id = next_display_id(session, project_id, "finding", "FND")
     fnd = Finding(
@@ -401,6 +431,9 @@ def _create_finding(
         suspected_severity=suspected_severity,
         confidence_label=confidence_label,
         evidence_key=evidence_key,
+        rationale=rationale,
+        element_selector=element_selector[:255],
+        repro_steps_json=list(repro_steps or []),
     )
     session.add(fnd)
     session.flush()

@@ -32,11 +32,13 @@ from app.inspections.input_cases import generate_field_matrix, serialize_field_m
 from app.inspections.text_rules import run_text_rules
 from app.inspections.ui_rules import run_layout_rules
 from app.inspections.visual_diff import compare_screenshots
+from app.policy.memory import enforce_memory_safeguard
 from app.runners.policy_adapter import (
     extract_origin,
     is_url_in_scope,
     validate_browser_environment,
 )
+from app.runners.session_manager import session_manager
 from app.runners.ui_runner import run_field_validation_matrix, run_ui_scan
 
 
@@ -110,6 +112,9 @@ def _upsert_finding(
     suspected_severity: str = "Low",
     confidence_label: str = "candidate",
     evidence_key: str | None = None,
+    rationale: str = "",
+    element_selector: str = "",
+    repro_steps: list[str] | None = None,
 ) -> tuple[Finding, bool]:
     """Create a candidate finding or deduplicate by stable fingerprint within project (P3-10)."""
     existing = session.execute(
@@ -145,6 +150,9 @@ def _upsert_finding(
         suspected_severity=suspected_severity,
         confidence_label=confidence_label,
         evidence_key=evidence_key,
+        rationale=rationale,
+        element_selector=element_selector[:255],
+        repro_steps_json=list(repro_steps or []),
         fingerprint=fingerprint[:64],
     )
     session.add(fnd)
@@ -198,6 +206,13 @@ def run_project_ui_scan(
     """Run deterministic text + layout scan across approved viewports and persist findings."""
     get_project_or_404(session, project_id)
     _env, allowed_origins, allowed_paths = _validate_scope(session, project_id, environment_id, url)
+    mem_snap = enforce_memory_safeguard(
+        enabled=settings.memory_safeguards_enabled,
+        warn_pct=settings.memory_warn_pct,
+        suspend_pct=settings.memory_suspend_pct,
+        shutdown_pct=settings.memory_shutdown_pct,
+        on_shutdown=session_manager.stop_all,
+    )
     targets = viewports or [(1440, 900)]
     for vw, vh in targets:
         if not (320 <= vw <= 2560 and 320 <= vh <= 2560):
@@ -282,11 +297,14 @@ def run_project_ui_scan(
                 category=tc.category,
                 title=tc.title,
                 actual=f"{tc.detail} Excerpt: '{tc.excerpt}' (location: {tc.location})",
-                expected=None,
-                expected_source=None,
+                expected=tc.expected_hint,
+                expected_source="deterministic_rule" if tc.expected_hint else None,
                 suspected_severity=tc.suspected_severity,
-                confidence_label="candidate",
+                confidence_label=tc.confidence,
                 evidence_key=shot_key,
+                rationale=tc.rationale,
+                element_selector=tc.element_selector,
+                repro_steps=tc.repro_steps,
             )
             if is_new:
                 created_ids.append(fnd.display_id)
@@ -305,11 +323,14 @@ def run_project_ui_scan(
                 category=lc.category,
                 title=lc.title,
                 actual=lc.actual,
-                expected=None,
-                expected_source=None,
+                expected=lc.expected_hint,
+                expected_source="deterministic_rule" if lc.expected_hint else None,
                 suspected_severity=lc.suspected_severity,
-                confidence_label="observed" if lc.rule_id == "layout.broken_image" else "candidate",
+                confidence_label=lc.confidence,
                 evidence_key=shot_key,
+                rationale=lc.rationale,
+                element_selector=lc.element_selector,
+                repro_steps=lc.repro_steps,
             )
             if is_new:
                 created_ids.append(fnd.display_id)
@@ -358,6 +379,7 @@ def run_project_ui_scan(
         "scans": scans_out,
         "total_findings_created": total_created,
         "total_findings_deduplicated": total_dedup,
+        "memory": mem_snap.to_dict(),
     }
 
 

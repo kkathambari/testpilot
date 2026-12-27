@@ -1,0 +1,70 @@
+{
+  "executed_at_utc": "2026-12-27T15:19:10.798612+00:00",
+  "rules_frozen_sha256": {
+    "app/inspections/__init__.py": "8f836a2583fcca9095d052cc9220b4b47f6887c5600ef5cbfefa2b314ad65068",
+    "app/inspections/api_assertions.py": "ef191edfda99b795168e20999133c8e8afbf1deb4b5e034fd9069196e5dce8b2",
+    "app/inspections/input_cases.py": "1eb476ff0be653d2a07a846413f7691291426a22cd69abbdfc70f5bb85b07cfb",
+    "app/inspections/text_rules.py": "8d36836ed334672c36efdcc6355ef2b7676c222e6e862955de4f374b03562f17",
+    "app/inspections/ui_rules.py": "4f3be578f4f7737dd6dd2c8ed36a15524b4ae2f5982507e83c7bebfd1a173306",
+    "app/inspections/visual_diff.py": "4500a4b2114157bfc8bf68d1eb0162259e41b306c6d98725a43b6cb8ff1cef78",
+    "app/runners/ui_runner.py": "def1b349d938eb8376b20589ffede926aed8ce015f905728412497fedf87eda1"
+  },
+  "total_scenarios": 34,
+  "overall": {
+    "tp": 25,
+    "fp": 0,
+    "fn": 1,
+    "tn": 8,
+    "precision_pct": 100.0,
+    "recall_pct": 96.2,
+    "f1_pct": 98.1
+  },
+  "by_category": {
+    "extra_missing_chars": {
+      "tp": 10,
+      "fp": 0,
+      "fn": 0,
+      "tn": 2,
+      "precision_pct": 100.0,
+      "recall_pct": 100.0,
+      "f1_pct": 100.0
+    },
+    "text_inconsistency": {
+      "tp": 5,
+      "fp": 0,
+      "fn": 0,
+      "tn": 3,
+      "precision_pct": 100.0,
+      "recall_pct": 100.0,
+      "f1_pct": 100.0
+    },
+    "ui_clip_align": {
+      "tp": 8,
+      "fp": 0,
+      "fn": 1,
+      "tn": 2,
+      "precision_pct": 100.0,
+      "recall_pct": 88.9,
+      "f1_pct": 94.1
+    },
+    "api": {
+      "tp": 2,
+      "fp": 0,
+      "fn": 0,
+      "tn": 1,
+      "precision_pct": 100.0,
+      "recall_pct": 100.0,
+      "f1_pct": 100.0
+    }
+  },
+  "false_negatives": [
+    {
+      "id": "UI-04",
+      "category": "ui_clip_align",
+      "expected_defect": true,
+      "detected": false,
+      "note": "Horizontally clipped div"
+    }
+  ],
+  "false_positives": []
+}

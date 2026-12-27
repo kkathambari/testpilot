@@ -43,7 +43,7 @@ class Settings(BaseSettings):
     # Local Ollama inference (Section 5.1)
     ollama_url: str = Field(default="http://127.0.0.1:11434")
     ollama_model: str = Field(default="qwen3:4b-instruct-2507-q4_K_M")
-    ai_provider: Literal["ollama", "mock", "disabled"] = Field(default="ollama")
+    ai_provider: Literal["ollama", "mock", "disabled"] = Field(default="disabled")
 
     # Storage paths (no hard-coded absolute paths; NFR-12)
     data_dir: Path = Field(default=Path("data"))
@@ -61,8 +61,12 @@ class Settings(BaseSettings):
     ai_temperature: float = Field(default=0.2, ge=0.0, le=1.0)
     ai_mentor_model: str = Field(default="", max_length=128)
 
-    # Worker & automation limits (NFR-03, NFR-05)
+    # Worker, memory safeguard & automation limits (NFR-03, NFR-05; 8 GB Windows baseline)
     max_active_jobs: int = Field(default=1, ge=1, le=1)
+    memory_safeguards_enabled: bool = Field(default=True)
+    memory_warn_pct: int = Field(default=85, ge=50, le=99)
+    memory_suspend_pct: int = Field(default=90, ge=55, le=99)
+    memory_shutdown_pct: int = Field(default=95, ge=60, le=100)
     job_lease_seconds: int = Field(default=240, ge=30, le=1800)
     run_step_timeout_seconds: int = Field(default=30, ge=5, le=300)
     run_timeout_seconds: int = Field(default=300, ge=30, le=1800)
