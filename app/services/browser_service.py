@@ -5,6 +5,7 @@ from __future__ import annotations
 from datetime import timedelta
 from typing import Any
 
+from pydantic import ValidationError as PydanticValidationError
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
@@ -294,7 +295,16 @@ def create_workflow(
     unresolved_questions: list[str] | None = None,
 ) -> tuple[Workflow, WorkflowRevision]:
     get_project_or_404(session, project_id)
-    plan = ActionPlan.model_validate({**plan_dict, "name": plan_dict.get("name") or title})
+    try:
+        plan = ActionPlan.model_validate({**plan_dict, "name": plan_dict.get("name") or title})
+    except PydanticValidationError as exc:
+        raise ValidationError(
+            "Invalid workflow action plan.",
+            field_errors={
+                ".".join(str(p) for p in e.get("loc", [])): str(e.get("msg", "Invalid"))
+                for e in exc.errors()
+            },
+        ) from exc
     display_id = next_display_id(session, project_id, "workflow", "WF")
     wf = Workflow(
         project_id=project_id,
@@ -339,7 +349,16 @@ def revise_workflow(
     wf = get_scoped_or_404(session, Workflow, project_id, workflow_id, "Workflow")
     if wf.version != expected_version:
         raise ConflictError(f"Workflow version conflict (expected {expected_version}, current {wf.version}).")
-    plan = ActionPlan.model_validate({**plan_dict, "name": plan_dict.get("name") or wf.title})
+    try:
+        plan = ActionPlan.model_validate({**plan_dict, "name": plan_dict.get("name") or wf.title})
+    except PydanticValidationError as exc:
+        raise ValidationError(
+            "Invalid workflow action plan.",
+            field_errors={
+                ".".join(str(p) for p in e.get("loc", [])): str(e.get("msg", "Invalid"))
+                for e in exc.errors()
+            },
+        ) from exc
     if title is not None:
         wf.title = title.strip() or wf.title
     max_rev = session.execute(

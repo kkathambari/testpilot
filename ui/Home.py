@@ -78,3 +78,25 @@ qa1.page_link("pages/2_Requirements.py", label="Upload / Analyze Requirements")
 qa2.page_link("pages/3_Test_Design.py", label="Generate Test Cases")
 qa3.page_link("pages/4_Test_Cases.py", label="Review & Export Cases")
 qa4.page_link("pages/5_Bugs.py", label="Draft Bug Report")
+
+try:
+    caps = client.get("/health").get("data", {}).get("capabilities", {})
+except ApiClientError:
+    caps = {}
+
+extra_links: list[tuple[str, str]] = []
+if caps.get("phase_2_browser"):
+    extra_links.append(("pages/8_Website_Inspector.py", "Website Inspector"))
+if caps.get("phase_3_ui_checks"):
+    extra_links.append(("pages/11_UI_Text_Checks.py", "UI & Text Checks"))
+if caps.get("phase_4_api_lab"):
+    extra_links.append(("pages/13_API_Lab.py", "API Lab"))
+if caps.get("phase_5_reporting"):
+    extra_links.append(("pages/14_Reports_and_Workspace.py", "Reports & Workspace"))
+if caps.get("phase_6_agent"):
+    extra_links.append(("pages/15_Agent_Workspace.py", "Agent Workspace"))
+if extra_links:
+    st.markdown("### Active Testing Modules")
+    cols = st.columns(len(extra_links))
+    for col, (page_path, label) in zip(cols, extra_links, strict=False):
+        col.page_link(page_path, label=label)

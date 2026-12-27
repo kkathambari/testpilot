@@ -1,0 +1,370 @@
+[
+  {
+    "id": "WF-01",
+    "category": "workflow",
+    "expected_defect": true,
+    "detected": true,
+    "note": "outcome=fail",
+    "human_action": "confirm_bug"
+  },
+  {
+    "id": "WF-02",
+    "category": "workflow",
+    "expected_defect": true,
+    "detected": true,
+    "note": "outcome=blocked (classified locator blocker)",
+    "human_action": "triage_locator"
+  },
+  {
+    "id": "WF-03",
+    "category": "workflow",
+    "expected_defect": true,
+    "detected": true,
+    "note": "outcome=fail",
+    "human_action": "confirm_bug"
+  },
+  {
+    "id": "WF-04",
+    "category": "workflow",
+    "expected_defect": true,
+    "detected": true,
+    "note": "outcome=fail",
+    "human_action": "confirm_bug"
+  },
+  {
+    "id": "WF-CLEAN-1",
+    "category": "workflow",
+    "expected_defect": false,
+    "detected": false,
+    "note": "outcome=pass",
+    "human_action": "none"
+  },
+  {
+    "id": "WF-CLEAN-2",
+    "category": "workflow",
+    "expected_defect": false,
+    "detected": false,
+    "note": "outcome=pass",
+    "human_action": "none"
+  },
+  {
+    "id": "TXT-01",
+    "category": "text",
+    "expected_defect": true,
+    "detected": true,
+    "note": "Order Details@@",
+    "human_action": "clarify_expected"
+  },
+  {
+    "id": "TXT-02",
+    "category": "text",
+    "expected_defect": true,
+    "detected": true,
+    "note": "Submit!!",
+    "human_action": "clarify_expected"
+  },
+  {
+    "id": "TXT-03",
+    "category": "text",
+    "expected_defect": true,
+    "detected": true,
+    "note": "Save@",
+    "human_action": "clarify_expected"
+  },
+  {
+    "id": "TXT-04",
+    "category": "text",
+    "expected_defect": true,
+    "detected": true,
+    "note": "Pending\\uFFFD status",
+    "human_action": "confirm_bug"
+  },
+  {
+    "id": "TXT-05",
+    "category": "text",
+    "expected_defect": true,
+    "detected": true,
+    "note": "Order  Summary",
+    "human_action": "clarify_expected"
+  },
+  {
+    "id": "TXT-06",
+    "category": "text",
+    "expected_defect": true,
+    "detected": true,
+    "note": "Confirm the the order",
+    "human_action": "confirm_bug"
+  },
+  {
+    "id": "TXT-07",
+    "category": "text",
+    "expected_defect": true,
+    "detected": true,
+    "note": "Please signin to continue",
+    "human_action": "clarify_expected"
+  },
+  {
+    "id": "TXT-08",
+    "category": "text",
+    "expected_defect": true,
+    "detected": true,
+    "note": "Discount??",
+    "human_action": "clarify_expected"
+  },
+  {
+    "id": "TXT-09",
+    "category": "text",
+    "expected_defect": true,
+    "detected": true,
+    "note": "Total__Amount",
+    "human_action": "clarify_expected"
+  },
+  {
+    "id": "TXT-10",
+    "category": "text",
+    "expected_defect": true,
+    "detected": true,
+    "note": "Checkout#",
+    "human_action": "clarify_expected"
+  },
+  {
+    "id": "TXT-CLEAN-1",
+    "category": "text",
+    "expected_defect": false,
+    "detected": false,
+    "note": "Tamil Unicode preserved",
+    "human_action": "none"
+  },
+  {
+    "id": "TXT-CLEAN-2",
+    "category": "text",
+    "expected_defect": false,
+    "detected": false,
+    "note": "Currency preserved",
+    "human_action": "none"
+  },
+  {
+    "id": "TXT-CLEAN-3",
+    "category": "text",
+    "expected_defect": false,
+    "detected": false,
+    "note": "Trademark preserved",
+    "human_action": "none"
+  },
+  {
+    "id": "TXT-CLEAN-4",
+    "category": "text",
+    "expected_defect": false,
+    "detected": false,
+    "note": "Normal ID preserved",
+    "human_action": "none"
+  },
+  {
+    "id": "UI-01",
+    "category": "ui_layout",
+    "expected_defect": true,
+    "detected": true,
+    "note": "overflow only at 390x844",
+    "human_action": "confirm_bug"
+  },
+  {
+    "id": "UI-02",
+    "category": "ui_layout",
+    "expected_defect": true,
+    "detected": true,
+    "note": "broken /missing-banner.png",
+    "human_action": "confirm_bug"
+  },
+  {
+    "id": "UI-03",
+    "category": "ui_layout",
+    "expected_defect": true,
+    "detected": true,
+    "note": "clipped 80px heading",
+    "human_action": "clarify_expected"
+  },
+  {
+    "id": "UI-04",
+    "category": "ui_layout",
+    "expected_defect": true,
+    "detected": true,
+    "note": "unlabeled coupon_code",
+    "human_action": "confirm_bug"
+  },
+  {
+    "id": "UI-05",
+    "category": "ui_layout",
+    "expected_defect": true,
+    "detected": true,
+    "note": "off-viewport button at 390px",
+    "human_action": "confirm_bug"
+  },
+  {
+    "id": "UI-06",
+    "category": "ui_layout",
+    "expected_defect": true,
+    "detected": true,
+    "note": "diff=22.373%",
+    "human_action": "review_visual_diff"
+  },
+  {
+    "id": "UI-CLEAN-1",
+    "category": "ui_layout",
+    "expected_defect": false,
+    "detected": false,
+    "note": "clean layout findings=0",
+    "human_action": "none"
+  },
+  {
+    "id": "UI-CLEAN-2",
+    "category": "ui_layout",
+    "expected_defect": false,
+    "detected": false,
+    "note": "identical diff=0.0%",
+    "human_action": "none"
+  },
+  {
+    "id": "INP-01",
+    "category": "input_validation",
+    "expected_defect": true,
+    "detected": true,
+    "note": "counts={'pass': 1, 'fail': 1, 'candidate': 3}",
+    "human_action": "confirm_bug"
+  },
+  {
+    "id": "INP-02",
+    "category": "input_validation",
+    "expected_defect": true,
+    "detected": true,
+    "note": "counts={'pass': 4, 'fail': 1, 'candidate': 1}",
+    "human_action": "confirm_bug"
+  },
+  {
+    "id": "INP-03",
+    "category": "input_validation",
+    "expected_defect": true,
+    "detected": true,
+    "note": "counts={'pass': 4, 'fail': 1, 'candidate': 1}",
+    "human_action": "confirm_bug"
+  },
+  {
+    "id": "INP-04",
+    "category": "input_validation",
+    "expected_defect": true,
+    "detected": true,
+    "note": "counts={'pass': 2, 'fail': 2, 'candidate': 0}",
+    "human_action": "confirm_bug"
+  },
+  {
+    "id": "INP-05",
+    "category": "input_validation",
+    "expected_defect": true,
+    "detected": true,
+    "note": "counts={'pass': 2, 'fail': 1, 'candidate': 4}",
+    "human_action": "confirm_bug"
+  },
+  {
+    "id": "INP-06",
+    "category": "input_validation",
+    "expected_defect": true,
+    "detected": true,
+    "note": "counts={'pass': 2, 'fail': 1, 'candidate': 4}",
+    "human_action": "confirm_bug"
+  },
+  {
+    "id": "INP-CLEAN-1",
+    "category": "input_validation",
+    "expected_defect": false,
+    "detected": false,
+    "note": "counts={'pass': 4, 'fail': 0, 'candidate': 3}",
+    "human_action": "none"
+  },
+  {
+    "id": "INP-CLEAN-2",
+    "category": "input_validation",
+    "expected_defect": false,
+    "detected": false,
+    "note": "counts={'pass': 5, 'fail': 0, 'candidate': 1}",
+    "human_action": "none"
+  },
+  {
+    "id": "API-01",
+    "category": "api",
+    "expected_defect": true,
+    "detected": true,
+    "note": "outcome=fail",
+    "human_action": "confirm_bug"
+  },
+  {
+    "id": "API-02",
+    "category": "api",
+    "expected_defect": true,
+    "detected": true,
+    "note": "outcome=fail",
+    "human_action": "confirm_bug"
+  },
+  {
+    "id": "API-03",
+    "category": "api",
+    "expected_defect": true,
+    "detected": true,
+    "note": "outcome=fail",
+    "human_action": "confirm_bug"
+  },
+  {
+    "id": "API-04",
+    "category": "api",
+    "expected_defect": true,
+    "detected": true,
+    "note": "outcome=fail",
+    "human_action": "confirm_bug"
+  },
+  {
+    "id": "API-05",
+    "category": "api",
+    "expected_defect": true,
+    "detected": true,
+    "note": "elapsed_ms=141",
+    "human_action": "review_latency"
+  },
+  {
+    "id": "API-06",
+    "category": "api",
+    "expected_defect": true,
+    "detected": true,
+    "note": "outcome=fail",
+    "human_action": "confirm_bug"
+  },
+  {
+    "id": "API-07",
+    "category": "api",
+    "expected_defect": true,
+    "detected": true,
+    "note": "outcome=fail",
+    "human_action": "confirm_bug"
+  },
+  {
+    "id": "API-08",
+    "category": "api",
+    "expected_defect": true,
+    "detected": true,
+    "note": "outcome=fail",
+    "human_action": "confirm_bug"
+  },
+  {
+    "id": "API-CLEAN-1",
+    "category": "api",
+    "expected_defect": false,
+    "detected": false,
+    "note": "outcome=pass",
+    "human_action": "none"
+  },
+  {
+    "id": "API-CLEAN-2",
+    "category": "api",
+    "expected_defect": false,
+    "detected": false,
+    "note": "outcome=pass",
+    "human_action": "none"
+  }
+]

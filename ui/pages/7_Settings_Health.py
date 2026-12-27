@@ -103,8 +103,7 @@ st.warning(
 )
 st.json(caps)
 st.caption(
-    "Telemetry and production target execution are hard-disabled in the baseline. "
-    "Phase 2 (Website Inspector/Playwright), Phase 3 (UI/Text/Input Checks), Phase 4 (API Lab), "
-    "Phase 5 (Findings/Reports/Backup), and Phase 6 (Supervised Agent) remain disabled until "
-    "their phase gates are implemented and approved."
+    "Telemetry and production target execution are hard-disabled. "
+    "Optional modules are toggled via `.env`: `ENABLE_BROWSER`, `ENABLE_UI_CHECKS`, "
+    "`ENABLE_API_LAB`, `ENABLE_REPORTING`, and `ENABLE_AGENT`."
 )

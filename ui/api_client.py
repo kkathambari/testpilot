@@ -143,7 +143,7 @@ def get_client() -> TestPilotClient:
 def render_sidebar_project_selector(client: TestPilotClient) -> dict[str, Any] | None:
     """Shared sidebar showing active project, phase badge, and Ollama connectivity."""
     st.sidebar.title("TestPilot AI")
-    st.sidebar.caption("Local-first QA assistant · Phase 1")
+    st.sidebar.caption("Local-first QA workstation · SRS v2.0")
     try:
         projects = client.get("/projects").get("data", [])
     except ApiClientError as exc:
@@ -190,11 +190,26 @@ def render_sidebar_project_selector(client: TestPilotClient) -> dict[str, Any] |
             st.sidebar.warning(f"AI: Ollama connected, model missing ({model_name})")
         else:
             st.sidebar.error("AI: Ollama offline (manual mode works)")
+        caps = health.get("capabilities", {})
+        enabled_labels = [
+            name
+            for flag, name in (
+                ("phase_2_browser", "Browser"),
+                ("phase_3_ui_checks", "UI/Text"),
+                ("phase_4_api_lab", "API Lab"),
+                ("phase_5_reporting", "Reports"),
+                ("phase_6_agent", "Agent"),
+            )
+            if caps.get(flag)
+        ]
+        if enabled_labels:
+            st.sidebar.caption("Enabled modules: " + ", ".join(enabled_labels))
+        else:
+            st.sidebar.caption(
+                "Phases 2–6 modules are currently disabled (set ENABLE_*=true in .env)."
+            )
     except ApiClientError:
         st.sidebar.warning("Health status unavailable")
-    st.sidebar.caption(
-        "Phases 2–4 features (Runs, Automation, Android) are disabled in this baseline."
-    )
     return active
 
 

@@ -75,7 +75,12 @@ def generate_field_matrix(
     base_len = min(max(min_length or 6, 4), max_length or 20)
     _add("Valid plain text", "Sample" if base_len <= 6 else ("A" * base_len), "valid", True, constraint_source)
     _add("Blank value", "", "blank", False if required else None, constraint_source if required else "unspecified")
-    _add("Whitespace-only", "   ", "whitespace", False if required else None, constraint_source if required else "unspecified")
+    # HTML5 native `required` does NOT trim whitespace; treat whitespace-only as candidate unless business rule!
+    ws_expected: bool | None = (
+        False if (required and constraint_source == "approved_business_rule") else None
+    )
+    ws_source = constraint_source if ws_expected is not None else "unspecified"
+    _add("Whitespace-only", "   ", "whitespace", ws_expected, ws_source)
 
     if min_length is not None and min_length > 0:
         _add(f"Below min length ({min_length - 1})", "a" * (min_length - 1), "boundary", False, constraint_source)

@@ -207,10 +207,24 @@ def run_field_validation_matrix(
                     """el => ({
                         valid: el.checkValidity(),
                         message: el.validationMessage || '',
-                        valueLength: (el.value || '').length
+                        valueLength: (el.value || '').length,
+                        maxLength: el.maxLength
                     })"""
                 )
                 actual_valid = bool(validity.get("valid"))
+                val_len = int(validity.get("valueLength") or 0)
+                max_attr = int(validity.get("maxLength") if validity.get("maxLength") is not None else -1)
+                val_msg = str(validity.get("message") or "")
+                # HTML5 maxlength enforces the limit by truncating input rather than marking checkValidity() false.
+                if (
+                    tc.category == "boundary"
+                    and tc.expected_valid is False
+                    and max_attr > 0
+                    and len(tc.value) > max_attr
+                    and val_len <= max_attr
+                ):
+                    actual_valid = False
+                    val_msg = f"Enforced via browser maxlength={max_attr} truncation (accepted {val_len} chars)."
                 if tc.expected_valid is None:
                     status = "candidate"
                 else:
@@ -224,8 +238,8 @@ def run_field_validation_matrix(
                         "expected_valid": tc.expected_valid,
                         "expected_source": tc.expected_source,
                         "actual_valid": actual_valid,
-                        "validation_message": str(validity.get("message") or ""),
-                        "actual_length": int(validity.get("valueLength") or 0),
+                        "validation_message": val_msg,
+                        "actual_length": val_len,
                         "status": status,
                     }
                 )

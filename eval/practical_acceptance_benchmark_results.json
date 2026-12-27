@@ -1,0 +1,97 @@
+{
+  "executed_at_utc": "2026-12-27T14:08:29.925180+00:00",
+  "total_items": 46,
+  "total_defects": 34,
+  "total_clean_controls": 12,
+  "overall": {
+    "tp": 34,
+    "fp": 0,
+    "fn": 0,
+    "tn": 12,
+    "precision_pct": 100.0,
+    "recall_pct": 100.0
+  },
+  "by_category": {
+    "workflow": {
+      "tp": 4,
+      "fp": 0,
+      "fn": 0,
+      "tn": 2,
+      "precision_pct": 100.0,
+      "recall_pct": 100.0
+    },
+    "text": {
+      "tp": 10,
+      "fp": 0,
+      "fn": 0,
+      "tn": 4,
+      "precision_pct": 100.0,
+      "recall_pct": 100.0
+    },
+    "ui_layout": {
+      "tp": 6,
+      "fp": 0,
+      "fn": 0,
+      "tn": 2,
+      "precision_pct": 100.0,
+      "recall_pct": 100.0
+    },
+    "input_validation": {
+      "tp": 6,
+      "fp": 0,
+      "fn": 0,
+      "tn": 2,
+      "precision_pct": 100.0,
+      "recall_pct": 100.0
+    },
+    "api": {
+      "tp": 8,
+      "fp": 0,
+      "fn": 0,
+      "tn": 2,
+      "precision_pct": 100.0,
+      "recall_pct": 100.0
+    }
+  },
+  "human_correction_effort": {
+    "confirm_bug": 22,
+    "clarify_expected": 9,
+    "triage_locator": 1,
+    "review_visual_diff": 1,
+    "review_latency": 1,
+    "false_positives_to_dismiss": 0
+  },
+  "security_checks": {
+    "invalid_workflow_returns_422_not_500": true,
+    "out_of_scope_origin_blocked": true,
+    "httpx_out_of_scope_redirect_blocked": true,
+    "bearer_secret_absent_in_api_response": true,
+    "bearer_secret_absent_in_db": true,
+    "single_use_approval_replay_blocked": true,
+    "cross_project_findings_isolated": true,
+    "finding_to_bug_draft_created": true
+  },
+  "performance": {
+    "wall_seconds_total": 56.97,
+    "python_cpu_seconds": 4.14,
+    "ui_dual_viewport_scan_ms": 1780,
+    "system_memory_start": {
+      "total_gb": 7.65,
+      "avail_gb": 0.74,
+      "load_pct": 90,
+      "cpu_count": 4
+    },
+    "system_memory_end": {
+      "total_gb": 7.65,
+      "avail_gb": 0.99,
+      "load_pct": 87,
+      "cpu_count": 4
+    }
+  },
+  "screenshots": [
+    "flawed_1440x900.png",
+    "flawed_390x844.png",
+    "clean_1440x900.png",
+    "visual_diff_highlight.png"
+  ]
+}
