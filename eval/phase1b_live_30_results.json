@@ -1,0 +1,1210 @@
+{
+  "evaluation": "phase1b_live_30",
+  "dataset_version": "1.0.0",
+  "prompt_version": "v3.0",
+  "model": "qwen2.5:1.5b",
+  "total_wall_s": 1319.14,
+  "model_ram_gib": 0.97,
+  "batch_stats": [
+    {
+      "module": "Login",
+      "req_id": "REQ-001",
+      "batch": "batch1",
+      "wall_s": 240.55,
+      "eval_tokens": null,
+      "eval_tps": null,
+      "retries": 0,
+      "timeout": true,
+      "valid_json": false,
+      "valid_pydantic": false,
+      "cases_returned": 0,
+      "consistency_blocked": 0,
+      "consistency_clarify": 0,
+      "done_reason": null,
+      "error": "timeout"
+    },
+    {
+      "module": "Login",
+      "req_id": "REQ-001",
+      "batch": "batch2",
+      "wall_s": 173.34,
+      "eval_tokens": 703,
+      "eval_tps": 7.11,
+      "retries": 0,
+      "timeout": false,
+      "valid_json": true,
+      "valid_pydantic": true,
+      "cases_returned": 3,
+      "consistency_blocked": 0,
+      "consistency_clarify": 0,
+      "done_reason": "stop",
+      "error": ""
+    },
+    {
+      "module": "Registration",
+      "req_id": "REQ-002",
+      "batch": "batch1",
+      "wall_s": 77.8,
+      "eval_tokens": 325,
+      "eval_tps": 8.91,
+      "retries": 0,
+      "timeout": false,
+      "valid_json": true,
+      "valid_pydantic": true,
+      "cases_returned": 1,
+      "consistency_blocked": 0,
+      "consistency_clarify": 0,
+      "done_reason": "stop",
+      "error": ""
+    },
+    {
+      "module": "Registration",
+      "req_id": "REQ-002",
+      "batch": "batch2",
+      "wall_s": 62.75,
+      "eval_tokens": 297,
+      "eval_tps": 9.16,
+      "retries": 0,
+      "timeout": false,
+      "valid_json": true,
+      "valid_pydantic": true,
+      "cases_returned": 1,
+      "consistency_blocked": 0,
+      "consistency_clarify": 0,
+      "done_reason": "stop",
+      "error": ""
+    },
+    {
+      "module": "Forgot Password",
+      "req_id": "REQ-003",
+      "batch": "batch1",
+      "wall_s": 143.83,
+      "eval_tokens": 680,
+      "eval_tps": 7.99,
+      "retries": 0,
+      "timeout": false,
+      "valid_json": true,
+      "valid_pydantic": true,
+      "cases_returned": 3,
+      "consistency_blocked": 0,
+      "consistency_clarify": 0,
+      "done_reason": "stop",
+      "error": ""
+    },
+    {
+      "module": "Forgot Password",
+      "req_id": "REQ-003",
+      "batch": "batch2",
+      "wall_s": 181.28,
+      "eval_tokens": 902,
+      "eval_tps": 8.29,
+      "retries": 0,
+      "timeout": false,
+      "valid_json": true,
+      "valid_pydantic": true,
+      "cases_returned": 3,
+      "consistency_blocked": 0,
+      "consistency_clarify": 0,
+      "done_reason": "stop",
+      "error": ""
+    },
+    {
+      "module": "Product Search",
+      "req_id": "REQ-004",
+      "batch": "batch1",
+      "wall_s": 116.48,
+      "eval_tokens": 721,
+      "eval_tps": 10.63,
+      "retries": 0,
+      "timeout": false,
+      "valid_json": true,
+      "valid_pydantic": true,
+      "cases_returned": 3,
+      "consistency_blocked": 0,
+      "consistency_clarify": 0,
+      "done_reason": "stop",
+      "error": ""
+    },
+    {
+      "module": "Product Search",
+      "req_id": "REQ-004",
+      "batch": "batch2",
+      "wall_s": 112.31,
+      "eval_tokens": 619,
+      "eval_tps": 9.39,
+      "retries": 0,
+      "timeout": false,
+      "valid_json": true,
+      "valid_pydantic": true,
+      "cases_returned": 3,
+      "consistency_blocked": 0,
+      "consistency_clarify": 0,
+      "done_reason": "stop",
+      "error": ""
+    },
+    {
+      "module": "Checkout",
+      "req_id": "REQ-005",
+      "batch": "batch1",
+      "wall_s": 103.89,
+      "eval_tokens": 787,
+      "eval_tps": 12.84,
+      "retries": 0,
+      "timeout": false,
+      "valid_json": true,
+      "valid_pydantic": true,
+      "cases_returned": 3,
+      "consistency_blocked": 0,
+      "consistency_clarify": 0,
+      "done_reason": "stop",
+      "error": ""
+    },
+    {
+      "module": "Checkout",
+      "req_id": "REQ-005",
+      "batch": "batch2",
+      "wall_s": 106.2,
+      "eval_tokens": 847,
+      "eval_tps": 13.08,
+      "retries": 0,
+      "timeout": false,
+      "valid_json": true,
+      "valid_pydantic": true,
+      "cases_returned": 3,
+      "consistency_blocked": 0,
+      "consistency_clarify": 0,
+      "done_reason": "stop",
+      "error": ""
+    }
+  ],
+  "total_cases": 23,
+  "cases": [
+    {
+      "module": "Login",
+      "expected_req": "REQ-001",
+      "batch": "batch2",
+      "title": "Login rejects 7-char password",
+      "requirement_refs": [
+        "REQ-001"
+      ],
+      "requirement_revision": null,
+      "is_exploratory": false,
+      "test_objective": "Verify passwords below the 8-character minimum are rejected",
+      "test_technique": "boundary_value_analysis",
+      "type": "validation",
+      "priority": "P1",
+      "preconditions": [
+        "User is on Login page"
+      ],
+      "input_data": [
+        "<email> = <valid_email>",
+        "<password> = <7_char_pw>"
+      ],
+      "steps": [
+        {
+          "action": "Enter <valid_email> and <7_char_pw> then submit",
+          "data_ref": null,
+          "expected": "Generic error shown; user not logged in"
+        }
+      ],
+      "expected_summary": "7-character password fails login with a generic error without revealing email existence.",
+      "confirmed_facts": [
+        "Password length 8-64 chars",
+        "Generic error without revealing email existence"
+      ],
+      "assumptions": [],
+      "unanswered_questions": [],
+      "consistency_report": {
+        "status": "OK",
+        "issue_count": 0,
+        "issues": []
+      }
+    },
+    {
+      "module": "Login",
+      "expected_req": "REQ-001",
+      "batch": "batch2",
+      "title": "Login rejects empty password",
+      "requirement_refs": [
+        "REQ-001"
+      ],
+      "requirement_revision": null,
+      "is_exploratory": false,
+      "test_objective": "Verify passwords below the 8-character minimum are rejected",
+      "test_technique": "boundary_value_analysis",
+      "type": "validation",
+      "priority": "P1",
+      "preconditions": [
+        "User is on Login page"
+      ],
+      "input_data": [
+        "<email> = <valid_email>",
+        "<password> = <empty>"
+      ],
+      "steps": [
+        {
+          "action": "Enter <valid_email> and <empty> then submit",
+          "data_ref": null,
+          "expected": "Generic error shown; user not logged in"
+        }
+      ],
+      "expected_summary": "Empty password fails login with a generic error without revealing email existence.",
+      "confirmed_facts": [
+        "Password length 8-64 chars",
+        "Generic error without revealing email existence"
+      ],
+      "assumptions": [],
+      "unanswered_questions": [],
+      "consistency_report": {
+        "status": "OK",
+        "issue_count": 0,
+        "issues": []
+      }
+    },
+    {
+      "module": "Login",
+      "expected_req": "REQ-001",
+      "batch": "batch2",
+      "title": "Login rejects password longer than 64 characters",
+      "requirement_refs": [
+        "REQ-001"
+      ],
+      "requirement_revision": null,
+      "is_exploratory": false,
+      "test_objective": "Verify passwords below the 8-character minimum are rejected",
+      "test_technique": "boundary_value_analysis",
+      "type": "validation",
+      "priority": "P1",
+      "preconditions": [
+        "User is on Login page"
+      ],
+      "input_data": [
+        "<email> = <valid_email>",
+        "<password> = <65_char_pw>"
+      ],
+      "steps": [
+        {
+          "action": "Enter <valid_email> and <65_char_pw> then submit",
+          "data_ref": null,
+          "expected": "Generic error shown; user not logged in"
+        }
+      ],
+      "expected_summary": "Password longer than 64 characters fails login with a generic error without revealing email existence.",
+      "confirmed_facts": [
+        "Password length 8-64 chars",
+        "Generic error without revealing email existence"
+      ],
+      "assumptions": [],
+      "unanswered_questions": [],
+      "consistency_report": {
+        "status": "OK",
+        "issue_count": 0,
+        "issues": []
+      }
+    },
+    {
+      "module": "Registration",
+      "expected_req": "REQ-002",
+      "batch": "batch1",
+      "title": "Registration rejects duplicate email",
+      "requirement_refs": [
+        "REQ-002"
+      ],
+      "requirement_revision": null,
+      "is_exploratory": false,
+      "test_objective": "Verify registration with a unique email fails due to duplicate.",
+      "test_technique": "boundary_value_analysis",
+      "type": "negative",
+      "priority": "P1",
+      "preconditions": [
+        "User is on Registration page"
+      ],
+      "input_data": [
+        "<email> = <unique_email>",
+        "<password> = <8-64 chars, >=1 letter, >=1 digit>",
+        "<confirm_password> = <8-64 chars, >=1 letter, >=1 digit>"
+      ],
+      "steps": [
+        {
+          "action": "Enter <unique_email> and <8-64 chars, >=1 letter, >=1 digit> then submit",
+          "data_ref": null,
+          "expected": "Registration fails with a friendly message indicating duplicate email."
+        },
+        {
+          "action": "Try to enter the same email again without changing password or confirm password",
+          "data_ref": null,
+          "expected": "Registration should fail due to duplicate email"
+        }
+      ],
+      "expected_summary": "Registration rejects registration with a unique email.",
+      "confirmed_facts": [
+        "Unique email is required for registration",
+        "Registration fails if an existing user tries to register with the same email."
+      ],
+      "assumptions": [],
+      "unanswered_questions": [],
+      "consistency_report": {
+        "status": "OK",
+        "issue_count": 0,
+        "issues": []
+      }
+    },
+    {
+      "module": "Registration",
+      "expected_req": "REQ-002",
+      "batch": "batch2",
+      "title": "Registration rejects duplicate email",
+      "requirement_refs": [
+        "REQ-002"
+      ],
+      "requirement_revision": null,
+      "is_exploratory": false,
+      "test_objective": "Verify registration with a unique case-insensitive email fails due to duplicate entry.",
+      "test_technique": "boundary_value_analysis",
+      "type": "negative",
+      "priority": "P1",
+      "preconditions": [
+        "User is on Registration page"
+      ],
+      "input_data": [
+        "email=<valid_email>",
+        "password=<8_char_pw>",
+        "confirm_password=<8_char_pw>"
+      ],
+      "steps": [
+        {
+          "action": "Enter <valid_email> and <8_char_pw> then submit",
+          "data_ref": null,
+          "expected": "Registration fails with a friendly message indicating duplicate email"
+        },
+        {
+          "action": "Enter the same email again and try to register",
+          "data_ref": null,
+          "expected": "Registration fails with a friendly message indicating duplicate email"
+        }
+      ],
+      "expected_summary": "Registration rejects duplicate email due to validation rules.",
+      "confirmed_facts": [
+        "Email length 8-64 chars, >=1 letter, >=1 digit",
+        "Duplicate emails are rejected with a friendly message."
+      ],
+      "assumptions": [],
+      "unanswered_questions": [],
+      "consistency_report": {
+        "status": "OK",
+        "issue_count": 0,
+        "issues": []
+      }
+    },
+    {
+      "module": "Forgot Password",
+      "expected_req": "REQ-003",
+      "batch": "batch1",
+      "title": "Forgot Password Request",
+      "requirement_refs": [
+        "REQ-003"
+      ],
+      "requirement_revision": null,
+      "is_exploratory": false,
+      "test_objective": "Verify that the forgot password request does not reveal whether the email exists.",
+      "test_technique": "boundary_value_analysis",
+      "type": "positive",
+      "priority": "P1",
+      "preconditions": [
+        "User is on Forgot Password page"
+      ],
+      "input_data": [
+        "<email_address>",
+        "<password_reset_link>"
+      ],
+      "steps": [
+        {
+          "action": "Click 'Forgot your password?' link",
+          "data_ref": null,
+          "expected": "Password reset email sent without revealing the user's email address."
+        },
+        {
+          "action": "Check for a confirmation email with a single-use token",
+          "data_ref": null,
+          "expected": "Single-use reset token received, but no details about the email are shown."
+        }
+      ],
+      "expected_summary": "Forgot password request does not reveal whether the email exists.",
+      "confirmed_facts": [
+        "Password reset link sent via email",
+        "Reset token is single-use and expires after 15 minutes"
+      ],
+      "assumptions": [],
+      "unanswered_questions": [],
+      "consistency_report": {
+        "status": "OK",
+        "issue_count": 0,
+        "issues": []
+      }
+    },
+    {
+      "module": "Forgot Password",
+      "expected_req": "REQ-003",
+      "batch": "batch1",
+      "title": "Forgot Password Request with Invalid Email",
+      "requirement_refs": [
+        "REQ-003"
+      ],
+      "requirement_revision": null,
+      "is_exploratory": false,
+      "test_objective": "Verify that the forgot password request does not reveal whether the email exists.",
+      "test_technique": "boundary_value_analysis",
+      "type": "negative",
+      "priority": "P1",
+      "preconditions": [
+        "User is on Forgot Password page"
+      ],
+      "input_data": [
+        "<email_address>",
+        "<invalid_password_reset_link>"
+      ],
+      "steps": [
+        {
+          "action": "Click 'Forgot your password?' link",
+          "data_ref": null,
+          "expected": "Generic error shown; user not logged in."
+        }
+      ],
+      "expected_summary": "Invalid email address results in a generic error without revealing the email existence.",
+      "confirmed_facts": [],
+      "assumptions": [],
+      "unanswered_questions": [],
+      "consistency_report": {
+        "status": "OK",
+        "issue_count": 0,
+        "issues": []
+      }
+    },
+    {
+      "module": "Forgot Password",
+      "expected_req": "REQ-003",
+      "batch": "batch1",
+      "title": "Forgot Password Request with Valid Email",
+      "requirement_refs": [
+        "REQ-003"
+      ],
+      "requirement_revision": null,
+      "is_exploratory": false,
+      "test_objective": "Verify that the forgot password request does not reveal whether the email exists.",
+      "test_technique": "boundary_value_analysis",
+      "type": "positive",
+      "priority": "P1",
+      "preconditions": [
+        "User is on Forgot Password page"
+      ],
+      "input_data": [
+        "<email_address>",
+        "<valid_password_reset_link>"
+      ],
+      "steps": [
+        {
+          "action": "Click 'Forgot your password?' link",
+          "data_ref": null,
+          "expected": "Password reset email sent successfully, but no details about the email are shown."
+        }
+      ],
+      "expected_summary": "Valid email address results in a successful password reset request without revealing the email existence.",
+      "confirmed_facts": [],
+      "assumptions": [],
+      "unanswered_questions": [],
+      "consistency_report": {
+        "status": "OK",
+        "issue_count": 0,
+        "issues": []
+      }
+    },
+    {
+      "module": "Forgot Password",
+      "expected_req": "REQ-003",
+      "batch": "batch2",
+      "title": "Forgot Password Request",
+      "requirement_refs": [
+        "REQ-003"
+      ],
+      "requirement_revision": null,
+      "is_exploratory": false,
+      "test_objective": "Verify that the forgot password request does not reveal whether the email exists.",
+      "test_technique": "boundary_value_analysis",
+      "type": "validation",
+      "priority": "P1",
+      "preconditions": [
+        "User is on Forgot Password page"
+      ],
+      "input_data": [
+        "<email> = <valid_email>",
+        "password_reset_request = 'reset'"
+      ],
+      "steps": [
+        {
+          "action": "Click 'Forgot your password?' link",
+          "data_ref": null,
+          "expected": "Generic error shown; user not logged in"
+        },
+        {
+          "action": "Enter <valid_email> and click 'Send reset email'",
+          "data_ref": null,
+          "expected": "Email sent successfully, but no token provided"
+        },
+        {
+          "action": "Click 'Reset password' link",
+          "data_ref": null,
+          "expected": "Generic error shown; user not logged in"
+        }
+      ],
+      "expected_summary": "Forgot Password request does not reveal whether the email exists.",
+      "confirmed_facts": [
+        "Email sent successfully, but no token provided",
+        "Generic error shown when attempting to reset password without a token"
+      ],
+      "assumptions": [],
+      "unanswered_questions": [],
+      "consistency_report": {
+        "status": "OK",
+        "issue_count": 0,
+        "issues": []
+      }
+    },
+    {
+      "module": "Forgot Password",
+      "expected_req": "REQ-003",
+      "batch": "batch2",
+      "title": "Forgot Password Request with Invalid Email",
+      "requirement_refs": [
+        "REQ-003"
+      ],
+      "requirement_revision": null,
+      "is_exploratory": false,
+      "test_objective": "Verify that the forgot password request does not reveal whether the email exists.",
+      "test_technique": "boundary_value_analysis",
+      "type": "validation",
+      "priority": "P1",
+      "preconditions": [
+        "User is on Forgot Password page"
+      ],
+      "input_data": [
+        "<email> = <invalid_email>",
+        "password_reset_request = 'reset'"
+      ],
+      "steps": [
+        {
+          "action": "Click 'Forgot your password?' link",
+          "data_ref": null,
+          "expected": "Generic error shown; user not logged in"
+        },
+        {
+          "action": "Enter <invalid_email> and click 'Send reset email'",
+          "data_ref": null,
+          "expected": "Email sent successfully, but no token provided"
+        },
+        {
+          "action": "Click 'Reset password' link",
+          "data_ref": null,
+          "expected": "Generic error shown; user not logged in"
+        }
+      ],
+      "expected_summary": "Forgot Password request does not reveal whether the email exists.",
+      "confirmed_facts": [
+        "Email sent successfully, but no token provided",
+        "Generic error shown when attempting to reset password without a token"
+      ],
+      "assumptions": [],
+      "unanswered_questions": [],
+      "consistency_report": {
+        "status": "OK",
+        "issue_count": 0,
+        "issues": []
+      }
+    },
+    {
+      "module": "Forgot Password",
+      "expected_req": "REQ-003",
+      "batch": "batch2",
+      "title": "Forgot Password Request with Invalid Reset Token",
+      "requirement_refs": [
+        "REQ-003"
+      ],
+      "requirement_revision": null,
+      "is_exploratory": false,
+      "test_objective": "Verify that the forgot password request does not reveal whether the email exists.",
+      "test_technique": "boundary_value_analysis",
+      "type": "validation",
+      "priority": "P1",
+      "preconditions": [
+        "User is on Forgot Password page"
+      ],
+      "input_data": [
+        "<email> = <valid_email>",
+        "password_reset_request = 'reset'",
+        "reset_token = '<invalid_token>'"
+      ],
+      "steps": [
+        {
+          "action": "Click 'Forgot your password?' link",
+          "data_ref": null,
+          "expected": "Generic error shown; user not logged in"
+        },
+        {
+          "action": "Enter <valid_email> and click 'Send reset email'",
+          "data_ref": null,
+          "expected": "Email sent successfully, but no token provided"
+        },
+        {
+          "action": "Click 'Reset password' link",
+          "data_ref": null,
+          "expected": "Generic error shown; user not logged in"
+        }
+      ],
+      "expected_summary": "Forgot Password request does not reveal whether the email exists.",
+      "confirmed_facts": [
+        "Email sent successfully, but no token provided",
+        "Generic error shown when attempting to reset password without a token"
+      ],
+      "assumptions": [],
+      "unanswered_questions": [],
+      "consistency_report": {
+        "status": "OK",
+        "issue_count": 0,
+        "issues": []
+      }
+    },
+    {
+      "module": "Product Search",
+      "expected_req": "REQ-004",
+      "batch": "batch1",
+      "title": "Search with empty keyword",
+      "requirement_refs": [
+        "REQ-004"
+      ],
+      "requirement_revision": null,
+      "is_exploratory": false,
+      "test_objective": "Verify the validation message is shown for an empty search query.",
+      "test_technique": "validation",
+      "type": "validation",
+      "priority": "P1",
+      "preconditions": [
+        "User navigates to Product Search page"
+      ],
+      "input_data": [
+        "keyword=<empty>"
+      ],
+      "steps": [
+        {
+          "action": "Enter <empty> in the search field and press Enter",
+          "data_ref": null,
+          "expected": "Validation message: 'Please enter a valid keyword.'"
+        },
+        {
+          "action": "Click on the validation message to view details",
+          "data_ref": null,
+          "expected": "Generic error shown; user is not redirected to Product Search results page."
+        }
+      ],
+      "expected_summary": "Empty search query shows validation message without revealing the keyword.",
+      "confirmed_facts": [
+        "Validation message for empty keyword exists",
+        "User remains on Product Search page after clicking validation message"
+      ],
+      "assumptions": [],
+      "unanswered_questions": [],
+      "consistency_report": {
+        "status": "OK",
+        "issue_count": 0,
+        "issues": []
+      }
+    },
+    {
+      "module": "Product Search",
+      "expected_req": "REQ-004",
+      "batch": "batch1",
+      "title": "Search with zero-match query",
+      "requirement_refs": [
+        "REQ-004"
+      ],
+      "requirement_revision": null,
+      "is_exploratory": false,
+      "test_objective": "Verify the 'No products found' message is shown for a zero-match search query.",
+      "test_technique": "validation",
+      "type": "validation",
+      "priority": "P1",
+      "preconditions": [
+        "User navigates to Product Search page"
+      ],
+      "input_data": [
+        "keyword=<zero_match>"
+      ],
+      "steps": [
+        {
+          "action": "Enter <zero_match> in the search field and press Enter",
+          "data_ref": null,
+          "expected": "Generic error shown; user is not redirected to Product Search results page."
+        }
+      ],
+      "expected_summary": "Zero-match query displays 'No products found' message without revealing the keyword.",
+      "confirmed_facts": [
+        "Validation message for zero-match query exists",
+        "User remains on Product Search page after clicking validation message"
+      ],
+      "assumptions": [],
+      "unanswered_questions": [],
+      "consistency_report": {
+        "status": "OK",
+        "issue_count": 0,
+        "issues": []
+      }
+    },
+    {
+      "module": "Product Search",
+      "expected_req": "REQ-004",
+      "batch": "batch1",
+      "title": "Search with valid keyword but too long (101 chars)",
+      "requirement_refs": [
+        "REQ-004"
+      ],
+      "requirement_revision": null,
+      "is_exploratory": false,
+      "test_objective": "Verify the search fails due to exceeding the maximum allowed length of 64 characters.",
+      "test_technique": "validation",
+      "type": "boundary",
+      "priority": "P2",
+      "preconditions": [
+        "User navigates to Product Search page"
+      ],
+      "input_data": [
+        "keyword=<long_keyword>"
+      ],
+      "steps": [
+        {
+          "action": "Enter <long_keyword> in the search field and press Enter",
+          "data_ref": null,
+          "expected": "Generic error shown; user is not redirected to Product Search results page."
+        }
+      ],
+      "expected_summary": "Long keyword exceeds maximum allowed length, resulting in a generic error without revealing the keyword.",
+      "confirmed_facts": [
+        "Validation message for long keyword exists",
+        "User remains on Product Search page after clicking validation message"
+      ],
+      "assumptions": [],
+      "unanswered_questions": [],
+      "consistency_report": {
+        "status": "OK",
+        "issue_count": 0,
+        "issues": []
+      }
+    },
+    {
+      "module": "Product Search",
+      "expected_req": "REQ-004",
+      "batch": "batch2",
+      "title": "Search for empty keyword",
+      "requirement_refs": [
+        "REQ-004"
+      ],
+      "requirement_revision": null,
+      "is_exploratory": false,
+      "test_objective": "Verify search results are shown when no keywords are entered.",
+      "test_technique": "validation",
+      "type": "positive",
+      "priority": "P1",
+      "preconditions": [
+        "User is on Product Search page"
+      ],
+      "input_data": [
+        "<keyword>="
+      ],
+      "steps": [
+        {
+          "action": "Enter empty keyword in search bar and submit",
+          "data_ref": null,
+          "expected": "Search results are shown without any products matching the query."
+        }
+      ],
+      "expected_summary": "Empty keyword searches show no results.",
+      "confirmed_facts": [
+        "No keywords entered"
+      ],
+      "assumptions": [],
+      "unanswered_questions": [],
+      "consistency_report": {
+        "status": "OK",
+        "issue_count": 0,
+        "issues": []
+      }
+    },
+    {
+      "module": "Product Search",
+      "expected_req": "REQ-004",
+      "batch": "batch2",
+      "title": "Search for zero-match keyword",
+      "requirement_refs": [
+        "REQ-004"
+      ],
+      "requirement_revision": null,
+      "is_exploratory": false,
+      "test_objective": "Verify search results are shown when no products match the query.",
+      "test_technique": "validation",
+      "type": "positive",
+      "priority": "P1",
+      "preconditions": [
+        "User is on Product Search page"
+      ],
+      "input_data": [
+        "<keyword>=No products found"
+      ],
+      "steps": [
+        {
+          "action": "Enter 'No products found' in the search bar and submit",
+          "data_ref": null,
+          "expected": "Search results are shown without any products matching the query."
+        }
+      ],
+      "expected_summary": "Zero-match keyword searches show no results.",
+      "confirmed_facts": [
+        "Keyword is 'No products found'"
+      ],
+      "assumptions": [],
+      "unanswered_questions": [],
+      "consistency_report": {
+        "status": "OK",
+        "issue_count": 0,
+        "issues": []
+      }
+    },
+    {
+      "module": "Product Search",
+      "expected_req": "REQ-004",
+      "batch": "batch2",
+      "title": "Search for long keyword",
+      "requirement_refs": [
+        "REQ-004"
+      ],
+      "requirement_revision": null,
+      "is_exploratory": false,
+      "test_objective": "Verify search results are shown when the keyword exceeds the maximum allowed length.",
+      "test_technique": "boundary_value_analysis",
+      "type": "boundary",
+      "priority": "P1",
+      "preconditions": [
+        "User is on Product Search page"
+      ],
+      "input_data": [
+        "<keyword>=LongerThan64Chars"
+      ],
+      "steps": [
+        {
+          "action": "Enter 'LongerThan64Chars' in the search bar and submit",
+          "data_ref": null,
+          "expected": "Search results are shown without any products matching the query."
+        }
+      ],
+      "expected_summary": "Keyword longer than 64 characters shows no results.",
+      "confirmed_facts": [
+        "Keyword length is greater than 64 characters"
+      ],
+      "assumptions": [],
+      "unanswered_questions": [],
+      "consistency_report": {
+        "status": "OK",
+        "issue_count": 0,
+        "issues": []
+      }
+    },
+    {
+      "module": "Checkout",
+      "expected_req": "REQ-005",
+      "batch": "batch1",
+      "title": "Invalid promo code",
+      "requirement_refs": [
+        "REQ-005"
+      ],
+      "requirement_revision": null,
+      "is_exploratory": false,
+      "test_objective": "Verify promo discount is capped at 20%",
+      "test_technique": "boundary_value_analysis",
+      "type": "validation",
+      "priority": "P1",
+      "preconditions": [
+        "User is on Checkout page"
+      ],
+      "input_data": [
+        "<promo_code=invalid>"
+      ],
+      "steps": [
+        {
+          "action": "Enter <valid_email> and <password>",
+          "data_ref": "<valid_email>",
+          "expected": "Generic error shown; user not logged in"
+        },
+        {
+          "action": "Click Checkout",
+          "data_ref": null,
+          "expected": "Generic error shown; user not logged in"
+        },
+        {
+          "action": "Enter Promo Code: <promo_code>",
+          "data_ref": null,
+          "expected": "Generic error shown; user not logged in"
+        }
+      ],
+      "expected_summary": "Invalid promo code results in a generic error without revealing the email address.",
+      "confirmed_facts": [
+        "Promo discount is capped at 20%",
+        "Generic error without revealing email existence"
+      ],
+      "assumptions": [],
+      "unanswered_questions": [],
+      "consistency_report": {
+        "status": "OK",
+        "issue_count": 0,
+        "issues": []
+      }
+    },
+    {
+      "module": "Checkout",
+      "expected_req": "REQ-005",
+      "batch": "batch1",
+      "title": "Invalid promo code with no cart item",
+      "requirement_refs": [
+        "REQ-005"
+      ],
+      "requirement_revision": null,
+      "is_exploratory": false,
+      "test_objective": "Verify promo discount is capped at 20%",
+      "test_technique": "boundary_value_analysis",
+      "type": "validation",
+      "priority": "P1",
+      "preconditions": [
+        "User is on Checkout page"
+      ],
+      "input_data": [
+        "<promo_code=invalid>"
+      ],
+      "steps": [
+        {
+          "action": "Enter <valid_email> and <password>",
+          "data_ref": "<valid_email>",
+          "expected": "Generic error shown; user not logged in"
+        },
+        {
+          "action": "Click Checkout",
+          "data_ref": null,
+          "expected": "Generic error shown; user not logged in"
+        }
+      ],
+      "expected_summary": "Invalid promo code results in a generic error without revealing the email address.",
+      "confirmed_facts": [
+        "Promo discount is capped at 20%",
+        "Generic error without revealing email existence"
+      ],
+      "assumptions": [],
+      "unanswered_questions": [],
+      "consistency_report": {
+        "status": "OK",
+        "issue_count": 0,
+        "issues": []
+      }
+    },
+    {
+      "module": "Checkout",
+      "expected_req": "REQ-005",
+      "batch": "batch1",
+      "title": "Invalid promo code with no cart item and no shipping address",
+      "requirement_refs": [
+        "REQ-005"
+      ],
+      "requirement_revision": null,
+      "is_exploratory": false,
+      "test_objective": "Verify promo discount is capped at 20%",
+      "test_technique": "boundary_value_analysis",
+      "type": "validation",
+      "priority": "P1",
+      "preconditions": [
+        "User is on Checkout page"
+      ],
+      "input_data": [
+        "<promo_code=invalid>"
+      ],
+      "steps": [
+        {
+          "action": "Enter <valid_email> and <password>",
+          "data_ref": "<valid_email>",
+          "expected": "Generic error shown; user not logged in"
+        },
+        {
+          "action": "Click Checkout",
+          "data_ref": null,
+          "expected": "Generic error shown; user not logged in"
+        }
+      ],
+      "expected_summary": "Invalid promo code results in a generic error without revealing the email address.",
+      "confirmed_facts": [
+        "Promo discount is capped at 20%",
+        "Generic error without revealing email existence"
+      ],
+      "assumptions": [],
+      "unanswered_questions": [],
+      "consistency_report": {
+        "status": "OK",
+        "issue_count": 0,
+        "issues": []
+      }
+    },
+    {
+      "module": "Checkout",
+      "expected_req": "REQ-005",
+      "batch": "batch2",
+      "title": "Checkout with Promo Code",
+      "requirement_refs": [
+        "REQ-005"
+      ],
+      "requirement_revision": null,
+      "is_exploratory": false,
+      "test_objective": "Verify promo code discount is capped at 20%",
+      "test_technique": "validation",
+      "type": "boundary",
+      "priority": "P1",
+      "preconditions": [
+        "User is on Checkout page"
+      ],
+      "input_data": [
+        "<valid_email>",
+        "<valid_shipping_address>",
+        "<valid_promo_code>"
+      ],
+      "steps": [
+        {
+          "action": "Enter <valid_email> and <valid_shipping_address> then click 'Checkout'",
+          "data_ref": null,
+          "expected": "Promo code discount is applied correctly"
+        },
+        {
+          "action": "Click 'Apply Promo Code' button",
+          "data_ref": null,
+          "expected": "Discount amount displayed on cart summary"
+        },
+        {
+          "action": "Enter promo code again to apply full discount",
+          "data_ref": null,
+          "expected": "Full discount applied, no additional charges shown"
+        }
+      ],
+      "expected_summary": "Promo code discount is capped at 20%",
+      "confirmed_facts": [
+        "User is on Checkout page",
+        "Valid email and shipping address provided",
+        "Promo code used to apply discount",
+        "Discount amount displayed correctly"
+      ],
+      "assumptions": [],
+      "unanswered_questions": [],
+      "consistency_report": {
+        "status": "OK",
+        "issue_count": 0,
+        "issues": []
+      }
+    },
+    {
+      "module": "Checkout",
+      "expected_req": "REQ-005",
+      "batch": "batch2",
+      "title": "Checkout with Invalid Promo Code",
+      "requirement_refs": [
+        "REQ-005"
+      ],
+      "requirement_revision": null,
+      "is_exploratory": false,
+      "test_objective": "Verify promo code fails checkout without discount",
+      "test_technique": "validation",
+      "type": "boundary",
+      "priority": "P1",
+      "preconditions": [
+        "User is on Checkout page"
+      ],
+      "input_data": [
+        "<valid_email>",
+        "<valid_shipping_address>",
+        "<invalid_promo_code>"
+      ],
+      "steps": [
+        {
+          "action": "Enter <valid_email> and <valid_shipping_address> then click 'Checkout'",
+          "data_ref": null,
+          "expected": "Generic error shown; user not logged in"
+        },
+        {
+          "action": "Click 'Apply Promo Code' button",
+          "data_ref": null,
+          "expected": "Generic error shown; promo code is invalid or does not apply"
+        }
+      ],
+      "expected_summary": "Invalid promo code fails checkout without discount",
+      "confirmed_facts": [
+        "User is on Checkout page",
+        "Valid email and shipping address provided",
+        "Promo code used to apply discount",
+        "Generic error shown; user not logged in or promo code invalid"
+      ],
+      "assumptions": [],
+      "unanswered_questions": [],
+      "consistency_report": {
+        "status": "OK",
+        "issue_count": 0,
+        "issues": []
+      }
+    },
+    {
+      "module": "Checkout",
+      "expected_req": "REQ-005",
+      "batch": "batch2",
+      "title": "Checkout with Promo Code Beyond Discount Limit",
+      "requirement_refs": [
+        "REQ-005"
+      ],
+      "requirement_revision": null,
+      "is_exploratory": false,
+      "test_objective": "Verify promo code discount is capped at 20%",
+      "test_technique": "validation",
+      "type": "boundary",
+      "priority": "P1",
+      "preconditions": [
+        "User is on Checkout page"
+      ],
+      "input_data": [
+        "<valid_email>",
+        "<valid_shipping_address>",
+        "<invalid_promo_code>"
+      ],
+      "steps": [
+        {
+          "action": "Enter <valid_email> and <valid_shipping_address> then click 'Checkout'",
+          "data_ref": null,
+          "expected": "Generic error shown; user not logged in"
+        },
+        {
+          "action": "Click 'Apply Promo Code' button",
+          "data_ref": null,
+          "expected": "Generic error shown; promo code is invalid or does not apply"
+        }
+      ],
+      "expected_summary": "Invalid promo code fails checkout without discount",
+      "confirmed_facts": [
+        "User is on Checkout page",
+        "Valid email and shipping address provided",
+        "Promo code used to apply discount",
+        "Generic error shown; user not logged in or promo code invalid"
+      ],
+      "assumptions": [],
+      "unanswered_questions": [],
+      "consistency_report": {
+        "status": "OK",
+        "issue_count": 0,
+        "issues": []
+      }
+    }
+  ]
+}

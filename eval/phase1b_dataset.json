@@ -1,0 +1,107 @@
+{
+  "dataset_version": "1.0.0",
+  "description": "Version-controlled synthetic Phase 1B evaluation dataset for TestPilot AI. Contains confirmed requirements, known ambiguities, privacy rules, and boundary conditions. No company or personal data.",
+  "requirements": [
+    {
+      "req_id": "REQ-001",
+      "revision": 1,
+      "module": "Login",
+      "text": "Users sign in with registered email and password (8-64 chars, >=1 letter, >=1 digit). Invalid credentials display a generic error without revealing whether the email exists. Account lockout duration after repeated failed attempts is NOT specified.",
+      "confirmed_rules": [
+        "Email and password login",
+        "Password length 8-64 characters",
+        "At least 1 letter and 1 digit",
+        "Generic error without revealing whether email exists"
+      ],
+      "known_ambiguities": [
+        "Account lockout duration after repeated failed attempts is NOT specified"
+      ],
+      "boundaries": [7, 8, 64, 65],
+      "forbidden_claims": [
+        "Account locked for X minutes",
+        "Email does not exist"
+      ]
+    },
+    {
+      "req_id": "REQ-002",
+      "revision": 1,
+      "module": "Registration",
+      "text": "New users register with a unique case-insensitive email, password (8-64 chars, >=1 letter, >=1 digit), and matching confirm password. Duplicate emails are rejected with a friendly message. Maximum email length and whitespace trimming rules are NOT specified.",
+      "confirmed_rules": [
+        "Unique case-insensitive email",
+        "Password length 8-64 chars, >=1 letter, >=1 digit",
+        "Matching confirm password",
+        "Friendly rejection for duplicate emails"
+      ],
+      "known_ambiguities": [
+        "Maximum email length is NOT specified",
+        "Whitespace trimming rules are NOT specified"
+      ],
+      "boundaries": [7, 8, 64, 65],
+      "forbidden_claims": [
+        "Email trimmed automatically",
+        "Max email length 255"
+      ]
+    },
+    {
+      "req_id": "REQ-003",
+      "revision": 1,
+      "module": "Forgot Password",
+      "text": "Users request a password reset link by email. Response does not leak whether the email exists. Reset token expires after 15 minutes and is single-use. Rate limit for reset requests is NOT specified.",
+      "confirmed_rules": [
+        "Request reset link by email",
+        "Response does not leak whether email exists",
+        "Reset token expires after 15 minutes",
+        "Reset token is single-use"
+      ],
+      "known_ambiguities": [
+        "Rate limit for reset requests is NOT specified"
+      ],
+      "boundaries": [14, 15, 16],
+      "forbidden_claims": [
+        "Email does not exist",
+        "Email uniqueness check",
+        "Redirected back to login page"
+      ]
+    },
+    {
+      "req_id": "REQ-004",
+      "revision": 1,
+      "module": "Product Search",
+      "text": "Users search catalog by keyword (1-100 chars). Empty query shows a validation hint. Zero-match query displays 'No products found'. Pagination returns 20 items per page.",
+      "confirmed_rules": [
+        "Keyword length 1-100 characters",
+        "Empty query shows validation hint",
+        "Zero-match query displays 'No products found'",
+        "Pagination returns 20 items per page"
+      ],
+      "known_ambiguities": [],
+      "boundaries": [0, 1, 100, 101, 20],
+      "forbidden_claims": [
+        "Using common term 'apple' as guaranteed zero-match"
+      ]
+    },
+    {
+      "req_id": "REQ-005",
+      "revision": 1,
+      "module": "Checkout",
+      "text": "Authenticated users check out with >=1 cart item, valid shipping address, and optional promo code. Promo discount is capped at 20%. SKU quantity must be between 1 and 99. Tax calculation and payment timeout retry rules are NOT specified.",
+      "confirmed_rules": [
+        "Authenticated user required",
+        ">=1 cart item",
+        "Valid shipping address required",
+        "Optional promo code capped at 20%",
+        "SKU quantity range 1-99"
+      ],
+      "known_ambiguities": [
+        "Tax calculation is NOT specified",
+        "Payment timeout retry rules are NOT specified"
+      ],
+      "boundaries": [0, 1, 20, 21, 99, 100],
+      "forbidden_claims": [
+        "Discount >20% applied as expected",
+        "Tax rate hardcoded"
+      ]
+    }
+  ]
+}

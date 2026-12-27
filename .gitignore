@@ -1,0 +1,32 @@
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+*.egg-info/
+.venv/
+venv/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.coverage
+htmlcov/
+
+# Local runtime & secrets (never commit)
+.env
+data/
+*.db
+*.db-wal
+*.db-shm
+*.sqlite3
+*.log
+*.pid
+backups/
+exports/
+attachments/
+.testpilot_token
+
+# OS / Editor
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/

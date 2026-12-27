@@ -1,0 +1,80 @@
+"""TestPilot AI — Home / Dashboard (SRS Section 2.2, FR-110)."""
+
+from __future__ import annotations
+
+import streamlit as st
+
+from ui.api_client import ApiClientError, get_client, render_sidebar_project_selector, status_badge
+
+st.set_page_config(page_title="TestPilot AI — Dashboard", page_icon="🧪", layout="wide")
+
+client = get_client()
+active_project = render_sidebar_project_selector(client)
+
+st.title("TestPilot AI — QA Dashboard")
+st.caption(
+    "Local-first manual QA assistant. AI drafts always require human review before approval "
+    "and never count as executed tests or confirmed defects."
+)
+
+if active_project is None:
+    st.info(
+        "Welcome! Get started by creating your first project in **Project Settings** "
+        "(use the sidebar navigation)."
+    )
+    st.page_link("pages/1_Project_Settings.py", label="Open Project Settings →", icon="📁")
+    st.stop()
+
+st.subheader(f"Active project: {active_project['key']} — {active_project['name']}")
+if active_project.get("description"):
+    st.write(active_project["description"])
+
+try:
+    metrics = client.get(f"/projects/{active_project['id']}/metrics").get("data", {})
+except ApiClientError as exc:
+    st.error(exc.message)
+    st.stop()
+
+counts = metrics.get("counts", {})
+c1, c2, c3, c4, c5 = st.columns(5)
+c1.metric("Sources", counts.get("sources", 0))
+c2.metric("Requirements", counts.get("requirements", 0))
+c3.metric("Cases (Approved)", counts.get("test_cases_approved", 0))
+c4.metric("Cases (Draft)", counts.get("test_cases_draft", 0))
+c5.metric("Bugs (Total)", counts.get("bugs_total", 0))
+
+st.divider()
+col_left, col_right = st.columns(2)
+
+with col_left:
+    st.markdown("### Recent Activity")
+    events = metrics.get("recent_activity", [])
+    if not events:
+        st.caption("No activity recorded yet in this project.")
+    else:
+        for ev in events[:10]:
+            st.write(
+                f"- **{ev['event_type']}** ({ev.get('object_type', '')}) — `{ev['created_at'][:19]}Z`"
+            )
+
+with col_right:
+    st.markdown("### Recent AI Jobs")
+    jobs = metrics.get("recent_jobs", [])
+    if not jobs:
+        st.caption("No background jobs yet.")
+    else:
+        for job in jobs[:10]:
+            st.write(
+                f"- {status_badge(job['state'])} **{job['kind']}** — "
+                f"{job.get('progress_message', '')} ({job.get('progress', 0)}%)"
+            )
+            if job.get("error_message"):
+                st.caption(f"  Error: {job['error_message']}")
+
+st.divider()
+st.markdown("### Quick Actions")
+qa1, qa2, qa3, qa4 = st.columns(4)
+qa1.page_link("pages/2_Requirements.py", label="Upload / Analyze Requirements")
+qa2.page_link("pages/3_Test_Design.py", label="Generate Test Cases")
+qa3.page_link("pages/4_Test_Cases.py", label="Review & Export Cases")
+qa4.page_link("pages/5_Bugs.py", label="Draft Bug Report")
