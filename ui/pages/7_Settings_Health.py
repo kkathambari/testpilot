@@ -94,11 +94,17 @@ with st.form("prefs_form"):
             st.error(exc.message)
 
 st.divider()
-st.subheader("Capability Flags (Release Boundaries)")
+st.subheader("Capability Flags & Release Status (SRS v2.0)")
 caps = health.get("capabilities", {})
+st.warning(
+    f"AI Test Generation Status: **{str(caps.get('ai_generation_status', 'experimental')).upper()}** "
+    f"· Prompt Version: `{caps.get('prompt_version', '—')}` "
+    f"· NFR-07 Gate: `{caps.get('nfr_07_ai_quality_gate', 'unmet_experimental')}`"
+)
 st.json(caps)
 st.caption(
-    "Telemetry and production target execution are hard-disabled in SRS v1.0 baseline. "
-    "Phase 2 (Runs/Coverage/Backups), Phase 3 (Playwright/API), and Phase 4 (Android/Vision) "
-    "remain disabled until their release gates are implemented and verified."
+    "Telemetry and production target execution are hard-disabled in the baseline. "
+    "Phase 2 (Website Inspector/Playwright), Phase 3 (UI/Text/Input Checks), Phase 4 (API Lab), "
+    "Phase 5 (Findings/Reports/Backup), and Phase 6 (Supervised Agent) remain disabled until "
+    "their phase gates are implemented and approved."
 )

@@ -257,6 +257,32 @@ def check_case_consistency(
             )
         )
 
+    # 8) Cross-module phrase contamination (e.g. auth phrases leaking into search/checkout)
+    if not re.search(r"\b(login|log\s+in|logged\s+in|sign\s+in|authentication)\b", req_low):
+        if re.search(r"\buser\s+not\s+logged\s+in\b", exp_low):
+            issues.append(
+                ConsistencyIssue(
+                    code="cross_module_bleed_login",
+                    severity="NEEDS_REQUIREMENT_CLARIFICATION",
+                    requirement_id=requirement_id,
+                    conflicting_requirement="Selected requirement does not define login-state errors.",
+                    generated_expected=expected_all[:280],
+                    message="Expected result references 'user not logged in' not present in the selected requirement.",
+                )
+            )
+    if not re.search(r"\b(reveal|leak|email\s+exist|without\s+revealing)\b", req_low):
+        if re.search(r"\bwithout\s+revealing\s+(?:the\s+)?(?:email|keyword)\b", exp_low):
+            issues.append(
+                ConsistencyIssue(
+                    code="cross_module_bleed_privacy",
+                    severity="NEEDS_REQUIREMENT_CLARIFICATION",
+                    requirement_id=requirement_id,
+                    conflicting_requirement="Selected requirement does not define a non-disclosure rule for this field.",
+                    generated_expected=expected_all[:280],
+                    message="Expected result contains an unsupported non-disclosure phrase likely borrowed from another module.",
+                )
+            )
+
     if any(i.severity == "BLOCKED" for i in issues):
         status = "BLOCKED"
     elif issues:

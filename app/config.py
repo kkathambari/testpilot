@@ -57,7 +57,7 @@ class Settings(BaseSettings):
     ai_max_output_tokens: int = Field(default=768, ge=128, le=4096)
     ai_keep_alive: str = Field(default="5m", max_length=32)
     ai_timeout_seconds: int = Field(default=180, ge=10, le=600)
-    ai_case_batch: int = Field(default=3, ge=1, le=10)
+    ai_case_batch: int = Field(default=2, ge=1, le=10)
     ai_temperature: float = Field(default=0.2, ge=0.0, le=1.0)
     ai_mentor_model: str = Field(default="", max_length=128)
 
@@ -76,7 +76,12 @@ class Settings(BaseSettings):
     max_pdf_pages: int = Field(default=100, ge=1, le=500)
     evidence_retention_days: int = Field(default=30, ge=1, le=3650)
 
-    # Capability flags (later phases disabled until verified)
+    # Capability flags (SRS v2.0 phases disabled until verified)
+    enable_browser: bool = Field(default=False)
+    enable_ui_checks: bool = Field(default=False)
+    enable_api_lab: bool = Field(default=False)
+    enable_reporting: bool = Field(default=False)
+    enable_agent: bool = Field(default=False)
     enable_automation: bool = Field(default=False)
     enable_android: bool = Field(default=False)
     enable_vision: bool = Field(default=False)
@@ -193,18 +198,30 @@ class Settings(BaseSettings):
         return token
 
     def capabilities(self) -> dict[str, object]:
-        """Safe non-secret capability flags for UI & health diagnostics."""
+        """Safe non-secret capability flags for UI & health diagnostics (SRS v2.0)."""
+        from app.ai.prompts import PROMPT_VERSION
+
         return {
+            "srs_version": "2.0",
             "phase_1_manual_qa": True,
-            "phase_2_workspace": False,
-            "phase_3_automation": self.enable_automation,
-            "phase_4_android": self.enable_android,
-            "phase_4_vision": self.enable_vision,
+            "ai_generation_status": "experimental",
+            "nfr_07_ai_quality_gate": "unmet_experimental",
+            "prompt_version": PROMPT_VERSION,
+            "phase_2_browser": self.enable_browser,
+            "phase_3_ui_checks": self.enable_ui_checks,
+            "phase_4_api_lab": self.enable_api_lab,
+            "phase_5_reporting": self.enable_reporting,
+            "phase_6_agent": self.enable_agent,
+            "enable_automation": self.enable_automation,
+            "enable_android": self.enable_android,
+            "enable_vision": self.enable_vision,
             "telemetry_enabled": False,
             "production_allowed": False,
             "ai_provider": self.ai_provider,
             "ollama_url": self.ollama_url,
             "ollama_model": self.ollama_model,
+            "ai_case_batch": self.ai_case_batch,
+            "ai_context_tokens": self.ai_context_tokens,
             "timezone": self.app_timezone,
         }
 

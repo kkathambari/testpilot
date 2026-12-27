@@ -21,6 +21,11 @@ st.set_page_config(page_title="Test Design — TestPilot AI", layout="wide")
 client = get_client()
 active_project = render_sidebar_project_selector(client)
 st.title("Test Design (AI Drafts & Review)")
+st.warning(
+    "**EXPERIMENTAL AI DRAFTING** — Local AI test generation has **not yet passed NFR-07** "
+    "(≥80% usable on 30 live cases). Review every draft carefully against confirmed requirements, "
+    "or author test cases manually on the **Test Cases** page (works fully offline)."
+)
 
 if active_project is None:
     st.info("Create or select a project first in Project Settings.")
@@ -49,7 +54,7 @@ else:
         selected_types = st.multiselect(
             "Testing Techniques", options=CASE_TYPES, default=["positive", "negative", "boundary"]
         )
-        max_cases = st.slider("Max cases per job", min_value=1, max_value=10, value=5)
+        max_cases = st.slider("Max cases per job (default 2 for CPU stability)", min_value=1, max_value=10, value=2)
         instructions = st.text_area(
             "Additional instructions (optional)",
             placeholder="Focus on edge values and clear error messages.",
@@ -90,9 +95,22 @@ if gen_job_id:
             st.error(job.get("error_message") or "Generation failed.")
         elif job["state"] == "succeeded":
             out = job.get("output", {})
-            st.success(
-                f"Generated {out.get('count', 0)} draft case(s): {', '.join(out.get('draft_display_ids', []))}"
-            )
+            req_n = int(out.get("requested_count", out.get("count", 0)))
+            ret_n = int(out.get("returned_count", out.get("count", 0)))
+            fail_n = int(out.get("failed_count", max(0, req_n - ret_n)))
+            pver = out.get("prompt_version", "—")
+            if out.get("batch_status") == "incomplete" or fail_n > 0:
+                st.warning(
+                    f"**INCOMPLETE BATCH** (prompt `{pver}`, model `{out.get('model_tag', '')}`): "
+                    f"returned **{ret_n} / {req_n}** requested case(s); **{fail_n}** missing/failed. "
+                    f"Created: {', '.join(out.get('draft_display_ids', []))}"
+                )
+            else:
+                st.success(
+                    f"Generated **{ret_n} / {req_n}** draft case(s) "
+                    f"(prompt `{pver}`, model `{out.get('model_tag', '')}`): "
+                    f"{', '.join(out.get('draft_display_ids', []))}"
+                )
             for warn in out.get("validation_warnings", []):
                 st.warning(warn)
             if out.get("duplicate_warnings"):

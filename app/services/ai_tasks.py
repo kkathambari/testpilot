@@ -275,11 +275,28 @@ def run_generate_cases_task(
         if consistency and consistency.issues:
             consistency_summary[tc.display_id] = consistency.to_dict()
 
+    from app.ai.prompts import PROMPT_VERSION
+
+    returned_count = len(created_case_ids)
+    failed_count = max(0, max_cases - returned_count)
+    batch_status = "complete" if returned_count >= max_cases else "incomplete"
+    if failed_count > 0:
+        warnings.append(
+            f"Incomplete batch: returned {returned_count} of {max_cases} requested case(s); "
+            f"{failed_count} not generated."
+        )
+
     session.commit()
     return {
         "draft_case_ids": created_case_ids,
         "draft_display_ids": created_display_ids,
-        "count": len(created_case_ids),
+        "count": returned_count,
+        "requested_count": max_cases,
+        "returned_count": returned_count,
+        "failed_count": failed_count,
+        "batch_status": batch_status,
+        "prompt_version": PROMPT_VERSION,
+        "experimental": True,
         "coverage_notes": result.coverage_notes,
         "validation_warnings": warnings,
         "consistency_flags": consistency_summary,
