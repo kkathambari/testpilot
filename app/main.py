@@ -12,6 +12,7 @@ from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 
 from app import __version__
+from app.api.api_lab_routes import api_lab_router
 from app.api.browser_routes import browser_router
 from app.api.inspections_routes import inspections_router
 from app.api.routes import router as api_v1_router
@@ -123,6 +124,7 @@ def create_app(settings_override: Settings | None = None) -> FastAPI:
     application.include_router(api_v1_router)
     application.include_router(browser_router)
     application.include_router(inspections_router)
+    application.include_router(api_lab_router)
     return application
 
 

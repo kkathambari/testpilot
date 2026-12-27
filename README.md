@@ -59,6 +59,12 @@ Endpoints:
 - **Forward migration**: `5a29894e88fe` (`visual_baselines`, `finding_rule_exceptions`, `findings.fingerprint`).
 - **Acceptance report**: [docs/phase_acceptance/phase3_v2_report.md](docs/phase_acceptance/phase3_v2_report.md).
 
+## Phase 4 — API Testing Laboratory (`ENABLE_API_LAB=true`)
+- **Core modules**: `app/inspections/api_assertions.py` (typed JSON/status/header/duration assertions & contract variants), `app/runners/postman_import.py` (static Postman v2.1 importer, no scripts/network), `app/runners/api.py` (bounded HTTPX runner, pre-redirect scope guard, runtime-only secrets, redaction).
+- **UI page**: `API Lab` (`ui/pages/13_API_Lab.py`).
+- **Forward migration**: `21ea7b1ec75c` (`api_collections`, `api_requests`, `api_request_revisions`, `api_approvals`, `api_runs`, `api_run_results`).
+- **Acceptance report**: [docs/phase_acceptance/phase4_v2_report.md](docs/phase_acceptance/phase4_v2_report.md).
+
 ## Phase 1B Quality Stabilization Highlights
 - **Strict grounded schema (`app/ai/schemas.py`)**: `type`, `priority`, `requirement_refs`, `assumptions`, `unanswered_questions`, `test_objective`, `test_technique`, `input_data`, `preconditions`, and `confirmed_facts` are all explicitly required with zero silent defaults. Non-exploratory cases require `>=1` valid project-scoped requirement reference; exploratory cases must explicitly set `is_exploratory=true`.
 - **Contradiction & consistency checker (`app/ai/consistency.py`)**: Post-generation stage flags `BLOCKED` or `NEEDS_REQUIREMENT_CLARIFICATION` for lockout hallucinations, email-existence privacy disclosures, password/token/promo contradictions, wrong step ordering, and invented redirects/spec gaps (never auto-discarding drafts).

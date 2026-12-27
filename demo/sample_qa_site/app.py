@@ -239,6 +239,41 @@ def create_fixture_app(default_mode: str = "clean") -> FastAPI:
             return JSONResponse({"customer": "Sample Corp", "total": "149.50"}, status_code=200)
         return JSONResponse({"id": "ORD-1001", "customer": "Sample Corp", "total": 149.5}, status_code=200)
 
+    @fixture.get("/api/orders/invalid-json")
+    def api_invalid_json() -> Response:
+        return Response(content="{not-valid-json", media_type="application/json", status_code=200)
+
+    @fixture.get("/api/orders/redirect-outside")
+    def api_redirect_outside() -> RedirectResponse:
+        return RedirectResponse(url="https://example.invalid/blocked", status_code=302)
+
+    @fixture.get("/api/auth-echo")
+    def api_auth_echo(request: Request) -> JSONResponse:
+        auth_hdr = request.headers.get("authorization", "")
+        if not auth_hdr.startswith("Bearer ") or len(auth_hdr) < 12:
+            return JSONResponse({"error": "missing_bearer"}, status_code=401)
+        # Deliberately NEVER echo the bearer token back in the response!
+        return JSONResponse({"ok": True, "auth_present": True}, status_code=200)
+
+    @fixture.post("/api/orders/create")
+    async def api_create_order(request: Request) -> JSONResponse:
+        payload = await request.json()
+        name = str(payload.get("customer_name") or "").strip()
+        qty = payload.get("quantity", 0)
+        if not name or not isinstance(qty, int) or qty < 1:
+            return JSONResponse({"error": "invalid_order_payload"}, status_code=422)
+        return JSONResponse(
+            {"id": "ORD-NEW-1", "customer_name": name, "quantity": qty, "status": "created"},
+            status_code=201,
+        )
+
+    @fixture.get("/api/orders/slow")
+    def api_slow_order() -> JSONResponse:
+        import time
+
+        time.sleep(0.12)
+        return JSONResponse({"id": "ORD-SLOW", "ok": True}, status_code=200)
+
     @fixture.get("/api/broken-widget")
     def api_broken_widget() -> JSONResponse:
         return JSONResponse({"error": "seeded_widget_failure"}, status_code=500)
