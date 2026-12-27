@@ -15,6 +15,7 @@ from app import __version__
 from app.api.api_lab_routes import api_lab_router
 from app.api.browser_routes import browser_router
 from app.api.inspections_routes import inspections_router
+from app.api.reporting_routes import reporting_router
 from app.api.routes import router as api_v1_router
 from app.config import Settings, get_settings
 from app.db.session import get_session_factory, init_db
@@ -125,6 +126,7 @@ def create_app(settings_override: Settings | None = None) -> FastAPI:
     application.include_router(browser_router)
     application.include_router(inspections_router)
     application.include_router(api_lab_router)
+    application.include_router(reporting_router)
     return application
 
 

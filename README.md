@@ -65,6 +65,12 @@ Endpoints:
 - **Forward migration**: `21ea7b1ec75c` (`api_collections`, `api_requests`, `api_request_revisions`, `api_approvals`, `api_runs`, `api_run_results`).
 - **Acceptance report**: [docs/phase_acceptance/phase4_v2_report.md](docs/phase_acceptance/phase4_v2_report.md).
 
+## Phase 5 — Bug Reporting & Personal QA Workspace (`ENABLE_REPORTING=true`)
+- **Core modules**: `app/services/reporting_service.py` (unified Findings inbox, deterministic Finding→Draft Bug, polarity-aware duplicate suggestions, suites & immutable-snapshot runs with retry, deterministic metrics/coverage separating findings from asserted failures, timezone-accurate Markdown/CSV reports, online SQLite backup & staged SHA-256/`PRAGMA integrity_check` verification) and `app/api/reporting_routes.py`.
+- **UI page**: `Reports & Workspace` (`ui/pages/14_Reports_and_Workspace.py`).
+- **Migration**: None required (reused existing Phase 1–4 schema).
+- **Acceptance report**: [docs/phase_acceptance/phase5_v2_report.md](docs/phase_acceptance/phase5_v2_report.md).
+
 ## Phase 1B Quality Stabilization Highlights
 - **Strict grounded schema (`app/ai/schemas.py`)**: `type`, `priority`, `requirement_refs`, `assumptions`, `unanswered_questions`, `test_objective`, `test_technique`, `input_data`, `preconditions`, and `confirmed_facts` are all explicitly required with zero silent defaults. Non-exploratory cases require `>=1` valid project-scoped requirement reference; exploratory cases must explicitly set `is_exploratory=true`.
 - **Contradiction & consistency checker (`app/ai/consistency.py`)**: Post-generation stage flags `BLOCKED` or `NEEDS_REQUIREMENT_CLARIFICATION` for lockout hallucinations, email-existence privacy disclosures, password/token/promo contradictions, wrong step ordering, and invented redirects/spec gaps (never auto-discarding drafts).
