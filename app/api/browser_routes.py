@@ -27,12 +27,17 @@ from app.evidence.storage import read_bytes_safe
 from app.runners.browser import check_playwright_available
 from app.services.browser_service import (
     approve_workflow_revision,
+    capture_live_session_page,
     capture_session_checkpoint,
     create_workflow,
     execute_approved_workflow,
     export_workflow_script,
+    field_check_live_session_page,
+    get_live_session_status,
+    navigate_live_session,
     review_finding,
     revise_workflow,
+    scan_live_session_page,
     start_browser_session,
     stop_browser_session,
 )
@@ -59,6 +64,25 @@ class SessionStartRequest(BaseModel):
     viewport_height: int = Field(default=900, ge=320, le=2560)
     scope_confirmed: bool = False
     approval_note: str = ""
+    launch_live: bool = False
+    headless: bool = True
+    start_url: str | None = None
+    idle_timeout_seconds: int = Field(default=900, ge=60, le=3600)
+
+
+class LiveNavigateRequest(BaseModel):
+    url: str = Field(min_length=4, max_length=1000)
+
+
+class LiveFieldCheckRequest(BaseModel):
+    field_selector: str = Field(min_length=1, max_length=255)
+    field_name: str = Field(min_length=1, max_length=120)
+    input_type: str = "text"
+    required: bool | None = None
+    min_length: int | None = Field(default=None, ge=0, le=5000)
+    max_length: int | None = Field(default=None, ge=1, le=5000)
+    min_num: int | None = None
+    max_num: int | None = None
 
 
 class CaptureRequest(BaseModel):
@@ -169,6 +193,10 @@ def api_start_session(
         viewport_height=body.viewport_height,
         scope_confirmed=body.scope_confirmed,
         approval_note=body.approval_note,
+        launch_live=body.launch_live,
+        headless=body.headless,
+        start_url=body.start_url,
+        idle_timeout_seconds=body.idle_timeout_seconds,
     )
     return _env(
         {
@@ -176,7 +204,87 @@ def api_start_session(
             "state": bs.state,
             "scope_origin": bs.scope_origin,
             "viewport": f"{bs.viewport_width}x{bs.viewport_height}",
+            "launch_live": body.launch_live,
+            "route": bs.current_url,
+            "title": bs.page_title,
         },
+        request,
+    )
+
+
+@browser_router.get("/projects/{project_id}/browser/sessions/{session_id}/status")
+def api_live_session_status(
+    project_id: str,
+    session_id: str,
+    request: Request,
+    session: Session = Depends(get_db),
+    settings: Settings = Depends(get_settings),
+) -> dict[str, Any]:
+    _env_gate(settings)
+    return _env(get_live_session_status(session, project_id, session_id), request)
+
+
+@browser_router.post("/projects/{project_id}/browser/sessions/{session_id}/navigate")
+def api_live_session_navigate(
+    project_id: str,
+    session_id: str,
+    body: LiveNavigateRequest,
+    request: Request,
+    session: Session = Depends(get_db),
+    settings: Settings = Depends(get_settings),
+) -> dict[str, Any]:
+    _env_gate(settings)
+    return _env(navigate_live_session(session, project_id, session_id, url=body.url), request)
+
+
+@browser_router.post("/projects/{project_id}/browser/sessions/{session_id}/capture-current")
+def api_live_capture_current(
+    project_id: str,
+    session_id: str,
+    request: Request,
+    session: Session = Depends(get_db),
+    settings: Settings = Depends(get_settings),
+) -> dict[str, Any]:
+    _env_gate(settings)
+    return _env(capture_live_session_page(session, settings, project_id, session_id), request)
+
+
+@browser_router.post("/projects/{project_id}/browser/sessions/{session_id}/scan-current")
+def api_live_scan_current(
+    project_id: str,
+    session_id: str,
+    request: Request,
+    session: Session = Depends(get_db),
+    settings: Settings = Depends(get_settings),
+) -> dict[str, Any]:
+    _env_gate(settings)
+    return _env(scan_live_session_page(session, settings, project_id, session_id), request)
+
+
+@browser_router.post("/projects/{project_id}/browser/sessions/{session_id}/field-check")
+def api_live_field_check(
+    project_id: str,
+    session_id: str,
+    body: LiveFieldCheckRequest,
+    request: Request,
+    session: Session = Depends(get_db),
+    settings: Settings = Depends(get_settings),
+) -> dict[str, Any]:
+    _env_gate(settings)
+    return _env(
+        field_check_live_session_page(
+            session,
+            project_id,
+            session_id,
+            field_selector=body.field_selector,
+            field_name=body.field_name,
+            input_type=body.input_type,
+            required=body.required,
+            min_length=body.min_length,
+            max_length=body.max_length,
+            min_num=body.min_num,
+            max_num=body.max_num,
+        ),
         request,
     )
 

@@ -23,6 +23,7 @@ from app.db.session import get_session_factory, init_db
 from app.domain.enums import AppError
 from app.evidence.storage import cleanup_orphan_temp_files
 from app.jobs.queue import recover_interrupted_jobs
+from app.runners.session_manager import session_manager
 
 logger = logging.getLogger("testpilot.api")
 
@@ -43,7 +44,10 @@ def create_app(settings_override: Settings | None = None) -> FastAPI:
             except Exception:
                 # Fresh database before alembic upgrade head is tolerated at startup.
                 session.rollback()
-        yield
+        try:
+            yield
+        finally:
+            session_manager.stop_all()
 
     application = FastAPI(
         title="TestPilot AI API",

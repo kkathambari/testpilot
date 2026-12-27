@@ -6,7 +6,8 @@ from datetime import timedelta
 from typing import Any
 
 from pydantic import ValidationError as PydanticValidationError
-from sqlalchemy import func, select
+from sqlalchemy import func, select, update
+from sqlalchemy.engine import CursorResult
 from sqlalchemy.orm import Session
 
 from app.config import Settings
@@ -40,6 +41,7 @@ from app.runners.policy_adapter import (
     validate_browser_environment,
     verify_workflow_approval,
 )
+from app.runners.session_manager import session_manager
 
 VALID_FINDING_STATUSES = frozenset(
     {"NEW", "NEEDS_REVIEW", "CONFIRMED", "REJECTED", "NEEDS_CLARIFICATION", "DUPLICATE"}
@@ -57,6 +59,10 @@ def start_browser_session(
     viewport_height: int = 900,
     scope_confirmed: bool = False,
     approval_note: str = "",
+    launch_live: bool = False,
+    headless: bool = True,
+    start_url: str | None = None,
+    idle_timeout_seconds: int = 900,
 ) -> BrowserSession:
     get_project_or_404(session, project_id)
     if not scope_confirmed:
@@ -94,13 +100,43 @@ def start_browser_session(
     )
     session.add(bs)
     session.flush()
+    if launch_live:
+        allowed_origins = list(
+            {origin, *[extract_origin(o) for o in (env.allowed_origins_json or [])]}
+        )
+        init_url = (start_url or env.base_url).strip()
+        if not is_url_in_scope(
+            init_url, allowed_origins=allowed_origins, allowed_paths=bs.scope_paths_json or None
+        ):
+            session.rollback()
+            raise PolicyDeniedError(
+                "Requested start URL is outside the approved environment scope.",
+                code="out_of_scope_url",
+            )
+        try:
+            live = session_manager.start(
+                session_id=bs.id,
+                project_id=project_id,
+                start_url=init_url,
+                allowed_origins=allowed_origins,
+                allowed_paths=bs.scope_paths_json or None,
+                viewport_width=bs.viewport_width,
+                viewport_height=bs.viewport_height,
+                headless=headless,
+                idle_timeout_seconds=idle_timeout_seconds,
+            )
+            bs.current_url = live.current_url
+            bs.page_title = live.page_title
+        except Exception as exc:
+            session.rollback()
+            raise ConflictError(str(exc)) from exc
     record_audit_event(
         session,
         project_id=project_id,
         event_type="browser_session_started",
         object_type="browser_session",
         object_id=bs.id,
-        details={"origin": origin, "mode": mode, "env_kind": env.kind},
+        details={"origin": origin, "mode": mode, "env_kind": env.kind, "launch_live": launch_live},
     )
     session.commit()
     session.refresh(bs)
@@ -109,6 +145,7 @@ def start_browser_session(
 
 def stop_browser_session(session: Session, project_id: str, session_id: str) -> BrowserSession:
     bs = get_scoped_or_404(session, BrowserSession, project_id, session_id, "Browser session")
+    session_manager.stop(session_id=bs.id, project_id=project_id)
     bs.state = "stopped"
     bs.ended_at = utc_now()
     bs.heartbeat_at = utc_now()
@@ -122,6 +159,212 @@ def stop_browser_session(session: Session, project_id: str, session_id: str) -> 
     session.commit()
     session.refresh(bs)
     return bs
+
+
+def _require_live_session(session: Session, project_id: str, session_id: str) -> tuple[BrowserSession, Any]:
+    bs = get_scoped_or_404(session, BrowserSession, project_id, session_id, "Browser session")
+    if bs.state != "active":
+        raise ConflictError("Browser session is not active.")
+    live = session_manager.get(bs.id, project_id)
+    if live is None:
+        raise ConflictError(
+            "No live persistent browser context is attached to this session. Launch a live session first."
+        )
+    return bs, live
+
+
+def get_live_session_status(session: Session, project_id: str, session_id: str) -> dict[str, Any]:
+    bs = get_scoped_or_404(session, BrowserSession, project_id, session_id, "Browser session")
+    live = session_manager.get(bs.id, project_id)
+    if live is None:
+        return {
+            "session_id": bs.id,
+            "state": bs.state,
+            "live": False,
+            "route": bs.current_url,
+            "title": bs.page_title,
+        }
+    info = live.call("status")
+    return {**info, "state": bs.state, "live": True}
+
+
+def navigate_live_session(
+    session: Session, project_id: str, session_id: str, *, url: str
+) -> dict[str, Any]:
+    bs, live = _require_live_session(session, project_id, session_id)
+    try:
+        out = live.call("navigate", {"url": url.strip()})
+    except ValueError as exc:
+        raise PolicyDeniedError(str(exc), code="out_of_scope_url") from exc
+    bs.current_url = str(out.get("route") or "")
+    bs.page_title = str(out.get("title") or "")
+    bs.heartbeat_at = utc_now()
+    session.commit()
+    return dict(out)
+
+
+def capture_live_session_page(
+    session: Session, settings: Settings, project_id: str, session_id: str
+) -> dict[str, Any]:
+    bs, live = _require_live_session(session, project_id, session_id)
+    try:
+        inventory, screenshot_bytes, events = live.call("capture_current")
+    except ValueError as exc:
+        raise PolicyDeniedError(str(exc), code="out_of_scope_url") from exc
+
+    shot_key, shot_sha = write_bytes_atomic(settings.attachments_dir, project_id, "png", screenshot_bytes)
+    events_list = [
+        {"kind": e.kind, "message": e.message, "route": e.route, "status_code": e.status_code}
+        for e in events
+    ]
+    obs = Observation(
+        project_id=project_id,
+        session_id=bs.id,
+        build_id=bs.build_id,
+        source="browser_live",
+        route=str(inventory.get("sanitized_url") or bs.current_url),
+        check_key="live_page_capture",
+        observed_value_json={"inventory": inventory, "events": events_list},
+        viewport=f"{bs.viewport_width}x{bs.viewport_height}",
+        screenshot_key=shot_key,
+        screenshot_sha256=shot_sha,
+    )
+    session.add(obs)
+    session.flush()
+    bs.current_url = str(inventory.get("sanitized_url") or "")
+    bs.page_title = str(inventory.get("title") or "")
+    bs.heartbeat_at = utc_now()
+    session.commit()
+    session.refresh(obs)
+    return {
+        "observation_id": obs.id,
+        "route": obs.route,
+        "title": bs.page_title,
+        "viewport": obs.viewport,
+        "screenshot_key": shot_key,
+        "screenshot_sha256": shot_sha,
+        "inventory": inventory,
+        "events": events_list,
+    }
+
+
+def scan_live_session_page(
+    session: Session, settings: Settings, project_id: str, session_id: str
+) -> dict[str, Any]:
+    from app.inspections.text_rules import run_text_rules
+    from app.inspections.ui_rules import run_layout_rules
+
+    bs, live = _require_live_session(session, project_id, session_id)
+    try:
+        raw = live.call("scan_current")
+    except ValueError as exc:
+        raise PolicyDeniedError(str(exc), code="out_of_scope_url") from exc
+
+    shot_key, shot_sha = write_bytes_atomic(
+        settings.attachments_dir, project_id, "png", raw["screenshot_bytes"]
+    )
+    route = str(raw.get("route") or bs.current_url)
+    text_cands = run_text_rules(raw.get("text_items") or [], route=route)
+    layout_cands = run_layout_rules(raw.get("layout") or {}, route=route)
+    obs = Observation(
+        project_id=project_id,
+        session_id=bs.id,
+        build_id=bs.build_id,
+        source="ui_scan_live",
+        route=route,
+        check_key="live_ui_text_layout_scan",
+        observed_value_json={
+            "title": raw.get("title", ""),
+            "text_findings_count": len(text_cands),
+            "layout_findings_count": len(layout_cands),
+        },
+        viewport=str(raw.get("viewport") or ""),
+        screenshot_key=shot_key,
+        screenshot_sha256=shot_sha,
+    )
+    session.add(obs)
+    session.flush()
+    created: list[dict[str, Any]] = []
+    for tc in text_cands:
+        fnd = _create_finding(
+            session,
+            project_id,
+            observation_id=obs.id,
+            build_id=bs.build_id,
+            rule_id=tc.rule_id,
+            category=tc.category,
+            title=tc.title,
+            actual=f"{tc.detail} Excerpt: '{tc.excerpt}' (location: {tc.location})",
+            suspected_severity=tc.suspected_severity,
+            confidence_label="candidate",
+            evidence_key=shot_key,
+        )
+        created.append({"id": fnd.id, "display_id": fnd.display_id, "title": fnd.title, "rule_id": fnd.rule_id})
+    for lc in layout_cands:
+        fnd = _create_finding(
+            session,
+            project_id,
+            observation_id=obs.id,
+            build_id=bs.build_id,
+            rule_id=lc.rule_id,
+            category=lc.category,
+            title=lc.title,
+            actual=lc.actual,
+            suspected_severity=lc.suspected_severity,
+            confidence_label="observed" if lc.rule_id == "layout.broken_image" else "candidate",
+            evidence_key=shot_key,
+        )
+        created.append({"id": fnd.id, "display_id": fnd.display_id, "title": fnd.title, "rule_id": fnd.rule_id})
+    bs.heartbeat_at = utc_now()
+    session.commit()
+    return {
+        "observation_id": obs.id,
+        "route": route,
+        "viewport": obs.viewport,
+        "screenshot_key": shot_key,
+        "text_findings_count": len(text_cands),
+        "layout_findings_count": len(layout_cands),
+        "findings_created": created,
+    }
+
+
+def field_check_live_session_page(
+    session: Session,
+    project_id: str,
+    session_id: str,
+    *,
+    field_selector: str,
+    field_name: str,
+    input_type: str = "text",
+    required: bool | None = None,
+    min_length: int | None = None,
+    max_length: int | None = None,
+    min_num: int | None = None,
+    max_num: int | None = None,
+) -> dict[str, Any]:
+    from app.inspections.input_cases import generate_field_matrix
+
+    bs, live = _require_live_session(session, project_id, session_id)
+    cases = generate_field_matrix(
+        field_name=field_name.strip() or "field",
+        input_type=input_type,
+        required=required,
+        min_length=min_length,
+        max_length=max_length,
+        min_num=min_num,
+        max_num=max_num,
+    )
+    try:
+        res = live.call("field_check", {"field_selector": field_selector.strip(), "cases": cases})
+    except ValueError as exc:
+        raise ValidationError(str(exc)) from exc
+    outcomes = res["outcomes"]
+    counts = {"pass": 0, "fail": 0, "candidate": 0}
+    for o in outcomes:
+        counts[o["status"]] = counts.get(o["status"], 0) + 1
+    bs.heartbeat_at = utc_now()
+    session.commit()
+    return {"route": res["route"], "field_name": field_name, "counts": counts, "outcomes": outcomes}
 
 
 def _create_finding(
@@ -485,8 +728,21 @@ def execute_approved_workflow(
         env_allows_mutations=env.allow_mutations,
     )
 
-    # Consume single-use approval BEFORE launching external actions (Section 2.6 / P2-07).
-    approval.consumed_at = utc_now()
+    # Atomically consume single-use approval BEFORE launching external actions (race-safe!).
+    consumed_res: CursorResult[Any] = session.execute(  # type: ignore[assignment]
+        update(WorkflowApproval)
+        .where(
+            WorkflowApproval.id == approval.id,
+            WorkflowApproval.project_id == project_id,
+            WorkflowApproval.consumed_at.is_(None),
+        )
+        .values(consumed_at=utc_now())
+    )
+    if consumed_res.rowcount != 1:
+        session.rollback()
+        raise PolicyDeniedError(
+            "Single-use approval has already been consumed.", code="approval_consumed"
+        )
     run = WorkflowRun(
         project_id=project_id,
         workflow_revision_id=rev.id,

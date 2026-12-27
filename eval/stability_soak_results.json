@@ -1,0 +1,137 @@
+{
+  "executed_at_utc": "2026-12-27T14:23:34.845255+00:00",
+  "cycles_completed": 15,
+  "wall_seconds": 7.42,
+  "python_cpu_seconds": 0.98,
+  "cpu_count": 4,
+  "python_rss_start_mb": 127.4,
+  "python_rss_first_cycle_mb": 136.7,
+  "python_rss_last_cycle_mb": 137.0,
+  "python_rss_peak_mb": 137.0,
+  "python_rss_delta_per_cycle_mb": 0.021,
+  "rss_before_close_mb": 137.0,
+  "rss_after_close_mb": 136.9,
+  "sys_ram_start": {
+    "total_gb": 7.65,
+    "avail_gb": 0.82,
+    "used_pct": 89
+  },
+  "sys_ram_before_close": {
+    "total_gb": 7.65,
+    "avail_gb": 0.78,
+    "used_pct": 89
+  },
+  "sys_ram_after_close": {
+    "total_gb": 7.65,
+    "avail_gb": 1.04,
+    "used_pct": 86
+  },
+  "avg_cycle_ms": 300.5,
+  "samples": [
+    {
+      "cycle": 1,
+      "cycle_ms": 327,
+      "python_rss_mb": 136.7,
+      "sys_avail_gb": 0.68,
+      "sys_used_pct": 91
+    },
+    {
+      "cycle": 2,
+      "cycle_ms": 375,
+      "python_rss_mb": 136.7,
+      "sys_avail_gb": 0.74,
+      "sys_used_pct": 90
+    },
+    {
+      "cycle": 3,
+      "cycle_ms": 327,
+      "python_rss_mb": 136.7,
+      "sys_avail_gb": 0.81,
+      "sys_used_pct": 89
+    },
+    {
+      "cycle": 4,
+      "cycle_ms": 297,
+      "python_rss_mb": 136.7,
+      "sys_avail_gb": 0.82,
+      "sys_used_pct": 89
+    },
+    {
+      "cycle": 5,
+      "cycle_ms": 297,
+      "python_rss_mb": 136.7,
+      "sys_avail_gb": 0.82,
+      "sys_used_pct": 89
+    },
+    {
+      "cycle": 6,
+      "cycle_ms": 264,
+      "python_rss_mb": 136.7,
+      "sys_avail_gb": 0.82,
+      "sys_used_pct": 89
+    },
+    {
+      "cycle": 7,
+      "cycle_ms": 313,
+      "python_rss_mb": 136.8,
+      "sys_avail_gb": 0.82,
+      "sys_used_pct": 89
+    },
+    {
+      "cycle": 8,
+      "cycle_ms": 250,
+      "python_rss_mb": 136.8,
+      "sys_avail_gb": 0.81,
+      "sys_used_pct": 89
+    },
+    {
+      "cycle": 9,
+      "cycle_ms": 311,
+      "python_rss_mb": 136.9,
+      "sys_avail_gb": 0.81,
+      "sys_used_pct": 89
+    },
+    {
+      "cycle": 10,
+      "cycle_ms": 281,
+      "python_rss_mb": 136.9,
+      "sys_avail_gb": 0.8,
+      "sys_used_pct": 89
+    },
+    {
+      "cycle": 11,
+      "cycle_ms": 281,
+      "python_rss_mb": 136.9,
+      "sys_avail_gb": 0.8,
+      "sys_used_pct": 89
+    },
+    {
+      "cycle": 12,
+      "cycle_ms": 297,
+      "python_rss_mb": 136.9,
+      "sys_avail_gb": 0.8,
+      "sys_used_pct": 89
+    },
+    {
+      "cycle": 13,
+      "cycle_ms": 280,
+      "python_rss_mb": 136.9,
+      "sys_avail_gb": 0.78,
+      "sys_used_pct": 89
+    },
+    {
+      "cycle": 14,
+      "cycle_ms": 297,
+      "python_rss_mb": 137.0,
+      "sys_avail_gb": 0.78,
+      "sys_used_pct": 89
+    },
+    {
+      "cycle": 15,
+      "cycle_ms": 311,
+      "python_rss_mb": 137.0,
+      "sys_avail_gb": 0.78,
+      "sys_used_pct": 89
+    }
+  ]
+}

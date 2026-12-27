@@ -46,9 +46,11 @@ if active_sess is None:
     with st.form("start_browser_session_form"):
         env_map = {f"{e['name']} ({e['kind']} · {e['base_url']})": e["id"] for e in envs}
         picked_env = st.selectbox("Authorized Environment", options=list(env_map.keys()))
-        c1, c2 = st.columns(2)
+        c1, c2, c3 = st.columns(3)
         vw = c1.number_input("Viewport Width", min_value=320, max_value=2560, value=1440)
         vh = c2.number_input("Viewport Height", min_value=320, max_value=2560, value=900)
+        launch_live = c3.checkbox("Launch Persistent Live Browser (Manual Login)", value=True)
+        headless_mode = st.checkbox("Run Headless (uncheck for visible window on desktop)", value=False)
         note = st.text_input("Approval Note", placeholder="Authorized synthetic localhost fixture")
         confirmed = st.checkbox(
             "I confirm this target origin is authorized non-production scope and no personal cookies/profiles will be used."
@@ -63,7 +65,10 @@ if active_sess is None:
                         "viewport_height": int(vh),
                         "scope_confirmed": confirmed,
                         "approval_note": note,
+                        "launch_live": launch_live,
+                        "headless": headless_mode,
                     },
+                    timeout=45.0,
                 )
                 st.success("Isolated browser session started.")
                 st.rerun()
@@ -74,13 +79,61 @@ else:
         f"Active Session `{active_sess['id'][:8]}` — Scope: `{active_sess['scope_origin']}` "
         f"· Viewport: `{active_sess['viewport']}`"
     )
-    if st.button("Stop Active Session"):
+    b1, b2, b3 = st.columns(3)
+    if b1.button("Capture Current Live Page"):
+        try:
+            res = client.post(
+                f"/projects/{pid}/browser/sessions/{active_sess['id']}/capture-current",
+                timeout=45.0,
+            ).get("data", {})
+            st.session_state["last_capture"] = res
+            st.success(f"Captured live page `{res['route']}` — Title: **{res['title']}**")
+        except ApiClientError as exc:
+            st.error(exc.message)
+    if b2.button("Scan Text & UI on Live Page"):
+        try:
+            sres = client.post(
+                f"/projects/{pid}/browser/sessions/{active_sess['id']}/scan-current",
+                timeout=45.0,
+            ).get("data", {})
+            st.info(
+                f"Live scan on `{sres['route']}`: {sres['text_findings_count']} text, "
+                f"{sres['layout_findings_count']} layout candidate(s) logged."
+            )
+            if sres.get("findings_created"):
+                st.dataframe(sres["findings_created"], use_container_width=True)
+        except ApiClientError as exc:
+            st.error(exc.message)
+    if b3.button("Close Browser & Release RAM"):
         try:
             client.post(f"/projects/{pid}/browser/sessions/{active_sess['id']}/stop")
-            st.info("Session stopped.")
+            st.info("Session stopped and Chromium closed.")
             st.rerun()
         except ApiClientError as exc:
             st.error(exc.message)
+
+    with st.expander("Non-Submitting Field Check on Current Live Page"):
+        with st.form("live_field_check_form"):
+            fc1, fc2, fc3 = st.columns(3)
+            l_sel = fc1.text_input("CSS Selector", value="#customer_name")
+            l_name = fc2.text_input("Field Name", value="customer_name")
+            l_type = fc3.selectbox("Input Type", options=["text", "textarea", "number", "email"])
+            l_req = st.checkbox("Contract: required", value=False)
+            if st.form_submit_button("Check Field Without Reloading"):
+                try:
+                    fres = client.post(
+                        f"/projects/{pid}/browser/sessions/{active_sess['id']}/field-check",
+                        json_body={
+                            "field_selector": l_sel.strip(),
+                            "field_name": l_name.strip(),
+                            "input_type": l_type,
+                            "required": True if l_req else None,
+                        },
+                        timeout=45.0,
+                    ).get("data", {})
+                    st.dataframe(fres.get("outcomes", []), use_container_width=True)
+                except ApiClientError as exc:
+                    st.error(exc.message)
 
     st.subheader("Capture Approved Page Checkpoint (Read-Only)")
     with st.form("capture_form"):

@@ -1,0 +1,139 @@
+{
+  "executed_at_utc": "2026-12-27T14:22:56.737630+00:00",
+  "rules_frozen_sha256": {
+    "app/inspections/__init__.py": "8f836a2583fcca9095d052cc9220b4b47f6887c5600ef5cbfefa2b314ad65068",
+    "app/inspections/api_assertions.py": "ef191edfda99b795168e20999133c8e8afbf1deb4b5e034fd9069196e5dce8b2",
+    "app/inspections/input_cases.py": "1eb476ff0be653d2a07a846413f7691291426a22cd69abbdfc70f5bb85b07cfb",
+    "app/inspections/text_rules.py": "5f43da8b280f9614820e71e0a2d10cfc85082c48098d7c2c81f16603a1e15436",
+    "app/inspections/ui_rules.py": "dfd818d018939a3276d59da48cdd89a1de73b2fac0b91b08d81bd97f72f08a8c",
+    "app/inspections/visual_diff.py": "4500a4b2114157bfc8bf68d1eb0162259e41b306c6d98725a43b6cb8ff1cef78"
+  },
+  "total_scenarios": 54,
+  "total_defects": 37,
+  "total_clean_controls": 17,
+  "overall": {
+    "tp": 33,
+    "fp": 1,
+    "fn": 4,
+    "tn": 16,
+    "precision_pct": 97.1,
+    "recall_pct": 89.2,
+    "f1_pct": 93.0
+  },
+  "by_category": {
+    "workflow": {
+      "tp": 6,
+      "fp": 0,
+      "fn": 0,
+      "tn": 2,
+      "precision_pct": 100.0,
+      "recall_pct": 100.0,
+      "f1_pct": 100.0
+    },
+    "extra_missing_chars": {
+      "tp": 5,
+      "fp": 0,
+      "fn": 2,
+      "tn": 1,
+      "precision_pct": 100.0,
+      "recall_pct": 71.4,
+      "f1_pct": 83.3
+    },
+    "text_formatting": {
+      "tp": 4,
+      "fp": 0,
+      "fn": 1,
+      "tn": 3,
+      "precision_pct": 100.0,
+      "recall_pct": 80.0,
+      "f1_pct": 88.9
+    },
+    "responsive_ui": {
+      "tp": 5,
+      "fp": 0,
+      "fn": 1,
+      "tn": 2,
+      "precision_pct": 100.0,
+      "recall_pct": 83.3,
+      "f1_pct": 90.9
+    },
+    "input_validation": {
+      "tp": 6,
+      "fp": 0,
+      "fn": 0,
+      "tn": 2,
+      "precision_pct": 100.0,
+      "recall_pct": 100.0,
+      "f1_pct": 100.0
+    },
+    "api": {
+      "tp": 7,
+      "fp": 0,
+      "fn": 0,
+      "tn": 1,
+      "precision_pct": 100.0,
+      "recall_pct": 100.0,
+      "f1_pct": 100.0
+    },
+    "clean_and_variations": {
+      "tp": 0,
+      "fp": 1,
+      "fn": 0,
+      "tn": 5,
+      "precision_pct": 0.0,
+      "recall_pct": null,
+      "f1_pct": null
+    }
+  },
+  "false_negatives": [
+    {
+      "id": "H-CH-05",
+      "category": "extra_missing_chars",
+      "expected_defect": true,
+      "detected": false,
+      "desc": "Reference|Code (embedded pipe)",
+      "manual_effort": "clarify_expected"
+    },
+    {
+      "id": "H-CH-07",
+      "category": "extra_missing_chars",
+      "expected_defect": true,
+      "detected": false,
+      "desc": "Typo/missing chars without dictionary (expect FN honestly)",
+      "manual_effort": "manual_review"
+    },
+    {
+      "id": "H-TX-05",
+      "category": "text_formatting",
+      "expected_defect": true,
+      "detected": false,
+      "desc": "Leading/trailing spaces (trimmed by HTML — expect FN honestly)",
+      "manual_effort": "manual_review"
+    },
+    {
+      "id": "H-UI-03",
+      "category": "responsive_ui",
+      "expected_defect": true,
+      "detected": false,
+      "desc": "Clipped badge text",
+      "manual_effort": "clarify_expected"
+    }
+  ],
+  "false_positives": [
+    {
+      "id": "H-CL-03",
+      "category": "clean_and_variations",
+      "expected_defect": false,
+      "detected": true,
+      "desc": "Clean English+Tamil+ID text page has 0 text findings",
+      "manual_effort": "none"
+    }
+  ],
+  "manual_review_effort": {
+    "confirm_bug": 24,
+    "clarify_expected": 6,
+    "triage_blocker": 2,
+    "manual_missed_review": 4,
+    "false_positives_to_dismiss": 1
+  }
+}

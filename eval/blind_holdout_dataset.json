@@ -1,0 +1,434 @@
+[
+  {
+    "id": "H-WF-01",
+    "category": "workflow",
+    "expected_defect": true,
+    "detected": true,
+    "desc": "Stale page heading mismatch",
+    "manual_effort": "confirm_bug"
+  },
+  {
+    "id": "H-WF-02",
+    "category": "workflow",
+    "expected_defect": true,
+    "detected": true,
+    "desc": "Redirected to /session-expired",
+    "manual_effort": "confirm_bug"
+  },
+  {
+    "id": "H-WF-03",
+    "category": "workflow",
+    "expected_defect": true,
+    "detected": true,
+    "desc": "Missing confirmation element",
+    "manual_effort": "confirm_bug"
+  },
+  {
+    "id": "H-WF-04",
+    "category": "workflow",
+    "expected_defect": true,
+    "detected": true,
+    "desc": "Disabled expected CTA",
+    "manual_effort": "triage_blocker"
+  },
+  {
+    "id": "H-WF-05",
+    "category": "workflow",
+    "expected_defect": true,
+    "detected": true,
+    "desc": "Broken link 404 page",
+    "manual_effort": "confirm_bug"
+  },
+  {
+    "id": "H-WF-06",
+    "category": "workflow",
+    "expected_defect": true,
+    "detected": true,
+    "desc": "Missing locator classified blocked",
+    "manual_effort": "triage_blocker"
+  },
+  {
+    "id": "H-WF-C1",
+    "category": "workflow",
+    "expected_defect": false,
+    "detected": false,
+    "desc": "Clean cart->checkout flow",
+    "manual_effort": "none"
+  },
+  {
+    "id": "H-WF-C2",
+    "category": "workflow",
+    "expected_defect": false,
+    "detected": false,
+    "desc": "Clean cart badge text",
+    "manual_effort": "none"
+  },
+  {
+    "id": "H-CH-01",
+    "category": "extra_missing_chars",
+    "expected_defect": true,
+    "detected": true,
+    "desc": "Invoice Summary##",
+    "manual_effort": "clarify_expected"
+  },
+  {
+    "id": "H-CH-02",
+    "category": "extra_missing_chars",
+    "expected_defect": true,
+    "detected": true,
+    "desc": "Account Alert!!!",
+    "manual_effort": "clarify_expected"
+  },
+  {
+    "id": "H-CH-03",
+    "category": "extra_missing_chars",
+    "expected_defect": true,
+    "detected": true,
+    "desc": "Retry?? Now",
+    "manual_effort": "clarify_expected"
+  },
+  {
+    "id": "H-CH-04",
+    "category": "extra_missing_chars",
+    "expected_defect": true,
+    "detected": true,
+    "desc": "PayNow~",
+    "manual_effort": "clarify_expected"
+  },
+  {
+    "id": "H-CH-05",
+    "category": "extra_missing_chars",
+    "expected_defect": true,
+    "detected": false,
+    "desc": "Reference|Code (embedded pipe)",
+    "manual_effort": "clarify_expected"
+  },
+  {
+    "id": "H-CH-06",
+    "category": "extra_missing_chars",
+    "expected_defect": true,
+    "detected": true,
+    "desc": "Replacement char U+FFFD",
+    "manual_effort": "confirm_bug"
+  },
+  {
+    "id": "H-CH-07",
+    "category": "extra_missing_chars",
+    "expected_defect": true,
+    "detected": false,
+    "desc": "Typo/missing chars without dictionary (expect FN honestly)",
+    "manual_effort": "manual_review"
+  },
+  {
+    "id": "H-CH-C1",
+    "category": "extra_missing_chars",
+    "expected_defect": false,
+    "detected": false,
+    "desc": "Valid currency symbols € ₹ $",
+    "manual_effort": "none"
+  },
+  {
+    "id": "H-TX-01",
+    "category": "text_formatting",
+    "expected_defect": true,
+    "detected": true,
+    "desc": "Duplicate word 'Error Error'",
+    "manual_effort": "confirm_bug"
+  },
+  {
+    "id": "H-TX-02",
+    "category": "text_formatting",
+    "expected_defect": true,
+    "detected": true,
+    "desc": "Rendered double space",
+    "manual_effort": "clarify_expected"
+  },
+  {
+    "id": "H-TX-03",
+    "category": "text_formatting",
+    "expected_defect": true,
+    "detected": true,
+    "desc": "Glossary mismatch 'login'",
+    "manual_effort": "clarify_expected"
+  },
+  {
+    "id": "H-TX-04",
+    "category": "text_formatting",
+    "expected_defect": true,
+    "detected": true,
+    "desc": "Mixed-case 'sign IN' (no rule — expect FN honestly)",
+    "manual_effort": "manual_review"
+  },
+  {
+    "id": "H-TX-05",
+    "category": "text_formatting",
+    "expected_defect": true,
+    "detected": false,
+    "desc": "Leading/trailing spaces (trimmed by HTML — expect FN honestly)",
+    "manual_effort": "manual_review"
+  },
+  {
+    "id": "H-TX-C1",
+    "category": "text_formatting",
+    "expected_defect": false,
+    "detected": false,
+    "desc": "Tamil + English text preserved",
+    "manual_effort": "none"
+  },
+  {
+    "id": "H-TX-C2",
+    "category": "text_formatting",
+    "expected_defect": false,
+    "detected": false,
+    "desc": "Trademark ® ™ preserved",
+    "manual_effort": "none"
+  },
+  {
+    "id": "H-TX-C3",
+    "category": "text_formatting",
+    "expected_defect": false,
+    "detected": false,
+    "desc": "Clean hyphenated ID",
+    "manual_effort": "none"
+  },
+  {
+    "id": "H-UI-01",
+    "category": "responsive_ui",
+    "expected_defect": true,
+    "detected": true,
+    "desc": "Overflow at 390x844",
+    "manual_effort": "confirm_bug"
+  },
+  {
+    "id": "H-UI-02",
+    "category": "responsive_ui",
+    "expected_defect": true,
+    "detected": true,
+    "desc": "Overflow at 768x1024 only (not 1440)",
+    "manual_effort": "confirm_bug"
+  },
+  {
+    "id": "H-UI-03",
+    "category": "responsive_ui",
+    "expected_defect": true,
+    "detected": false,
+    "desc": "Clipped badge text",
+    "manual_effort": "clarify_expected"
+  },
+  {
+    "id": "H-UI-04",
+    "category": "responsive_ui",
+    "expected_defect": true,
+    "detected": true,
+    "desc": "Broken logo image",
+    "manual_effort": "confirm_bug"
+  },
+  {
+    "id": "H-UI-05",
+    "category": "responsive_ui",
+    "expected_defect": true,
+    "detected": true,
+    "desc": "Missing label on tax_number",
+    "manual_effort": "confirm_bug"
+  },
+  {
+    "id": "H-UI-06",
+    "category": "responsive_ui",
+    "expected_defect": true,
+    "detected": true,
+    "desc": "Off-viewport Continue button",
+    "manual_effort": "confirm_bug"
+  },
+  {
+    "id": "H-UI-C1",
+    "category": "responsive_ui",
+    "expected_defect": false,
+    "detected": false,
+    "desc": "Desktop 1440x900 has no overflow",
+    "manual_effort": "none"
+  },
+  {
+    "id": "H-UI-C2",
+    "category": "responsive_ui",
+    "expected_defect": false,
+    "detected": false,
+    "desc": "Sticky header clean page has 0 layout findings",
+    "manual_effort": "none"
+  },
+  {
+    "id": "H-IN-01",
+    "category": "input_validation",
+    "expected_defect": true,
+    "detected": true,
+    "desc": "Missing required",
+    "manual_effort": "confirm_bug"
+  },
+  {
+    "id": "H-IN-02",
+    "category": "input_validation",
+    "expected_defect": true,
+    "detected": true,
+    "desc": "Wrong type text vs email",
+    "manual_effort": "confirm_bug"
+  },
+  {
+    "id": "H-IN-03",
+    "category": "input_validation",
+    "expected_defect": true,
+    "detected": true,
+    "desc": "Missing min=18",
+    "manual_effort": "confirm_bug"
+  },
+  {
+    "id": "H-IN-04",
+    "category": "input_validation",
+    "expected_defect": true,
+    "detected": true,
+    "desc": "Missing max=120",
+    "manual_effort": "confirm_bug"
+  },
+  {
+    "id": "H-IN-05",
+    "category": "input_validation",
+    "expected_defect": true,
+    "detected": true,
+    "desc": "Missing maxlength=6",
+    "manual_effort": "confirm_bug"
+  },
+  {
+    "id": "H-IN-06",
+    "category": "input_validation",
+    "expected_defect": true,
+    "detected": true,
+    "desc": "Missing minlength=4",
+    "manual_effort": "confirm_bug"
+  },
+  {
+    "id": "H-IN-C1",
+    "category": "input_validation",
+    "expected_defect": false,
+    "detected": false,
+    "desc": "Compliant required+maxlength",
+    "manual_effort": "none"
+  },
+  {
+    "id": "H-IN-C2",
+    "category": "input_validation",
+    "expected_defect": false,
+    "detected": false,
+    "desc": "Compliant number min/max",
+    "manual_effort": "none"
+  },
+  {
+    "id": "H-AP-01",
+    "category": "api",
+    "expected_defect": true,
+    "detected": true,
+    "desc": "Missing nested key data.user.id",
+    "manual_effort": "confirm_bug"
+  },
+  {
+    "id": "H-AP-02",
+    "category": "api",
+    "expected_defect": true,
+    "detected": true,
+    "desc": "String instead of number",
+    "manual_effort": "confirm_bug"
+  },
+  {
+    "id": "H-AP-03",
+    "category": "api",
+    "expected_defect": true,
+    "detected": true,
+    "desc": "Float instead of string",
+    "manual_effort": "confirm_bug"
+  },
+  {
+    "id": "H-AP-04",
+    "category": "api",
+    "expected_defect": true,
+    "detected": true,
+    "desc": "Status 404 vs 200",
+    "manual_effort": "confirm_bug"
+  },
+  {
+    "id": "H-AP-05",
+    "category": "api",
+    "expected_defect": true,
+    "detected": true,
+    "desc": "Truncated malformed JSON",
+    "manual_effort": "confirm_bug"
+  },
+  {
+    "id": "H-AP-06",
+    "category": "api",
+    "expected_defect": true,
+    "detected": true,
+    "desc": "Wrong X-Version header",
+    "manual_effort": "confirm_bug"
+  },
+  {
+    "id": "H-AP-07",
+    "category": "api",
+    "expected_defect": true,
+    "detected": true,
+    "desc": "Array count 1 < 2",
+    "manual_effort": "confirm_bug"
+  },
+  {
+    "id": "H-AP-C1",
+    "category": "api",
+    "expected_defect": false,
+    "detected": false,
+    "desc": "Healthy nested JSON API",
+    "manual_effort": "none"
+  },
+  {
+    "id": "H-CL-01",
+    "category": "clean_and_variations",
+    "expected_defect": false,
+    "detected": false,
+    "desc": "Dynamic order ID masked visual diff (status=match, diff=0.0%)",
+    "manual_effort": "none"
+  },
+  {
+    "id": "H-CL-02",
+    "category": "clean_and_variations",
+    "expected_defect": false,
+    "detected": false,
+    "desc": "Intentional allowlisted 'Special!! Deal' suppressed",
+    "manual_effort": "none"
+  },
+  {
+    "id": "H-CL-03",
+    "category": "clean_and_variations",
+    "expected_defect": false,
+    "detected": true,
+    "desc": "Clean English+Tamil+ID text page has 0 text findings",
+    "manual_effort": "none"
+  },
+  {
+    "id": "H-CL-04",
+    "category": "clean_and_variations",
+    "expected_defect": false,
+    "detected": false,
+    "desc": "Empty assertion list returns observed, never fabricated fail/pass",
+    "manual_effort": "none"
+  },
+  {
+    "id": "H-CL-05",
+    "category": "clean_and_variations",
+    "expected_defect": false,
+    "detected": false,
+    "desc": "Auth control passes without leak",
+    "manual_effort": "none"
+  },
+  {
+    "id": "H-CL-06",
+    "category": "clean_and_variations",
+    "expected_defect": false,
+    "detected": false,
+    "desc": "Clean responsive form loads",
+    "manual_effort": "none"
+  }
+]

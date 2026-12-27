@@ -13,7 +13,8 @@ import re
 from datetime import date, timedelta
 from typing import Any
 
-from sqlalchemy import select
+from sqlalchemy import select, update
+from sqlalchemy.engine import CursorResult
 from sqlalchemy.orm import Session
 
 from app.config import Settings
@@ -471,11 +472,22 @@ def execute_agent_task(
         env = get_scoped_or_404(session, Environment, project_id, task.environment_id, "Environment")
         validate_browser_environment(env.kind, env.base_url, env.allowed_paths_json or None)
 
-    # Consume single-use approval BEFORE executing any tool!
-    task.approval_consumed_at = now
-    task.state = "Running"
-    task.updated_at = now
+    # Atomically consume single-use approval BEFORE executing any tool (race-safe!).
+    consumed_res: CursorResult[Any] = session.execute(  # type: ignore[assignment]
+        update(AgentTask)
+        .where(
+            AgentTask.id == task.id,
+            AgentTask.project_id == project_id,
+            AgentTask.approval_consumed_at.is_(None),
+            AgentTask.state == "Approved",
+        )
+        .values(approval_consumed_at=now, state="Running", updated_at=now)
+    )
+    if consumed_res.rowcount != 1:
+        session.rollback()
+        raise PolicyDeniedError("Single-use approval already consumed.", code="approval_consumed")
     session.commit()
+    session.refresh(task)
 
     exec_log: list[dict[str, Any]] = []
     observed_facts: list[str] = []

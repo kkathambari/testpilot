@@ -14,7 +14,8 @@ import re
 from datetime import timedelta
 from typing import Any
 
-from sqlalchemy import func, select
+from sqlalchemy import func, select, update
+from sqlalchemy.engine import CursorResult
 from sqlalchemy.orm import Session
 
 from app.config import Settings
@@ -551,8 +552,21 @@ def execute_approved_api_request(
     if rev.method in MUTATING_METHODS and not (approval.allow_mutations and env.allow_mutations):
         raise PolicyDeniedError("Mutating request is not permitted.", code="mutation_not_permitted")
 
-    # Consume single-use approval BEFORE calling external target!
-    approval.consumed_at = utc_now()
+    # Atomically consume single-use approval BEFORE calling external target (race-safe!).
+    consumed_res: CursorResult[Any] = session.execute(  # type: ignore[assignment]
+        update(ApiApproval)
+        .where(
+            ApiApproval.id == approval.id,
+            ApiApproval.project_id == project_id,
+            ApiApproval.consumed_at.is_(None),
+        )
+        .values(consumed_at=utc_now())
+    )
+    if consumed_res.rowcount != 1:
+        session.rollback()
+        raise PolicyDeniedError(
+            "Single-use approval has already been consumed.", code="approval_consumed"
+        )
     run = ApiRun(
         project_id=project_id,
         collection_id=req.collection_id,
