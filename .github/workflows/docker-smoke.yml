@@ -1,0 +1,111 @@
+name: Docker Smoke Test
+
+on:
+  workflow_dispatch:
+  push:
+    branches: ["main"]
+    paths:
+      - "Dockerfile"
+      - "docker-compose.yml"
+      - "pyproject.toml"
+      - "alembic.ini"
+      - "app/**"
+      - "ui/**"
+      - "migrations/**"
+      - "demo/**"
+      - ".streamlit/**"
+      - ".github/workflows/docker-smoke.yml"
+  pull_request:
+    branches: ["main"]
+    paths:
+      - "Dockerfile"
+      - "docker-compose.yml"
+      - "pyproject.toml"
+      - "alembic.ini"
+      - "app/**"
+      - "ui/**"
+      - "migrations/**"
+      - "demo/**"
+      - ".streamlit/**"
+      - ".github/workflows/docker-smoke.yml"
+
+jobs:
+  docker-compose-smoke:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Prepare shared data directory
+        run: mkdir -p data && chmod 777 data
+
+      - name: Build Docker images (with demo profile)
+        run: docker compose --profile demo build
+
+      - name: Start stack
+        run: docker compose --profile demo up -d
+
+      - name: Wait for demo site, API, and UI health endpoints
+        run: |
+          set -euo pipefail
+          for url in \
+            "http://127.0.0.1:9001/healthz" \
+            "http://127.0.0.1:8000/docs" \
+            "http://127.0.0.1:8501/_stcore/health"; do
+            echo "Probing $url ..."
+            ok=0
+            for i in $(seq 1 30); do
+              if curl -fsS "$url" >/dev/null 2>&1; then
+                echo "OK: $url"
+                ok=1
+                break
+              fi
+              sleep 2
+            done
+            if [ "$ok" -ne 1 ]; then
+              echo "FAILED: $url did not become ready"
+              exit 1
+            fi
+          done
+
+      - name: Verify authenticated /api/v1/health and DB integrity
+        run: |
+          set -euo pipefail
+          for i in $(seq 1 15); do
+            if [ -s data/.app_token ]; then
+              break
+            fi
+            sleep 1
+          done
+          test -s data/.app_token
+          TOKEN="$(cat data/.app_token)"
+          curl -fsS -H "Authorization: Bearer ${TOKEN}" http://127.0.0.1:8000/api/v1/health | python3 -c '
+          import json, sys
+          data = json.load(sys.stdin)["data"]
+          print(json.dumps({
+              "api_status": data.get("api_status"),
+              "db_integrity_ok": data.get("db_integrity_ok"),
+              "db_migration": data.get("db_migration"),
+              "provider": data.get("ollama", {}).get("provider"),
+              "telemetry_enabled": data.get("capabilities", {}).get("telemetry_enabled"),
+              "production_allowed": data.get("capabilities", {}).get("production_allowed"),
+          }, indent=2))
+          assert data.get("api_status") == "ok"
+          assert data.get("db_integrity_ok") is True
+          assert data.get("ollama", {}).get("provider") == "disabled"
+          assert data.get("capabilities", {}).get("telemetry_enabled") is False
+          assert data.get("capabilities", {}).get("production_allowed") is False
+          '
+
+      - name: Verify UI container can reach API service
+        run: |
+          docker compose exec -T ui python -c "import httpx; r = httpx.get('http://api:8000/docs', timeout=5); assert r.status_code == 200; print('UI->API OK:', r.status_code)"
+
+      - name: Dump logs on failure
+        if: failure()
+        run: docker compose --profile demo logs --no-color
+
+      - name: Tear down stack
+        if: always()
+        run: docker compose --profile demo down -v --remove-orphans
