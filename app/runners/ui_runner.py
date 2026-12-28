@@ -241,6 +241,7 @@ def run_ui_scan(
     mask_sensitive: bool = True,
     mask_selectors: list[str] | None = None,
     mask_color: str = DEFAULT_MASK_COLOR,
+    storage_state: dict[str, Any] | None = None,
 ) -> list[dict[str, Any]]:
     """Run read-only text + layout scan across one or more approved viewports."""
     if not is_url_in_scope(url, allowed_origins=allowed_origins, allowed_paths=allowed_paths):
@@ -256,11 +257,14 @@ def run_ui_scan(
         browser = p.chromium.launch(headless=True)
         try:
             for vw, vh in targets:
-                context = browser.new_context(
-                    viewport={"width": vw, "height": vh},
-                    accept_downloads=False,
-                    service_workers="block",
-                )
+                scan_ctx_kwargs: dict[str, Any] = {
+                    "viewport": {"width": vw, "height": vh},
+                    "accept_downloads": False,
+                    "service_workers": "block",
+                }
+                if storage_state is not None:
+                    scan_ctx_kwargs["storage_state"] = storage_state
+                context = browser.new_context(**scan_ctx_kwargs)
                 try:
                     _install_scope_guard(
                         context,
@@ -308,6 +312,7 @@ def run_field_validation_matrix(
     allowed_paths: list[str] | None = None,
     allow_submit: bool = False,
     timeout_ms: int = 30_000,
+    storage_state: dict[str, Any] | None = None,
 ) -> list[dict[str, Any]]:
     """Run benign field-validation inputs strictly without submitting unless opt-in is enabled."""
     if allow_submit:
@@ -321,11 +326,14 @@ def run_field_validation_matrix(
     events: list[ConsoleOrNetworkEvent] = []
     with sync_playwright() as p:
         browser = p.chromium.launch(headless=True)
-        context = browser.new_context(
-            viewport={"width": 1440, "height": 900},
-            accept_downloads=False,
-            service_workers="block",
-        )
+        fm_ctx_kwargs: dict[str, Any] = {
+            "viewport": {"width": 1440, "height": 900},
+            "accept_downloads": False,
+            "service_workers": "block",
+        }
+        if storage_state is not None:
+            fm_ctx_kwargs["storage_state"] = storage_state
+        context = browser.new_context(**fm_ctx_kwargs)
         try:
             _install_scope_guard(
                 context, allowed_origins=allowed_origins, allowed_paths=allowed_paths, events=events

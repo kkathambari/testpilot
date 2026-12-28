@@ -149,6 +149,7 @@ def capture_page_snapshot(
     mask_sensitive: bool = True,
     mask_selectors: list[str] | None = None,
     mask_color: str = DEFAULT_MASK_COLOR,
+    storage_state: dict[str, Any] | None = None,
 ) -> tuple[dict[str, Any], bytes, list[ConsoleOrNetworkEvent]]:
     """Open an isolated ephemeral Chromium context, capture one approved page, and close cleanly."""
     if not is_url_in_scope(url, allowed_origins=allowed_origins, allowed_paths=allowed_paths):
@@ -159,11 +160,14 @@ def capture_page_snapshot(
     events: list[ConsoleOrNetworkEvent] = []
     with sync_playwright() as p:
         browser = p.chromium.launch(headless=headless)
-        context = browser.new_context(
-            viewport={"width": viewport_width, "height": viewport_height},
-            accept_downloads=False,
-            service_workers="block",
-        )
+        ctx_kwargs: dict[str, Any] = {
+            "viewport": {"width": viewport_width, "height": viewport_height},
+            "accept_downloads": False,
+            "service_workers": "block",
+        }
+        if storage_state is not None:
+            ctx_kwargs["storage_state"] = storage_state
+        context = browser.new_context(**ctx_kwargs)
         try:
             _install_scope_guard(
                 context, allowed_origins=allowed_origins, allowed_paths=allowed_paths, events=events
@@ -419,6 +423,7 @@ def run_workflow_plan(
     mask_sensitive: bool = True,
     mask_selectors: list[str] | None = None,
     mask_color: str = DEFAULT_MASK_COLOR,
+    storage_state: dict[str, Any] | None = None,
 ) -> WorkflowRunResult:
     """Execute an approved typed ActionPlan inside a fresh isolated Chromium context."""
     from playwright.sync_api import sync_playwright
@@ -432,11 +437,14 @@ def run_workflow_plan(
 
     with sync_playwright() as p:
         browser = p.chromium.launch(headless=headless)
-        context = browser.new_context(
-            viewport={"width": 1440, "height": 900},
-            accept_downloads=False,
-            service_workers="block",
-        )
+        wf_ctx_kwargs: dict[str, Any] = {
+            "viewport": {"width": 1440, "height": 900},
+            "accept_downloads": False,
+            "service_workers": "block",
+        }
+        if storage_state is not None:
+            wf_ctx_kwargs["storage_state"] = storage_state
+        context = browser.new_context(**wf_ctx_kwargs)
         try:
             _install_scope_guard(
                 context, allowed_origins=allowed_origins, allowed_paths=allowed_paths, events=events

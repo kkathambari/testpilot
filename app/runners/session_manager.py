@@ -56,6 +56,7 @@ class PersistentBrowserSession:
         viewport_height: int = 900,
         headless: bool = False,
         idle_timeout_seconds: int = 900,
+        storage_state: dict[str, Any] | None = None,
     ) -> None:
         if not is_url_in_scope(start_url, allowed_origins=allowed_origins, allowed_paths=allowed_paths):
             raise ValueError("Start URL is outside the approved environment scope.")
@@ -69,6 +70,7 @@ class PersistentBrowserSession:
         self.viewport_height = viewport_height
         self.headless = headless
         self.idle_timeout_seconds = max(60, idle_timeout_seconds)
+        self._initial_storage_state = storage_state
 
         self._cmds: queue.Queue[_SessionCmd] = queue.Queue()
         self._ready = threading.Event()
@@ -101,11 +103,14 @@ class PersistentBrowserSession:
         try:
             pw = sync_playwright().start()
             browser = pw.chromium.launch(headless=self.headless)
-            context = browser.new_context(
-                viewport={"width": self.viewport_width, "height": self.viewport_height},
-                accept_downloads=False,
-                service_workers="block",
-            )
+            ctx_kwargs: dict[str, Any] = {
+                "viewport": {"width": self.viewport_width, "height": self.viewport_height},
+                "accept_downloads": False,
+                "service_workers": "block",
+            }
+            if self._initial_storage_state is not None:
+                ctx_kwargs["storage_state"] = self._initial_storage_state
+            context = browser.new_context(**ctx_kwargs)
             _install_scope_guard(
                 context,
                 allowed_origins=self.allowed_origins,
@@ -214,6 +219,13 @@ class PersistentBrowserSession:
                                 },
                             )
                         )
+                    elif cmd.action == "export_storage_state":
+                        if not is_url_in_scope(
+                            page.url, allowed_origins=self.allowed_origins, allowed_paths=self.allowed_paths
+                        ):
+                            raise ValueError("Current page is outside the approved environment scope.")
+                        state_snapshot = context.storage_state()
+                        cmd.reply.put((True, state_snapshot))
                     elif cmd.action == "field_check":
                         if not is_url_in_scope(
                             page.url, allowed_origins=self.allowed_origins, allowed_paths=self.allowed_paths

@@ -51,6 +51,10 @@ if active_sess is None:
         vh = c2.number_input("Viewport Height", min_value=320, max_value=2560, value=900)
         launch_live = c3.checkbox("Launch Persistent Live Browser (Manual Login)", value=True)
         headless_mode = st.checkbox("Run Headless (uncheck for visible window on desktop)", value=False)
+        reuse_auth = st.checkbox(
+            "Reuse saved staging login state (in-memory only, non-production)",
+            value=False,
+        )
         note = st.text_input("Approval Note", placeholder="Authorized synthetic localhost fixture")
         confirmed = st.checkbox(
             "I confirm this target origin is authorized non-production scope and no personal cookies/profiles will be used."
@@ -67,6 +71,7 @@ if active_sess is None:
                         "approval_note": note,
                         "launch_live": launch_live,
                         "headless": headless_mode,
+                        "reuse_auth_state": reuse_auth,
                     },
                     timeout=45.0,
                 )
@@ -79,6 +84,49 @@ else:
         f"Active Session `{active_sess['id'][:8]}` — Scope: `{active_sess['scope_origin']}` "
         f"· Viewport: `{active_sess['viewport']}`"
     )
+    active_env_id = active_sess.get("environment_id")
+    if active_env_id:
+        try:
+            auth_meta = client.get(
+                f"/projects/{pid}/browser/environments/{active_env_id}/auth-state"
+            ).get("data", {})
+        except ApiClientError:
+            auth_meta = {}
+        st.caption(
+            "Staging login state is stored strictly in RAM (never written to disk/DB/exports) "
+            "for non-production environments only and clears automatically on restart or expiry."
+        )
+        ac1, ac2, ac3 = st.columns([2, 2, 1])
+        if auth_meta.get("has_saved_state"):
+            exp_hhmm = str(auth_meta.get("expires_at") or "")[11:16]
+            ac1.info(
+                f"Saved auth state: {auth_meta.get('cookie_count', 0)} cookie(s), "
+                f"{auth_meta.get('origin_count', 0)} origin(s), expires at {exp_hhmm} UTC"
+            )
+        else:
+            ac1.caption("No saved staging login state in memory for this environment.")
+        if ac2.button("Save staging login state (in-memory only)"):
+            try:
+                saved = client.post(
+                    f"/projects/{pid}/browser/sessions/{active_sess['id']}/auth-state/save"
+                ).get("data", {})
+                st.success(
+                    f"Saved in memory: {saved.get('cookie_count', 0)} cookie(s), "
+                    f"{saved.get('origin_count', 0)} origin(s)."
+                )
+                st.rerun()
+            except ApiClientError as exc:
+                st.error(exc.message)
+        if auth_meta.get("has_saved_state") and ac3.button("Clear saved login state"):
+            try:
+                client.delete(
+                    f"/projects/{pid}/browser/environments/{active_env_id}/auth-state"
+                )
+                st.info("Saved staging login state cleared from memory.")
+                st.rerun()
+            except ApiClientError as exc:
+                st.error(exc.message)
+
     b1, b2, b3 = st.columns(3)
     if b1.button("Capture Current Live Page"):
         try:
@@ -141,11 +189,16 @@ else:
             "Approved URL",
             value=f"{active_sess['scope_origin']}/orders/sample",
         )
+        cp_reuse = st.checkbox("Reuse saved staging login state (in-memory only)", value=False)
         if st.form_submit_button("Capture Page Snapshot"):
             try:
                 res = client.post(
                     f"/projects/{pid}/browser/sessions/{active_sess['id']}/capture",
-                    json_body={"url": target_url.strip(), "headless": True},
+                    json_body={
+                        "url": target_url.strip(),
+                        "headless": True,
+                        "reuse_auth_state": cp_reuse,
+                    },
                     timeout=60.0,
                 ).get("data", {})
                 st.session_state["last_capture"] = res

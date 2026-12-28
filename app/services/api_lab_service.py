@@ -13,7 +13,9 @@ import json
 import re
 from datetime import timedelta
 from typing import Any
+from urllib.parse import urljoin
 
+import httpx
 from sqlalchemy import func, select, update
 from sqlalchemy.engine import CursorResult
 from sqlalchemy.orm import Session
@@ -41,8 +43,17 @@ from app.domain.enums import ConflictError, PolicyDeniedError, ValidationError
 from app.domain.time_utils import utc_now
 from app.inspections.api_assertions import VALID_OPERATORS, generate_api_input_variants
 from app.runners.api import ALL_ALLOWED_METHODS, MUTATING_METHODS, execute_api_request
-from app.runners.policy_adapter import extract_origin, validate_browser_environment
-from app.runners.postman_import import parse_postman_collection
+from app.runners.openapi_import import parse_openapi_spec
+from app.runners.policy_adapter import (
+    extract_origin,
+    is_url_in_scope,
+    validate_browser_environment,
+)
+from app.runners.postman_import import (
+    MAX_COLLECTION_BYTES,
+    ImportedApiDraft,
+    parse_postman_collection,
+)
 
 _HTTP_EVENT_RE = re.compile(r"(GET|HEAD|POST|PUT|PATCH|DELETE)\s+(\S+)", re.IGNORECASE)
 _CSV_DANGEROUS = ("=", "+", "-", "@", "\t", "\r")
@@ -183,76 +194,354 @@ def list_collections(session: Session, project_id: str) -> list[ApiCollection]:
     )
 
 
+def _normalize_sync_key(method: str, path: str) -> tuple[str, str]:
+    norm_path = path.strip()
+    if len(norm_path) > 1:
+        norm_path = norm_path.rstrip("/")
+    return method.upper().strip(), norm_path or "/"
+
+
+def _sync_drafts_into_collection(
+    session: Session,
+    project_id: str,
+    *,
+    col: ApiCollection,
+    drafts: list[ImportedApiDraft],
+    warnings: list[str],
+    variables_found: list[str],
+    source_format: str,
+    mode: str,
+) -> dict[str, Any]:
+    """Insert new requests or idempotently update existing ones while preserving user assertions & headers."""
+    existing_by_key: dict[tuple[str, str], tuple[ApiRequest, ApiRequestRevision]] = {}
+    if mode == "sync":
+        rows = list(
+            session.execute(
+                select(ApiRequest).where(
+                    ApiRequest.project_id == project_id,
+                    ApiRequest.collection_id == col.id,
+                    ApiRequest.archived_at.is_(None),
+                )
+            )
+            .scalars()
+            .all()
+        )
+        for existing_req in rows:
+            if not existing_req.current_revision_id:
+                continue
+            existing_rev = session.get(ApiRequestRevision, existing_req.current_revision_id)
+            if existing_rev is not None:
+                key = _normalize_sync_key(existing_rev.method, existing_rev.path)
+                existing_by_key[key] = (existing_req, existing_rev)
+
+    added = 0
+    updated = 0
+    unchanged = 0
+    requests_out: list[dict[str, Any]] = []
+
+    for draft in drafts:
+        key = _normalize_sync_key(draft.method, draft.path)
+        if mode == "sync" and key in existing_by_key:
+            req, old_rev = existing_by_key[key]
+            # Preserve tester's custom headers (existing keys always win over imported defaults)
+            merged_headers = {**draft.headers, **(old_rev.headers_json or {})}
+            merged_secrets = sorted(set(old_rev.secret_refs_json or []) | set(draft.secret_refs))
+            preserved_assertions = list(old_rev.assertions_json or [])
+            changed = (
+                old_rev.query_json != draft.query
+                or old_rev.headers_json != merged_headers
+                or old_rev.body_json != draft.body
+                or sorted(old_rev.secret_refs_json or []) != merged_secrets
+                or bool(old_rev.allow_mutations) != bool(draft.allow_mutations)
+                or req.name != draft.name
+            )
+            if not changed:
+                unchanged += 1
+                requests_out.append(
+                    {
+                        "id": req.id,
+                        "display_id": req.display_id,
+                        "name": req.name,
+                        "method": old_rev.method,
+                        "path": old_rev.path,
+                        "sync_action": "unchanged",
+                        "secret_refs": old_rev.secret_refs_json,
+                        "unresolved_vars": draft.unresolved_vars,
+                    }
+                )
+                continue
+
+            canonical = {
+                "method": draft.method,
+                "path": draft.path,
+                "query": draft.query,
+                "headers": merged_headers,
+                "body": draft.body,
+                "secret_refs": merged_secrets,
+                "assertions": preserved_assertions,
+            }
+            sha = hashlib.sha256(
+                json.dumps(canonical, sort_keys=True, separators=(",", ":")).encode()
+            ).hexdigest()
+            new_rev = ApiRequestRevision(
+                project_id=project_id,
+                request_id=req.id,
+                revision_no=old_rev.revision_no + 1,
+                method=draft.method,
+                path=draft.path,
+                query_json=draft.query,
+                headers_json=merged_headers,
+                body_json=draft.body,
+                secret_refs_json=merged_secrets,
+                assertions_json=preserved_assertions,
+                allow_mutations=bool(draft.allow_mutations),
+                canonical_sha256=sha,
+                source_observation_id=old_rev.source_observation_id,
+            )
+            session.add(new_rev)
+            session.flush()
+            req.name = draft.name
+            req.version += 1
+            req.current_revision_id = new_rev.id
+            updated += 1
+            requests_out.append(
+                {
+                    "id": req.id,
+                    "display_id": req.display_id,
+                    "name": req.name,
+                    "method": new_rev.method,
+                    "path": new_rev.path,
+                    "sync_action": "updated",
+                    "secret_refs": new_rev.secret_refs_json,
+                    "unresolved_vars": draft.unresolved_vars,
+                }
+            )
+        else:
+            req, rev = _insert_request_and_rev(
+                session,
+                project_id,
+                collection_id=col.id,
+                name=draft.name,
+                method=draft.method,
+                path=draft.path,
+                query=draft.query,
+                headers=draft.headers,
+                body_json=draft.body,
+                secret_refs=draft.secret_refs,
+                assertions=[],
+                allow_mutations=draft.allow_mutations,
+                source_observation_id=None,
+            )
+            added += 1
+            requests_out.append(
+                {
+                    "id": req.id,
+                    "display_id": req.display_id,
+                    "name": req.name,
+                    "method": rev.method,
+                    "path": rev.path,
+                    "sync_action": "added",
+                    "secret_refs": rev.secret_refs_json,
+                    "unresolved_vars": draft.unresolved_vars,
+                }
+            )
+
+    col.imported_warnings_json = warnings
+    record_audit_event(
+        session,
+        project_id=project_id,
+        event_type="api_collection_synced" if mode == "sync" else "api_collection_imported",
+        object_type="api_collection",
+        object_id=col.id,
+        details={
+            "format": source_format,
+            "mode": mode,
+            "added": added,
+            "updated": updated,
+            "unchanged": unchanged,
+            "warnings": len(warnings),
+        },
+    )
+    session.commit()
+    return {
+        "collection_id": col.id,
+        "collection_name": col.name,
+        "source_format": source_format,
+        "mode": mode,
+        "added": added,
+        "updated": updated,
+        "unchanged": unchanged,
+        "requests_imported": requests_out,
+        "warnings": warnings,
+        "variables_found": variables_found,
+        "executed_on_import": False,
+    }
+
+
+def _resolve_target_collection(
+    session: Session,
+    project_id: str,
+    *,
+    collection_id: str | None,
+    default_name: str,
+    source_format: str,
+    mode: str,
+) -> tuple[ApiCollection, str]:
+    if collection_id:
+        col = get_scoped_or_404(session, ApiCollection, project_id, collection_id, "API collection")
+        return col, "sync"
+    col = ApiCollection(
+        project_id=project_id,
+        name=default_name[:255],
+        source_format=source_format,
+        notes="Static import. Nothing executed on import.",
+        imported_warnings_json=[],
+    )
+    session.add(col)
+    session.flush()
+    return col, mode
+
+
 def import_postman_collection_static(
     session: Session,
     project_id: str,
     *,
     raw_bytes: bytes,
     collection_name_override: str = "",
+    collection_id: str | None = None,
+    mode: str = "create",
 ) -> dict[str, Any]:
-    """Static Postman v2.1 import into draft requests (zero network, zero script execution)."""
+    """Static Postman v2.1 import/sync into draft requests (zero network, zero scripts)."""
     get_project_or_404(session, project_id)
     try:
         parsed = parse_postman_collection(raw_bytes)
     except ValueError as exc:
         raise ValidationError(str(exc)) from exc
 
-    col = ApiCollection(
-        project_id=project_id,
-        name=(collection_name_override.strip() or parsed.collection_name)[:255],
-        source_format="postman_v2.1",
-        notes=f"Static import ({len(parsed.requests)} draft request(s)). Nothing executed on import.",
-        imported_warnings_json=parsed.warnings,
-    )
-    session.add(col)
-    session.flush()
-
-    created_reqs: list[dict[str, Any]] = []
-    for draft in parsed.requests:
-        req, rev = _insert_request_and_rev(
-            session,
-            project_id,
-            collection_id=col.id,
-            name=draft.name,
-            method=draft.method,
-            path=draft.path,
-            query=draft.query,
-            headers=draft.headers,
-            body_json=draft.body,
-            secret_refs=draft.secret_refs,
-            assertions=[],
-            allow_mutations=draft.allow_mutations,
-            source_observation_id=None,
-        )
-        created_reqs.append(
-            {
-                "id": req.id,
-                "display_id": req.display_id,
-                "name": req.name,
-                "method": rev.method,
-                "path": rev.path,
-                "secret_refs": rev.secret_refs_json,
-                "unresolved_vars": draft.unresolved_vars,
-            }
-        )
-
-    record_audit_event(
+    col, eff_mode = _resolve_target_collection(
         session,
-        project_id=project_id,
-        event_type="api_collection_imported",
-        object_type="api_collection",
-        object_id=col.id,
-        details={"format": "postman_v2.1", "count": len(created_reqs), "warnings": len(parsed.warnings)},
+        project_id,
+        collection_id=collection_id,
+        default_name=(collection_name_override.strip() or parsed.collection_name),
+        source_format="postman_v2.1",
+        mode=mode,
     )
-    session.commit()
-    return {
-        "collection_id": col.id,
-        "collection_name": col.name,
-        "requests_imported": created_reqs,
-        "warnings": parsed.warnings,
-        "variables_found": parsed.variables_found,
-        "executed_on_import": False,
-    }
+    return _sync_drafts_into_collection(
+        session,
+        project_id,
+        col=col,
+        drafts=parsed.requests,
+        warnings=parsed.warnings,
+        variables_found=parsed.variables_found,
+        source_format="postman_v2.1",
+        mode=eff_mode,
+    )
+
+
+def import_openapi_spec_static(
+    session: Session,
+    project_id: str,
+    *,
+    raw_bytes: bytes,
+    collection_name_override: str = "",
+    collection_id: str | None = None,
+    mode: str = "create",
+) -> dict[str, Any]:
+    """Static OpenAPI 3.x / Swagger 2.0 import/sync into draft requests (zero network, zero scripts)."""
+    get_project_or_404(session, project_id)
+    try:
+        parsed = parse_openapi_spec(raw_bytes)
+    except ValueError as exc:
+        raise ValidationError(str(exc)) from exc
+
+    col, eff_mode = _resolve_target_collection(
+        session,
+        project_id,
+        collection_id=collection_id,
+        default_name=(collection_name_override.strip() or parsed.collection_name),
+        source_format=parsed.spec_version,
+        mode=mode,
+    )
+    return _sync_drafts_into_collection(
+        session,
+        project_id,
+        col=col,
+        drafts=parsed.requests,
+        warnings=parsed.warnings,
+        variables_found=parsed.variables_found,
+        source_format=parsed.spec_version,
+        mode=eff_mode,
+    )
+
+
+def fetch_openapi_spec_from_env(
+    session: Session,
+    settings: Settings,
+    project_id: str,
+    *,
+    environment_id: str,
+    spec_path_or_url: str,
+    collection_name_override: str = "",
+    collection_id: str | None = None,
+    mode: str = "sync",
+) -> dict[str, Any]:
+    """Fetch OpenAPI/Swagger JSON from an authorized non-production environment safely."""
+    get_project_or_404(session, project_id)
+    env = get_scoped_or_404(session, Environment, project_id, environment_id, "Environment")
+    origin = validate_browser_environment(env.kind, env.base_url, env.allowed_paths_json or None)
+    allowed_origins = list({origin, *[extract_origin(o) for o in (env.allowed_origins_json or [])]})
+    allowed_paths = list(env.allowed_paths_json) if env.allowed_paths_json else None
+
+    target_raw = spec_path_or_url.strip()
+    if ".." in target_raw or "\\" in target_raw:
+        raise PolicyDeniedError("Spec path cannot contain traversal sequences.", code="out_of_scope_url")
+    target_url = (
+        target_raw
+        if "://" in target_raw
+        else urljoin(f"{origin.rstrip('/')}/", target_raw.lstrip("/"))
+    )
+    if not is_url_in_scope(target_url, allowed_origins=allowed_origins, allowed_paths=allowed_paths):
+        raise PolicyDeniedError(
+            "OpenAPI spec URL is outside the approved environment scope.",
+            code="out_of_scope_url",
+        )
+
+    timeout_s = min(15.0, float(settings.run_step_timeout_seconds))
+    try:
+        with httpx.Client(follow_redirects=False, timeout=timeout_s, trust_env=False) as client:
+            with client.stream("GET", target_url) as resp:
+                if resp.status_code in {301, 302, 303, 307, 308}:
+                    raise PolicyDeniedError(
+                        f"Blocked redirect (HTTP {resp.status_code}) while fetching OpenAPI spec.",
+                        code="out_of_scope_redirect",
+                    )
+                if resp.status_code != 200:
+                    raise ValidationError(
+                        f"Failed to fetch OpenAPI spec: HTTP {resp.status_code}."
+                    )
+                chunks: list[bytes] = []
+                total = 0
+                for chunk in resp.iter_bytes():
+                    total += len(chunk)
+                    if total > MAX_COLLECTION_BYTES:
+                        raise ValidationError(
+                            f"Remote OpenAPI spec exceeds {MAX_COLLECTION_BYTES // (1024 * 1024)} MB safety limit."
+                        )
+                    chunks.append(chunk)
+                raw_bytes = b"".join(chunks)
+    except (PolicyDeniedError, ValidationError):
+        raise
+    except httpx.HTTPError as exc:
+        raise ValidationError(f"Network error fetching OpenAPI spec: {type(exc).__name__}.") from exc
+
+    return import_openapi_spec_static(
+        session,
+        project_id,
+        raw_bytes=raw_bytes,
+        collection_name_override=collection_name_override,
+        collection_id=collection_id,
+        mode=mode,
+    )
 
 
 def _insert_request_and_rev(

@@ -66,6 +66,10 @@ with tab_scan:
                 "Preferred Terminology JSON (optional)",
                 placeholder='{"signin": "Sign in"}',
             )
+            scan_reuse_auth = st.checkbox(
+                "Reuse saved staging login state (in-memory only, non-production)",
+                value=False,
+            )
             if st.form_submit_button("Run Deterministic Scan"):
                 vp_list = []
                 for v in vp_choices:
@@ -91,6 +95,7 @@ with tab_scan:
                             "viewports": vp_list or [[1440, 900]],
                             "allowlisted_terms": allow_terms,
                             "preferred_terms": pref_dict,
+                            "reuse_auth_state": scan_reuse_auth,
                         },
                         timeout=90.0,
                     ).get("data", {})

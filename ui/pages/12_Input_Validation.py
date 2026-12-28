@@ -66,6 +66,10 @@ with st.form("field_matrix_form"):
         env_map = {}
 
     b1, b2 = st.columns(2)
+    fm_reuse_auth = st.checkbox(
+        "Reuse saved staging login state (in-memory only, non-production)",
+        value=False,
+    )
     do_preview = b1.form_submit_button("Preview Matrix")
     do_run = b2.form_submit_button("Run Non-Submitting Check")
 
@@ -102,6 +106,7 @@ if do_run:
                     "url": target_url.strip(),
                     "field_selector": field_selector.strip(),
                     "allow_submit": False,
+                    "reuse_auth_state": fm_reuse_auth,
                 },
                 timeout=90.0,
             ).get("data", {})

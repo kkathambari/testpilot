@@ -24,6 +24,11 @@ This guide covers everyday website, UI/text, input, API, and defect-reporting wo
    - **Check Field Without Reloading** — runs benign non-submitting input validation (`valid`, `blank`, `whitespace`, boundaries, Unicode).
 6. Click **Close Browser & Release RAM** when finished (verified to reclaim ~266 MB on 8 GB Windows).
 
+### Optional: Reuse Staging Login State (In-Memory Only, `v1.1.0`)
+- While logged in inside an active non-production (`local`, `dev`, `qa`, `staging`) session on **Website Inspector**, click **Save staging login state (in-memory only)**.
+- The store holds Playwright `storage_state()` strictly in process RAM (never written to SQLite, disk, logs, or exports), auto-expires after `AUTH_STATE_TTL_SECONDS` (default 4 h), and wipes on clear, restart, or emergency memory cleanup.
+- Check **Reuse saved staging login state** (unchecked by default) when starting a session, checkpoint capture, **Workflows** replay, **UI & Text Checks** scan, or **Input Validation** matrix. Production and unknown environments are always denied.
+
 ---
 
 ## 3. Multi-Viewport & Visual Baseline Checks
@@ -42,12 +47,14 @@ This guide covers everyday website, UI/text, input, API, and defect-reporting wo
 
 ---
 
-## 5. Test APIs & Import Postman v2.1 Collections
-1. Open **API Lab** (`13_API_Lab.py`).
-2. Import a Postman v2.1 `.json` collection statically (zero scripts run, zero network calls, sensitive headers converted to named `secret_ref` placeholders).
-3. Add explicit typed assertions (`status_eq`, `header_exists`, `header_eq`, `json_valid`, `json_exists`, `json_type`, `json_eq`, `json_count_eq`, `json_count_gte`, `duration_lt_ms`).
-4. Enter any required Bearer/Basic token into the ephemeral password box (never saved in DB or exported), then click **Approve & Send Single Request**.
-5. Compare two builds under **Run History & Compare** and download redacted formula-safe CSV reports.
+## 5. Test APIs & Import/Sync Postman v2.1 or OpenAPI 3.x / Swagger 2.0
+1. Open **API Lab** (`13_API_Lab.py`) → **Import / Sync (Postman & OpenAPI)**.
+2. Upload a **Postman v2.1** `.json` collection **or** an **OpenAPI 3.0/3.1 / Swagger 2.0** `.json` spec statically (zero scripts run, zero external `$ref` fetches, sensitive headers and security schemes converted to named `secret_ref` placeholders).
+3. Select an existing **Target Collection** to perform an **idempotent re-sync** — new endpoints are added and templates updated while your existing assertions and custom headers are preserved (`Added / Updated / Unchanged / Warnings` summary).
+4. Or click **Fetch OpenAPI JSON from staging URL** to pull a spec JSON directly from an approved non-production environment (strictly guarded with `follow_redirects=False` and a 2 MB size cap).
+5. Add explicit typed assertions (`status_eq`, `header_exists`, `header_eq`, `json_valid`, `json_exists`, `json_type`, `json_eq`, `json_count_eq`, `json_count_gte`, `duration_lt_ms`).
+6. Enter any required Bearer/Basic token into the ephemeral password box (never saved in DB or exported), then click **Approve & Send Single Request**.
+7. Compare two builds under **Run History & Compare** and download redacted formula-safe CSV reports.
 
 ---
 

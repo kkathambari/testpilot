@@ -29,14 +29,17 @@ from app.services.browser_service import (
     approve_workflow_revision,
     capture_live_session_page,
     capture_session_checkpoint,
+    clear_env_auth_state,
     create_workflow,
     execute_approved_workflow,
     export_workflow_script,
     field_check_live_session_page,
+    get_env_auth_state_metadata,
     get_live_session_status,
     navigate_live_session,
     review_finding,
     revise_workflow,
+    save_session_auth_state,
     scan_live_session_page,
     start_browser_session,
     stop_browser_session,
@@ -68,6 +71,7 @@ class SessionStartRequest(BaseModel):
     headless: bool = True
     start_url: str | None = None
     idle_timeout_seconds: int = Field(default=900, ge=60, le=3600)
+    reuse_auth_state: bool = False
 
 
 class LiveNavigateRequest(BaseModel):
@@ -88,6 +92,7 @@ class LiveFieldCheckRequest(BaseModel):
 class CaptureRequest(BaseModel):
     url: str = Field(min_length=4, max_length=1000)
     headless: bool = True
+    reuse_auth_state: bool = False
 
 
 class WorkflowCreateRequest(BaseModel):
@@ -113,6 +118,7 @@ class WorkflowApproveRequest(BaseModel):
 class WorkflowExecuteRequest(BaseModel):
     approval_id: str
     headless: bool = True
+    reuse_auth_state: bool = False
 
 
 class FindingReviewRequest(BaseModel):
@@ -197,6 +203,7 @@ def api_start_session(
         headless=body.headless,
         start_url=body.start_url,
         idle_timeout_seconds=body.idle_timeout_seconds,
+        reuse_auth_state=body.reuse_auth_state,
     )
     return _env(
         {
@@ -300,9 +307,51 @@ def api_capture_checkpoint(
 ) -> dict[str, Any]:
     _env_gate(settings)
     data = capture_session_checkpoint(
-        session, settings, project_id, session_id, url=body.url, headless=body.headless
+        session,
+        settings,
+        project_id,
+        session_id,
+        url=body.url,
+        headless=body.headless,
+        reuse_auth_state=body.reuse_auth_state,
     )
     return _env(data, request)
+
+
+@browser_router.post("/projects/{project_id}/browser/sessions/{session_id}/auth-state/save")
+def api_save_session_auth_state(
+    project_id: str,
+    session_id: str,
+    request: Request,
+    session: Session = Depends(get_db),
+    settings: Settings = Depends(get_settings),
+) -> dict[str, Any]:
+    _env_gate(settings)
+    return _env(save_session_auth_state(session, settings, project_id, session_id), request)
+
+
+@browser_router.get("/projects/{project_id}/browser/environments/{env_id}/auth-state")
+def api_get_env_auth_state(
+    project_id: str,
+    env_id: str,
+    request: Request,
+    session: Session = Depends(get_db),
+    settings: Settings = Depends(get_settings),
+) -> dict[str, Any]:
+    _env_gate(settings)
+    return _env(get_env_auth_state_metadata(session, project_id, env_id), request)
+
+
+@browser_router.delete("/projects/{project_id}/browser/environments/{env_id}/auth-state")
+def api_clear_env_auth_state(
+    project_id: str,
+    env_id: str,
+    request: Request,
+    session: Session = Depends(get_db),
+    settings: Settings = Depends(get_settings),
+) -> dict[str, Any]:
+    _env_gate(settings)
+    return _env(clear_env_auth_state(session, project_id, env_id), request)
 
 
 @browser_router.post("/projects/{project_id}/browser/sessions/{session_id}/stop")
@@ -455,6 +504,7 @@ def api_run_workflow(
         workflow_id,
         approval_id=body.approval_id,
         headless=body.headless,
+        reuse_auth_state=body.reuse_auth_state,
     )
     return _env(out, request)
 

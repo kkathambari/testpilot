@@ -38,7 +38,7 @@ except ApiClientError as exc:
     st.stop()
 
 tab_build, tab_import, tab_runs = st.tabs(
-    ["Requests & Execute", "Postman v2.1 Import", "Run History & Compare"]
+    ["Requests & Execute", "Import / Sync (Postman & OpenAPI)", "Run History & Compare"]
 )
 
 with tab_build:
@@ -147,30 +147,102 @@ with tab_build:
             st.code(last_run.get("sanitized_body_excerpt", ""), language="json")
 
 with tab_import:
-    st.subheader("Static Postman v2.1 Import (No Scripts, No Network)")
-    uploaded = st.file_uploader("Upload Postman v2.1 JSON", type=["json"])
-    name_override = st.text_input("Collection Name Override (optional)")
-    if uploaded is not None and st.button("Import as Drafts"):
+    st.subheader("Static Import & Idempotent Sync (No Scripts Executed)")
+    try:
+        collections = client.get(f"/projects/{pid}/api-collections").get("data", [])
+    except ApiClientError:
+        collections = []
+    target_options: dict[str, str | None] = {"(Create new collection)": None}
+    for c in collections:
+        target_options[f"{c['name']} ({c['source_format']} · {c['id'][:8]})"] = c["id"]
+
+    spec_format = st.radio(
+        "Import Format",
+        options=["OpenAPI 3.x / Swagger 2.0 JSON", "Postman v2.1 JSON"],
+        horizontal=True,
+    )
+    target_label = st.selectbox(
+        "Target Collection (select existing to re-sync & preserve assertions)",
+        options=list(target_options.keys()),
+    )
+    target_col_id = target_options[target_label]
+    sync_mode = "sync" if target_col_id else "create"
+    name_override = st.text_input("Collection Name Override (optional, new collections)")
+
+    def _render_import_summary(imp: dict) -> None:
+        m1, m2, m3, m4 = st.columns(4)
+        m1.metric("Added", imp.get("added", 0))
+        m2.metric("Updated", imp.get("updated", 0))
+        m3.metric("Unchanged", imp.get("unchanged", 0))
+        m4.metric("Warnings", len(imp.get("warnings", [])))
+        st.caption(
+            f"Collection: **{imp.get('collection_name')}** (`{imp.get('source_format')}`) · "
+            "executed_on_import=False"
+        )
+        if imp.get("warnings"):
+            st.warning("Items skipped or requiring manual review:")
+            for w in imp["warnings"]:
+                st.write(f"- {w}")
+        if imp.get("requests_imported"):
+            st.dataframe(imp["requests_imported"], use_container_width=True)
+
+    uploaded = st.file_uploader("Upload JSON spec or collection", type=["json"])
+    if uploaded is not None and st.button("Import / Sync Uploaded File"):
         try:
-            col_data = json.loads(uploaded.getvalue().decode("utf-8"))
-            imp = client.post(
-                f"/projects/{pid}/api-collections/import",
-                json_body={"collection": col_data, "name_override": name_override},
-            ).get("data", {})
-            st.success(
-                f"Imported {len(imp.get('requests_imported', []))} draft request(s) "
-                "(executed_on_import=False)."
-            )
-            if imp.get("warnings"):
-                st.warning("Items skipped or requiring manual review:")
-                for w in imp["warnings"]:
-                    st.write(f"- {w}")
-            if imp.get("requests_imported"):
-                st.dataframe(imp["requests_imported"], use_container_width=True)
+            payload_obj = json.loads(uploaded.getvalue().decode("utf-8"))
+            if spec_format.startswith("OpenAPI"):
+                imp = client.post(
+                    f"/projects/{pid}/api-collections/import-openapi",
+                    json_body={
+                        "spec": payload_obj,
+                        "name_override": name_override,
+                        "collection_id": target_col_id,
+                        "mode": sync_mode,
+                    },
+                ).get("data", {})
+            else:
+                imp = client.post(
+                    f"/projects/{pid}/api-collections/import",
+                    json_body={
+                        "collection": payload_obj,
+                        "name_override": name_override,
+                        "collection_id": target_col_id,
+                        "mode": sync_mode,
+                    },
+                ).get("data", {})
+            _render_import_summary(imp)
         except (UnicodeDecodeError, json.JSONDecodeError):
             st.error("Uploaded file is not valid UTF-8 JSON.")
         except ApiClientError as exc:
             st.error(exc.message)
+
+    st.divider()
+    st.markdown("**Fetch OpenAPI JSON from Staging URL** (non-production, `follow_redirects=False`)")
+    if envs:
+        s_env_map = {f"{e['name']} ({e['kind']} · {e['base_url']})": e["id"] for e in envs}
+        c_e1, c_e2 = st.columns([2, 3])
+        picked_s_env = c_e1.selectbox(
+            "Approved Staging Environment", options=list(s_env_map.keys()), key="oa_env_pick"
+        )
+        spec_path = c_e2.text_input("Relative Spec Path", value="/openapi.json", key="oa_path")
+        if st.button("Fetch OpenAPI JSON from staging URL"):
+            try:
+                imp = client.post(
+                    f"/projects/{pid}/api-collections/sync-openapi-url",
+                    json_body={
+                        "environment_id": s_env_map[picked_s_env],
+                        "spec_path_or_url": spec_path.strip(),
+                        "name_override": name_override,
+                        "collection_id": target_col_id,
+                        "mode": sync_mode,
+                    },
+                    timeout=30.0,
+                ).get("data", {})
+                _render_import_summary(imp)
+            except ApiClientError as exc:
+                st.error(exc.message)
+    else:
+        st.caption("Configure an authorized non-production environment in Project Settings first.")
 
 with tab_runs:
     st.subheader("API Run History, Comparison & Safe Export")

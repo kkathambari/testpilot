@@ -33,6 +33,7 @@ from app.inspections.text_rules import run_text_rules
 from app.inspections.ui_rules import run_layout_rules
 from app.inspections.visual_diff import compare_screenshots
 from app.policy.memory import enforce_memory_safeguard
+from app.runners.auth_state_store import auth_state_store
 from app.runners.policy_adapter import (
     extract_origin,
     is_url_in_scope,
@@ -191,6 +192,11 @@ def _validate_scope(
     return env, allowed_origins, allowed_paths
 
 
+def _emergency_cleanup() -> None:
+    session_manager.stop_all()
+    auth_state_store.clear_all()
+
+
 def run_project_ui_scan(
     session: Session,
     settings: Settings,
@@ -202,10 +208,11 @@ def run_project_ui_scan(
     allowlisted_terms: list[str] | None = None,
     ignored_patterns: list[str] | None = None,
     preferred_terms: dict[str, str] | None = None,
+    reuse_auth_state: bool = False,
 ) -> dict[str, Any]:
     """Run deterministic text + layout scan across approved viewports and persist findings."""
     get_project_or_404(session, project_id)
-    _env, allowed_origins, allowed_paths = _validate_scope(session, project_id, environment_id, url)
+    env, allowed_origins, allowed_paths = _validate_scope(session, project_id, environment_id, url)
     warn_pct, susp_pct, shut_pct = settings.effective_memory_thresholds()
     mem_snap = enforce_memory_safeguard(
         enabled=settings.memory_safeguards_enabled,
@@ -215,7 +222,10 @@ def run_project_ui_scan(
         enforce_emergency_cleanup=(
             settings.environment_mode == "production" or settings.emergency_cleanup_enabled
         ),
-        on_shutdown=session_manager.stop_all,
+        on_shutdown=_emergency_cleanup,
+    )
+    saved_state = (
+        auth_state_store.get(project_id, env.id, env_kind=env.kind) if reuse_auth_state else None
     )
     targets = viewports or [(1440, 900)]
     for vw, vh in targets:
@@ -237,6 +247,7 @@ def run_project_ui_scan(
             mask_sensitive=settings.screenshot_mask_sensitive,
             mask_selectors=settings.effective_screenshot_mask_selectors(),
             mask_color=settings.screenshot_mask_color,
+            storage_state=saved_state,
         )
     except ValueError as exc:
         raise PolicyDeniedError(str(exc), code="out_of_scope_redirect") from exc
@@ -613,6 +624,7 @@ def execute_field_matrix(
     max_num: int | None = None,
     constraint_source: str = "html_attribute",
     allow_submit: bool = False,
+    reuse_auth_state: bool = False,
 ) -> dict[str, Any]:
     get_project_or_404(session, project_id)
     if allow_submit:
@@ -621,7 +633,10 @@ def execute_field_matrix(
             "Use an explicitly approved Workflow for form submission tests.",
             code="submit_not_allowed",
         )
-    _env, allowed_origins, allowed_paths = _validate_scope(session, project_id, environment_id, url)
+    env, allowed_origins, allowed_paths = _validate_scope(session, project_id, environment_id, url)
+    saved_state = (
+        auth_state_store.get(project_id, env.id, env_kind=env.kind) if reuse_auth_state else None
+    )
     cases = generate_field_matrix(
         field_name=field_name.strip() or "field",
         input_type=input_type,
@@ -641,6 +656,7 @@ def execute_field_matrix(
             allowed_paths=allowed_paths,
             allow_submit=False,
             timeout_ms=settings.run_step_timeout_seconds * 1000,
+            storage_state=saved_state,
         )
     except ValueError as exc:
         raise ValidationError(str(exc)) from exc

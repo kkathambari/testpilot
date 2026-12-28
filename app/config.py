@@ -110,6 +110,9 @@ class Settings(BaseSettings):
     screenshot_mask_selectors: str = Field(default="")
     screenshot_mask_color: str = Field(default="#1f2937", max_length=32)
 
+    # In-memory staging Playwright auth state TTL (never written to disk/DB; v1.1.0)
+    auth_state_ttl_seconds: int = Field(default=14400, ge=60, le=86400)
+
     # Upload & retention limits (Section 11)
     max_upload_mb: int = Field(default=10, ge=1, le=50)
     max_image_mb: int = Field(default=5, ge=1, le=20)

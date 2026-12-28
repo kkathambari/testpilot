@@ -12,6 +12,10 @@ All hard safety and security rails are enabled by default:
 
 ---
 
+## What's New in `v1.1.0`
+- **In-Memory Staging Auth State (`app/runners/auth_state_store.py`):** Save Playwright `storage_state()` strictly in RAM keyed by `(project_id, environment_id)` with configurable TTL (`AUTH_STATE_TTL_SECONDS=14400`), metadata-only APIs (`POST .../auth-state/save`, `GET/DELETE .../environments/{env_id}/auth-state`), opt-in `reuse_auth_state: bool = False` across sessions/captures/workflows/UI scans/field matrices, non-prod enforcement, and automatic wipe on clear/shutdown/emergency memory cleanup. Zero cookies/tokens ever touch SQLite, disk, logs, or exports.
+- **OpenAPI 3.x / Swagger 2.0 & Postman One-Click Sync (`app/runners/openapi_import.py`):** Static JSON parser (no scripts, no external `$ref` fetches, path-traversal guard, runtime-only `secret_ref` mapping), idempotent re-sync matching `(method, normalized_path)` while preserving user-authored assertions and custom headers (`added / updated / unchanged / warnings`), and scope-guarded remote spec fetch (`follow_redirects=False`, 2 MB cap) in API Lab.
+
 ## Evaluation Summary Table
 
 Deterministic QA checks are strictly separated from experimental live LLM results:

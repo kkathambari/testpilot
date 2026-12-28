@@ -47,6 +47,7 @@ class UiScanRequest(BaseModel):
     allowlisted_terms: list[str] = Field(default_factory=list)
     ignored_patterns: list[str] = Field(default_factory=list)
     preferred_terms: dict[str, str] = Field(default_factory=dict)
+    reuse_auth_state: bool = False
 
 
 class BaselineApproveRequest(BaseModel):
@@ -79,6 +80,7 @@ class FieldMatrixRunRequest(FieldMatrixPreviewRequest):
     url: str = Field(min_length=4, max_length=1000)
     field_selector: str = Field(min_length=1, max_length=255)
     allow_submit: bool = False
+    reuse_auth_state: bool = False
 
 
 class RuleExceptionCreateRequest(BaseModel):
@@ -122,6 +124,7 @@ def api_run_ui_scan(
         allowlisted_terms=body.allowlisted_terms,
         ignored_patterns=body.ignored_patterns,
         preferred_terms=body.preferred_terms,
+        reuse_auth_state=body.reuse_auth_state,
     )
     return _env(data, request)
 
@@ -258,6 +261,7 @@ def api_run_field_matrix(
         max_num=body.max_num,
         constraint_source=body.constraint_source,
         allow_submit=body.allow_submit,
+        reuse_auth_state=body.reuse_auth_state,
     )
     return _env(data, request)
 

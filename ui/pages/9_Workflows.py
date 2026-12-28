@@ -72,6 +72,11 @@ for wf in workflows:
         if env_map:
             chosen_env = st.selectbox("Target Environment", list(env_map.keys()), key=f"wf_env_{wf['id']}")
             allow_mut = st.checkbox("Allow mutating actions (fill/select/check)", key=f"wf_mut_{wf['id']}")
+            wf_reuse = st.checkbox(
+                "Reuse saved staging login state (in-memory only, non-production)",
+                value=False,
+                key=f"wf_reuse_{wf['id']}",
+            )
             c1, c2, c3 = st.columns(3)
             if c1.button("Approve Plan", key=f"wf_app_{wf['id']}"):
                 try:
@@ -88,7 +93,11 @@ for wf in workflows:
                 try:
                     run_out = client.post(
                         f"/projects/{pid}/workflows/{wf['id']}/run",
-                        json_body={"approval_id": app_id, "headless": True},
+                        json_body={
+                            "approval_id": app_id,
+                            "headless": True,
+                            "reuse_auth_state": wf_reuse,
+                        },
                         timeout=120.0,
                     ).get("data", {})
                     st.session_state.pop(f"approval_{wf['id']}", None)

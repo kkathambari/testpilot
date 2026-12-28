@@ -33,6 +33,7 @@ from app.domain.enums import ConflictError, PolicyDeniedError, ValidationError
 from app.domain.time_utils import utc_now
 from app.evidence.storage import compute_sha256, write_bytes_atomic
 from app.policy.memory import enforce_memory_safeguard
+from app.runners.auth_state_store import auth_state_store
 from app.runners.browser import capture_page_snapshot, run_workflow_plan
 from app.runners.contracts import ActionPlan, export_playwright_python
 from app.runners.policy_adapter import (
@@ -57,6 +58,83 @@ VALID_FINDING_STATUSES = frozenset(
 )
 
 
+def _emergency_browser_cleanup() -> None:
+    session_manager.stop_all()
+    auth_state_store.clear_all()
+
+
+def save_session_auth_state(
+    session: Session,
+    settings: Settings,
+    project_id: str,
+    session_id: str,
+) -> dict[str, Any]:
+    """Capture Playwright storage_state from an active live session into RAM only."""
+    bs, live = _require_live_session(session, project_id, session_id)
+    env = get_scoped_or_404(session, Environment, project_id, bs.environment_id, "Environment")
+    if env.kind.strip().lower() in {"production", "unknown"}:
+        raise PolicyDeniedError(
+            "Saving auth state is strictly prohibited for production/unknown environments.",
+            code="auth_state_env_denied",
+        )
+    try:
+        storage_state = live.call("export_storage_state")
+    except ValueError as exc:
+        raise PolicyDeniedError(str(exc), code="out_of_scope_url") from exc
+    meta = auth_state_store.save(
+        project_id,
+        env.id,
+        storage_state,
+        env_kind=env.kind,
+        ttl_seconds=settings.auth_state_ttl_seconds,
+    )
+    record_audit_event(
+        session,
+        project_id=project_id,
+        event_type="auth_state_saved_memory",
+        object_type="environment",
+        object_id=env.id,
+        details={
+            "cookie_count": meta["cookie_count"],
+            "origin_count": meta["origin_count"],
+            "expires_at": meta["expires_at"],
+            "persisted_to_disk": False,
+        },
+    )
+    session.commit()
+    return meta
+
+
+def get_env_auth_state_metadata(
+    session: Session,
+    project_id: str,
+    environment_id: str,
+) -> dict[str, Any]:
+    """Return non-secret metadata only for saved in-memory auth state."""
+    env = get_scoped_or_404(session, Environment, project_id, environment_id, "Environment")
+    return auth_state_store.get_metadata(project_id, env.id)
+
+
+def clear_env_auth_state(
+    session: Session,
+    project_id: str,
+    environment_id: str,
+) -> dict[str, Any]:
+    """Immediately erase saved in-memory auth state for (project_id, environment_id)."""
+    env = get_scoped_or_404(session, Environment, project_id, environment_id, "Environment")
+    cleared = auth_state_store.clear(project_id, env.id)
+    record_audit_event(
+        session,
+        project_id=project_id,
+        event_type="auth_state_cleared",
+        object_type="environment",
+        object_id=env.id,
+        details={"cleared": cleared},
+    )
+    session.commit()
+    return {"cleared": cleared, **auth_state_store.get_metadata(project_id, env.id)}
+
+
 def start_browser_session(
     session: Session,
     project_id: str,
@@ -72,6 +150,7 @@ def start_browser_session(
     headless: bool = True,
     start_url: str | None = None,
     idle_timeout_seconds: int = 900,
+    reuse_auth_state: bool = False,
 ) -> BrowserSession:
     get_project_or_404(session, project_id)
     if not scope_confirmed:
@@ -122,6 +201,9 @@ def start_browser_session(
                 "Requested start URL is outside the approved environment scope.",
                 code="out_of_scope_url",
             )
+        saved_state = (
+            auth_state_store.get(project_id, env.id, env_kind=env.kind) if reuse_auth_state else None
+        )
         try:
             live = session_manager.start(
                 session_id=bs.id,
@@ -133,6 +215,7 @@ def start_browser_session(
                 viewport_height=bs.viewport_height,
                 headless=headless,
                 idle_timeout_seconds=idle_timeout_seconds,
+                storage_state=saved_state,
             )
             bs.current_url = live.current_url
             bs.page_title = live.page_title
@@ -279,7 +362,7 @@ def scan_live_session_page(
         enforce_emergency_cleanup=(
             settings.environment_mode == "production" or settings.emergency_cleanup_enabled
         ),
-        on_shutdown=session_manager.stop_all,
+        on_shutdown=_emergency_browser_cleanup,
     )
     bs, live = _require_live_session(session, project_id, session_id)
     try:
@@ -466,6 +549,7 @@ def capture_session_checkpoint(
     *,
     url: str,
     headless: bool = True,
+    reuse_auth_state: bool = False,
 ) -> dict[str, Any]:
     bs = get_scoped_or_404(session, BrowserSession, project_id, session_id, "Browser session")
     if bs.state != "active":
@@ -477,6 +561,9 @@ def capture_session_checkpoint(
             "Requested capture URL is outside the approved environment scope.",
             code="out_of_scope_url",
         )
+    saved_state = (
+        auth_state_store.get(project_id, env.id, env_kind=env.kind) if reuse_auth_state else None
+    )
 
     try:
         inventory, screenshot_bytes, events = capture_page_snapshot(
@@ -490,6 +577,7 @@ def capture_session_checkpoint(
             mask_sensitive=settings.screenshot_mask_sensitive,
             mask_selectors=settings.effective_screenshot_mask_selectors(),
             mask_color=settings.screenshot_mask_color,
+            storage_state=saved_state,
         )
     except ValueError as exc:
         raise PolicyDeniedError(str(exc), code="out_of_scope_redirect") from exc
@@ -753,6 +841,7 @@ def execute_approved_workflow(
     approval_id: str,
     headless: bool = True,
     secrets: dict[str, str] | None = None,
+    reuse_auth_state: bool = False,
 ) -> dict[str, Any]:
     wf = get_scoped_or_404(session, Workflow, project_id, workflow_id, "Workflow")
     approval = get_scoped_or_404(session, WorkflowApproval, project_id, approval_id, "Workflow approval")
@@ -813,6 +902,9 @@ def execute_approved_workflow(
     session.refresh(run)
 
     allowed_origins = list({origin, *[extract_origin(o) for o in (env.allowed_origins_json or [])]})
+    saved_state = (
+        auth_state_store.get(project_id, env.id, env_kind=env.kind) if reuse_auth_state else None
+    )
     result = run_workflow_plan(
         plan,
         base_origin=origin,
@@ -825,6 +917,7 @@ def execute_approved_workflow(
         mask_sensitive=settings.screenshot_mask_sensitive,
         mask_selectors=settings.effective_screenshot_mask_selectors(),
         mask_color=settings.screenshot_mask_color,
+        storage_state=saved_state,
     )
 
     saved_steps: list[dict[str, Any]] = []

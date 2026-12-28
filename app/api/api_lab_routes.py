@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import json
-from typing import Any
+from typing import Any, Literal
 
 from fastapi import APIRouter, Depends, Request, Response, status
 from pydantic import BaseModel, Field
@@ -21,6 +21,8 @@ from app.services.api_lab_service import (
     create_collection,
     execute_approved_api_request,
     export_api_run_csv,
+    fetch_openapi_spec_from_env,
+    import_openapi_spec_static,
     import_postman_collection_static,
     list_api_requests,
     list_api_runs,
@@ -51,6 +53,23 @@ class CollectionCreateRequest(BaseModel):
 class PostmanImportPayload(BaseModel):
     collection: dict[str, Any]
     name_override: str = ""
+    collection_id: str | None = None
+    mode: Literal["create", "sync"] = "create"
+
+
+class OpenApiImportPayload(BaseModel):
+    spec: dict[str, Any]
+    name_override: str = ""
+    collection_id: str | None = None
+    mode: Literal["create", "sync"] = "create"
+
+
+class OpenApiUrlSyncPayload(BaseModel):
+    environment_id: str
+    spec_path_or_url: str = Field(min_length=1, max_length=1000)
+    name_override: str = ""
+    collection_id: str | None = None
+    mode: Literal["create", "sync"] = "sync"
 
 
 class ApiRequestCreateBody(BaseModel):
@@ -153,7 +172,58 @@ def api_import_postman(
     _gate(settings)
     raw = json.dumps(body.collection).encode("utf-8")
     data = import_postman_collection_static(
-        session, project_id, raw_bytes=raw, collection_name_override=body.name_override
+        session,
+        project_id,
+        raw_bytes=raw,
+        collection_name_override=body.name_override,
+        collection_id=body.collection_id,
+        mode=body.mode,
+    )
+    return _env(data, request)
+
+
+@api_lab_router.post(
+    "/projects/{project_id}/api-collections/import-openapi",
+    status_code=status.HTTP_201_CREATED,
+)
+def api_import_openapi(
+    project_id: str,
+    body: OpenApiImportPayload,
+    request: Request,
+    session: Session = Depends(get_db),
+    settings: Settings = Depends(get_settings),
+) -> dict[str, Any]:
+    _gate(settings)
+    raw = json.dumps(body.spec).encode("utf-8")
+    data = import_openapi_spec_static(
+        session,
+        project_id,
+        raw_bytes=raw,
+        collection_name_override=body.name_override,
+        collection_id=body.collection_id,
+        mode=body.mode,
+    )
+    return _env(data, request)
+
+
+@api_lab_router.post("/projects/{project_id}/api-collections/sync-openapi-url")
+def api_sync_openapi_url(
+    project_id: str,
+    body: OpenApiUrlSyncPayload,
+    request: Request,
+    session: Session = Depends(get_db),
+    settings: Settings = Depends(get_settings),
+) -> dict[str, Any]:
+    _gate(settings)
+    data = fetch_openapi_spec_from_env(
+        session,
+        settings,
+        project_id,
+        environment_id=body.environment_id,
+        spec_path_or_url=body.spec_path_or_url,
+        collection_name_override=body.name_override,
+        collection_id=body.collection_id,
+        mode=body.mode,
     )
     return _env(data, request)
 
