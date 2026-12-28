@@ -73,13 +73,13 @@ jobs:
         run: |
           set -euo pipefail
           for i in $(seq 1 15); do
-            if [ -s data/.app_token ]; then
+            if docker compose exec -T api test -s /app/data/.app_token; then
               break
             fi
             sleep 1
           done
-          test -s data/.app_token
-          TOKEN="$(cat data/.app_token)"
+          TOKEN="$(docker compose exec -T api cat /app/data/.app_token | tr -d '\r\n')"
+          test -n "$TOKEN"
           curl -fsS -H "Authorization: Bearer ${TOKEN}" http://127.0.0.1:8000/api/v1/health | python3 -c '
           import json, sys
           data = json.load(sys.stdin)["data"]
@@ -98,9 +98,9 @@ jobs:
           assert data.get("capabilities", {}).get("production_allowed") is False
           '
 
-      - name: Verify UI container can reach API service
+      - name: Verify UI container can read shared token and reach API service
         run: |
-          docker compose exec -T ui python -c "import httpx; r = httpx.get('http://api:8000/docs', timeout=5); assert r.status_code == 200; print('UI->API OK:', r.status_code)"
+          docker compose exec -T ui python -c "import pathlib, httpx; tok = pathlib.Path('/app/data/.app_token').read_text().strip(); r = httpx.get('http://api:8000/api/v1/health', headers={'Authorization': f'Bearer {tok}'}, timeout=5); assert r.status_code == 200; print('UI->API auth health OK:', r.status_code)"
 
       - name: Dump logs on failure
         if: failure()
