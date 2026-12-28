@@ -140,7 +140,8 @@ class OllamaProvider:
 
         model_installed = target_model in installed
         msg = (
-            f"Connected to Ollama; model '{target_model}' is ready."
+            f"Connected to Ollama; model '{target_model}' is ready "
+            "(EXPERIMENTAL — review all AI drafts; CPU-only laptops may see slow/timed-out batches)."
             if model_installed
             else (
                 f"Connected to Ollama, but '{target_model}' is not installed. "
@@ -200,8 +201,10 @@ class OllamaProvider:
             raise
         except httpx.TimeoutException as exc:
             raise CapabilityUnavailableError(
-                f"Ollama request timed out after {self.settings.ai_timeout_seconds}s. "
-                "Try fewer cases per batch or use manual editing."
+                f"Ollama request timed out after {self.settings.ai_timeout_seconds}s "
+                f"(model='{model}'). On CPU-only 8 GB laptops, set AI_CASE_BATCH=1, "
+                "AI_CONTEXT_TOKENS=1536, MEMORY_PROFILE=low_memory, or switch to "
+                "AI_PROVIDER=disabled for instant offline deterministic QA."
             ) from exc
         except httpx.HTTPStatusError as exc:
             status = exc.response.status_code if exc.response is not None else "unknown"

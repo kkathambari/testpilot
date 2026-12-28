@@ -136,3 +136,81 @@ def test_policy_adapter_scope_and_approval_checks() -> None:
             approval_allows_mutations=False,
             env_allows_mutations=True,
         )
+
+
+@pytest.mark.unit
+def test_contracts_validation_branches_and_full_export() -> None:
+    from app.runners.contracts import to_canonical_plan_dict
+
+    # Missing/invalid paths
+    for bad in ("orders", "//evil.example.com/a", "http://evil/a"):
+        with pytest.raises(PydanticValidationError):
+            ActionPlan.model_validate({"name": "BadPath", "steps": [{"action": "navigate", "path": bad}]})
+
+    with pytest.raises(PydanticValidationError):
+        ActionPlan.model_validate({"name": "NoPath", "steps": [{"action": "navigate"}]})
+
+    with pytest.raises(PydanticValidationError):
+        ActionPlan.model_validate({"name": "NoUrlExp", "steps": [{"action": "assert_url"}]})
+
+    with pytest.raises(PydanticValidationError):
+        ActionPlan.model_validate({"name": "NoLoc", "steps": [{"action": "click"}]})
+
+    with pytest.raises(PydanticValidationError):
+        ActionPlan.model_validate(
+            {"name": "NoFillVal", "steps": [{"action": "fill", "locator": {"by": "css", "value": "#a"}}]}
+        )
+
+    with pytest.raises(PydanticValidationError):
+        ActionPlan.model_validate(
+            {"name": "NoExpText", "steps": [{"action": "assert_text", "locator": {"by": "css", "value": "#a"}}]}
+        )
+
+    with pytest.raises(PydanticValidationError):
+        ActionPlan.model_validate(
+            {"name": "NoExpVal", "steps": [{"action": "assert_value", "locator": {"by": "css", "value": "#a"}}]}
+        )
+
+    with pytest.raises(PydanticValidationError):
+        ActionPlan.model_validate(
+            {"name": "NoExpCnt", "steps": [{"action": "assert_count", "locator": {"by": "css", "value": "li"}}]}
+        )
+
+    # Plan exercising every action & locator type for export_playwright_python()
+    full_plan = ActionPlan.model_validate(
+        {
+            "name": "All actions",
+            "allow_mutations": True,
+            "steps": [
+                {"action": "navigate", "path": "/form"},
+                {"action": "click", "locator": {"by": "test_id", "value": "open-btn"}},
+                {"action": "fill", "locator": {"by": "label", "value": "User"}, "value": "alice"},
+                {"action": "fill", "locator": {"by": "css", "value": "#pw"}, "secret_ref": "DEMO_PW"},
+                {"action": "select", "locator": {"by": "css", "value": "#role"}, "value": "qa"},
+                {"action": "check", "locator": {"by": "css", "value": "#agree"}},
+                {"action": "wait_for", "locator": {"by": "css", "value": "#done"}},
+                {"action": "assert_visible", "locator": {"by": "role", "role": "heading", "value": "OK"}},
+                {"action": "assert_text", "locator": {"by": "css", "value": "#msg"}, "expected": "Saved"},
+                {"action": "assert_url", "expected": "/form"},
+                {"action": "assert_count", "locator": {"by": "css", "value": "li"}, "expected_count": 2},
+                {"action": "assert_value", "locator": {"by": "css", "value": "#role"}, "expected": "qa"},
+            ],
+        }
+    )
+    assert full_plan.has_mutating_steps() is True
+    canon = to_canonical_plan_dict(full_plan)
+    assert canon["name"] == "All actions"
+    code = export_playwright_python(full_plan, base_url_placeholder="http://127.0.0.1:9001")
+    for snippet in (
+        'page.get_by_test_id(\'open-btn\').click()',
+        "os.environ['DEMO_PW']",
+        ".select_option('qa')",
+        ".check()",
+        '.wait_for(state="visible")',
+        ".to_be_visible()",
+        ".to_contain_text('Saved')",
+        "assert '/form' in page.url",
+        ".to_have_count(2)",
+        ".to_have_value('qa')",
+    ):
+        assert snippet in code, f"Missing {snippet}"

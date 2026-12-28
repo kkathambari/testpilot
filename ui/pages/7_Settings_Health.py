@@ -56,11 +56,22 @@ if provider_name == "mock":
 elif provider_name == "disabled":
     st.info("AI provider is disabled. Manual QA workflows and exports remain active.")
 elif ollama.get("reachable") and ollama.get("model_installed"):
-    st.success(f"Live Ollama Connected — {ollama.get('message')}")
+    st.warning(f"Live Ollama Connected [EXPERIMENTAL] — {ollama.get('message')}")
 elif ollama.get("reachable"):
     st.warning(ollama.get("message"))
 else:
     st.error(ollama.get("message"))
+
+with st.expander("CPU-Only Ollama Guidance & NFR-07 Status"):
+    st.write(
+        "- **Default mode (`AI_PROVIDER=disabled`):** Zero LLM overhead; all deterministic "
+        "manual QA, Playwright browser checks, UI/text/input validation, API Lab, and reporting work offline.\n"
+        "- **Live LLM status (`NFR-07`):** **FAILED / EXPERIMENTAL** — `qwen2.5:1.5b` achieved "
+        "`7/30` usable cases in the Phase 1B live benchmark (`66.6/100` avg on returned `23`). "
+        "Human review is mandatory before approving any AI draft.\n"
+        "- **CPU timeout tuning:** Set `AI_CASE_BATCH=1`, `AI_CONTEXT_TOKENS=1536`, and "
+        "`MEMORY_PROFILE=low_memory` in `.env` if Ollama times out (`qwen3:4b` frequently times out on 4-thread CPUs)."
+    )
 
 mode_label = (
     "LIVE OLLAMA"

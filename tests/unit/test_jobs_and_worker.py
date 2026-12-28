@@ -130,3 +130,94 @@ def test_worker_execute_job_error_and_cancel_paths(temp_settings: Settings) -> N
         failed = session.get(Job, j_boom.id)
         assert failed is not None
         assert "secret-internal-detail" not in failed.error_message
+
+
+@pytest.mark.integration
+def test_worker_all_kinds_midrun_cancel_unexpected_error_and_loop(
+    temp_settings: Settings, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from app.jobs import worker as worker_mod
+
+    provider = MockProvider(temp_settings)
+    with get_session_factory()() as session:
+        proj = Project(name="Worker Full", key="WRKF")
+        session.add(proj)
+        session.commit()
+        session.refresh(proj)
+
+        # 1) ANALYZE succeeds
+        j_an = enqueue_job(session, project_id=proj.id, kind=JobKind.ANALYZE.value, input_ref={})
+        monkeypatch.setattr(worker_mod, "run_analyze_task", lambda *_a, **_kw: {"ok": "analyze"})
+        assert execute_job(session, j_an, provider) == {"ok": "analyze"}
+        assert session.get(Job, j_an.id).state == JobState.SUCCEEDED.value  # type: ignore[union-attr]
+
+        # 2) GENERATE_CASES succeeds
+        j_gc = enqueue_job(
+            session, project_id=proj.id, kind=JobKind.GENERATE_CASES.value, input_ref={}
+        )
+        monkeypatch.setattr(
+            worker_mod, "run_generate_cases_task", lambda *_a, **_kw: {"ok": "cases"}
+        )
+        assert execute_job(session, j_gc, provider) == {"ok": "cases"}
+
+        # 3) DRAFT_BUG succeeds
+        j_bg = enqueue_job(session, project_id=proj.id, kind=JobKind.DRAFT_BUG.value, input_ref={})
+        monkeypatch.setattr(worker_mod, "run_bug_draft_task", lambda *_a, **_kw: {"ok": "bug"})
+        assert execute_job(session, j_bg, provider) == {"ok": "bug"}
+
+        # 4) Mid-execution cancellation transitions to CANCELED instead of SUCCEEDED
+        j_mid = enqueue_job(
+            session, project_id=proj.id, kind=JobKind.MENTOR_ANSWER.value, input_ref={}
+        )
+
+        def _cancel_during_run(sess: Any, *_a: Any, **kw: Any) -> dict[str, Any]:
+            row = sess.get(Job, kw["job_id"])
+            assert row is not None
+            row.cancel_requested = True
+            sess.commit()
+            return {"ok": "ignored"}
+
+        monkeypatch.setattr(worker_mod, "run_mentor_answer_task", _cancel_during_run)
+        assert execute_job(session, j_mid, provider) == {"canceled": True}
+        assert session.get(Job, j_mid.id).state == JobState.CANCELED.value  # type: ignore[union-attr]
+
+        # 5) Unexpected non-AppError exception logs safely and records internal_job_error
+        j_err = enqueue_job(session, project_id=proj.id, kind=JobKind.ANALYZE.value, input_ref={})
+
+        def _raise_runtime(*_a: Any, **_kw: Any) -> dict[str, Any]:
+            raise RuntimeError("sensitive-stack-leak")
+
+        monkeypatch.setattr(worker_mod, "run_analyze_task", _raise_runtime)
+        assert execute_job(session, j_err, provider) == {"error_code": "internal_job_error"}
+        err_row = session.get(Job, j_err.id)
+        assert err_row is not None
+        assert err_row.state == JobState.FAILED.value
+        assert "sensitive-stack-leak" not in err_row.error_message
+
+        # 6) Worker loop recovers interrupted job, executes one queued job, then stops on signal
+        stale = Job(
+            project_id=proj.id,
+            kind=JobKind.ANALYZE.value,
+            state=JobState.RUNNING.value,
+            heartbeat_at=None,
+        )
+        session.add(stale)
+        session.commit()
+        queued_for_loop = enqueue_job(
+            session, project_id=proj.id, kind=JobKind.ANALYZE.value, input_ref={}
+        )
+        monkeypatch.setattr(worker_mod, "run_analyze_task", lambda *_a, **_kw: {"loop": True})
+
+        handlers: dict[int, Any] = {}
+        monkeypatch.setattr(worker_mod.signal, "signal", lambda sig, fn: handlers.setdefault(sig, fn))
+        monkeypatch.setattr(worker_mod, "init_db", lambda _cfg: None)
+
+        def _stop_on_sleep(_secs: float) -> None:
+            handlers[worker_mod.signal.SIGINT](worker_mod.signal.SIGINT, None)
+
+        monkeypatch.setattr(worker_mod.time, "sleep", _stop_on_sleep)
+        worker_mod.run_worker_loop(temp_settings, poll_seconds=0.01)
+
+        session.expire_all()
+        assert session.get(Job, queued_for_loop.id).state == JobState.SUCCEEDED.value  # type: ignore[union-attr]
+        assert session.get(Job, stale.id).state == JobState.INTERRUPTED.value  # type: ignore[union-attr]

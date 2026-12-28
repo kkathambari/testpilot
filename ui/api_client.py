@@ -185,7 +185,10 @@ def render_sidebar_project_selector(client: TestPilotClient) -> dict[str, Any] |
         elif provider_name == "disabled":
             st.sidebar.info("AI: Disabled (manual QA mode)")
         elif ollama.get("reachable") and ollama.get("model_installed"):
-            st.sidebar.success(f"AI: Live Ollama ({model_name})")
+            st.sidebar.warning(
+                f"AI: Ollama [EXPERIMENTAL] ({model_name}) — CPU-only requests may time out; "
+                "all AI drafts require human review."
+            )
         elif ollama.get("reachable"):
             st.sidebar.warning(f"AI: Ollama connected, model missing ({model_name})")
         else:
@@ -210,7 +213,33 @@ def render_sidebar_project_selector(client: TestPilotClient) -> dict[str, Any] |
             )
     except ApiClientError:
         st.sidebar.warning("Health status unavailable")
+    _render_grouped_sidebar_nav()
     return active
+
+
+def _render_grouped_sidebar_nav() -> None:
+    """Grouped navigation preserving all 15 pages + Home without duplicate flat listings."""
+    st.sidebar.divider()
+    st.sidebar.page_link("Home.py", label="Dashboard")
+    with st.sidebar.expander("Setup & Design", expanded=True):
+        st.page_link("pages/1_Project_Settings.py", label="1. Project Settings")
+        st.page_link("pages/2_Requirements.py", label="2. Requirements")
+        st.page_link("pages/3_Test_Design.py", label="3. Test Design")
+        st.page_link("pages/4_Test_Cases.py", label="4. Test Cases")
+        st.page_link("pages/5_Bugs.py", label="5. Bugs")
+    with st.sidebar.expander("Execution & Inspection", expanded=True):
+        st.page_link("pages/8_Website_Inspector.py", label="8. Website Inspector")
+        st.page_link("pages/9_Workflows.py", label="9. Workflows")
+        st.page_link("pages/10_Findings.py", label="10. Findings")
+        st.page_link("pages/11_UI_Text_Checks.py", label="11. UI & Text Checks")
+        st.page_link("pages/12_Input_Validation.py", label="12. Input Validation")
+    with st.sidebar.expander("API & Reporting", expanded=False):
+        st.page_link("pages/13_API_Lab.py", label="13. API Lab")
+        st.page_link("pages/14_Reports_and_Workspace.py", label="14. Reports & Workspace")
+    with st.sidebar.expander("Supervised Agent & System", expanded=False):
+        st.page_link("pages/6_Agent_Chat.py", label="6. Agent Chat")
+        st.page_link("pages/15_Agent_Workspace.py", label="15. Agent Workspace")
+        st.page_link("pages/7_Settings_Health.py", label="7. Settings & Health")
 
 
 def status_badge(text: str) -> str:

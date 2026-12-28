@@ -10,3 +10,4 @@ enableXsrfProtection = true
 [client]
 showErrorDetails = "none"
 toolbarMode = "minimal"
+showSidebarNavigation = false

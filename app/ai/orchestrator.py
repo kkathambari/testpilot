@@ -4,7 +4,6 @@ from __future__ import annotations
 
 import hashlib
 import json
-from typing import TypeVar
 
 from pydantic import BaseModel
 from pydantic import ValidationError as PydanticValidationError
@@ -15,8 +14,6 @@ from app.ai.provider import AIProvider, ProviderResponse
 from app.db.models import AIInteraction
 from app.domain.enums import ValidationError
 from app.policy.redaction import redact_text
-
-SchemaT = TypeVar("SchemaT", bound=BaseModel)
 
 
 def _strip_code_fence(raw: str) -> str:
@@ -31,7 +28,7 @@ def _strip_code_fence(raw: str) -> str:
     return text
 
 
-def invoke_structured_with_retry(
+def invoke_structured_with_retry[SchemaT: BaseModel](
     session: Session,
     provider: AIProvider,
     *,

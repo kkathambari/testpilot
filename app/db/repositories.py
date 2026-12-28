@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from typing import Any, TypeVar
+from typing import Any
 
 from sqlalchemy import select
 from sqlalchemy.orm import Session
@@ -10,8 +10,6 @@ from sqlalchemy.orm import Session
 from app.db.models import AuditEvent, Project, ProjectCounter
 from app.domain.enums import NotFoundError
 from app.policy.redaction import redact_mapping
-
-ModelT = TypeVar("ModelT")
 
 
 def next_display_id(session: Session, project_id: str, entity_type: str, prefix: str) -> str:
@@ -39,7 +37,7 @@ def get_project_or_404(session: Session, project_id: str) -> Project:
     return project
 
 
-def get_scoped_or_404(
+def get_scoped_or_404[ModelT](
     session: Session,
     model: type[ModelT],
     project_id: str,
