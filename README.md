@@ -54,6 +54,19 @@ chmod +x scripts/setup.sh scripts/start.sh
 ./scripts/start.sh
 ```
 
+### Run in GitHub Codespaces (Free Cloud, Zero Local RAM)
+1. Click **Code → Codespaces → Create codespace on `main`** (uses the 2-core / 8 GB RAM devcontainer configured in `.devcontainer/devcontainer.json` with `AI_PROVIDER=disabled`, `MEMORY_PROFILE=standard`, Playwright Chromium, and Alembic migrations pre-installed).
+2. In the Codespaces terminal, start TestPilot AI:
+   ```bash
+   ./scripts/start.sh
+   ```
+   *(Optional)* In a second terminal, start the local synthetic demo AUT on port `9001`:
+   ```bash
+   .venv/bin/uvicorn demo.sample_qa_site.app:app --host 127.0.0.1 --port 9001
+   ```
+3. Open the forwarded **port `8501`** link from the **Ports** tab (confirm all forwarded ports `8501`, `8000`, and `9001` remain **`Private`** — never expose them publicly).
+4. **Stop your Codespace when finished** (Actions/Codespaces menu → **Stop Codespace**) to conserve your `60 hrs/month` free tier quota.
+
 ### Docker Compose (Loopback-only `127.0.0.1` ports)
 ```bash
 # Start API (8000) + UI (8501) with AI_PROVIDER=disabled

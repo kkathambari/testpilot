@@ -1,0 +1,43 @@
+{
+  "name": "TestPilot AI (Python 3.12 · 8GB RAM)",
+  "image": "mcr.microsoft.com/devcontainers/python:3.12",
+  "hostRequirements": {
+    "cpus": 2,
+    "memory": "8gb"
+  },
+  "containerEnv": {
+    "APP_HOST": "127.0.0.1",
+    "AI_PROVIDER": "disabled",
+    "ENABLE_TELEMETRY": "false",
+    "ALLOW_PRODUCTION": "false",
+    "EMERGENCY_CLEANUP_ENABLED": "true",
+    "STREAMLIT_BROWSER_GATHER_USAGE_STATS": "false"
+  },
+  "forwardPorts": [8501, 8000, 9001],
+  "portsAttributes": {
+    "8501": {
+      "label": "TestPilot UI (Streamlit)",
+      "onAutoForward": "openBrowser",
+      "visibility": "private"
+    },
+    "8000": {
+      "label": "TestPilot API (FastAPI)",
+      "onAutoForward": "silent",
+      "visibility": "private"
+    },
+    "9001": {
+      "label": "Demo QA Site",
+      "onAutoForward": "silent",
+      "visibility": "private"
+    }
+  },
+  "postCreateCommand": "bash -lc 'chmod +x scripts/setup.sh scripts/start.sh && ./scripts/setup.sh && .venv/bin/python -m pip install playwright && .venv/bin/python -m playwright install --with-deps chromium && sed -i -e \"s/^MEMORY_PROFILE=.*/MEMORY_PROFILE=standard/\" -e \"s/^AI_PROVIDER=.*/AI_PROVIDER=disabled/\" -e \"s/^ENABLE_BROWSER=.*/ENABLE_BROWSER=true/\" -e \"s/^ENABLE_UI_CHECKS=.*/ENABLE_UI_CHECKS=true/\" -e \"s/^ENABLE_API_LAB=.*/ENABLE_API_LAB=true/\" -e \"s/^ENABLE_REPORTING=.*/ENABLE_REPORTING=true/\" .env && .venv/bin/alembic upgrade head'",
+  "customizations": {
+    "vscode": {
+      "extensions": [
+        "ms-python.python",
+        "charliermarsh.ruff"
+      ]
+    }
+  }
+}
