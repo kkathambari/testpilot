@@ -25,6 +25,7 @@ from app.evidence.storage import cleanup_orphan_temp_files
 from app.jobs.queue import recover_interrupted_jobs
 from app.runners.auth_state_store import auth_state_store
 from app.runners.session_manager import session_manager
+from app.services.browser_service import recover_interrupted_sessions
 
 logger = logging.getLogger("testpilot.api")
 
@@ -42,6 +43,7 @@ def create_app(settings_override: Settings | None = None) -> FastAPI:
         with session_factory() as session:
             try:
                 recover_interrupted_jobs(session, lease_seconds=cfg.job_lease_seconds)
+                recover_interrupted_sessions(session)
             except Exception:
                 # Fresh database before alembic upgrade head is tolerated at startup.
                 session.rollback()

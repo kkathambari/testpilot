@@ -129,8 +129,15 @@ class PersistentBrowserSession:
                 if (time.monotonic() - self.last_activity) > self.idle_timeout_seconds:
                     break
                 try:
-                    cmd = self._cmds.get(timeout=0.5)
+                    cmd = self._cmds.get_nowait()
                 except queue.Empty:
+                    # Yield to Playwright's sync event loop so route/redirect/popup handlers
+                    # fire promptly during manual human browsing & login (prevents infinite loading!).
+                    if not page.is_closed():
+                        with contextlib.suppress(Exception):
+                            page.wait_for_timeout(50)
+                    else:
+                        time.sleep(0.05)
                     continue
 
                 self.last_activity = time.monotonic()

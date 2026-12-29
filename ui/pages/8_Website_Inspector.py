@@ -160,6 +160,76 @@ else:
         except ApiClientError as exc:
             st.error(exc.message)
 
+    st.divider()
+    st.subheader("Auto-Explore & Test Site (Bounded, Read-Only)")
+    st.caption(
+        "Automatically saves your current login state in memory, follows in-scope navigation links "
+        "(GET only — never clicks buttons or submits forms; logout/delete/download links skipped), "
+        "runs text + UI/layout + console/network checks on every page, and logs candidate findings "
+        "for your review."
+    )
+    with st.form("auto_crawl_form"):
+        cr1, cr2 = st.columns([1, 2])
+        crawl_max = cr1.slider("Max Pages to Visit", min_value=1, max_value=20, value=8)
+        crawl_reuse = cr2.checkbox(
+            "Reuse current logged-in staging session (in-memory only)", value=True
+        )
+        crawl_confirm = st.checkbox(
+            "I confirm read-only GET crawling only inside the approved path scope (no form submissions or destructive actions)."
+        )
+        if st.form_submit_button("Start Auto-Explore & Test (Read-Only)"):
+            try:
+                cres = client.post(
+                    f"/projects/{pid}/browser/crawl",
+                    json_body={
+                        "environment_id": active_sess["environment_id"],
+                        "session_id": active_sess["id"],
+                        "max_pages": int(crawl_max),
+                        "viewport_width": int(active_sess["viewport"].split("x")[0]),
+                        "viewport_height": int(active_sess["viewport"].split("x")[1]),
+                        "reuse_auth_state": crawl_reuse,
+                        "scope_confirmed": crawl_confirm,
+                    },
+                    timeout=180.0,
+                ).get("data", {})
+                st.session_state["last_crawl_result"] = cres
+                st.success(
+                    f"Auto-explored {cres.get('pages_visited', 0)} page(s) — "
+                    f"**{cres.get('total_findings_created', 0)}** new candidate finding(s), "
+                    f"{cres.get('total_findings_deduplicated', 0)} deduplicated "
+                    f"(stopped: `{cres.get('stopped_reason')}`)."
+                )
+            except ApiClientError as exc:
+                st.error(exc.message)
+
+    last_crawl = st.session_state.get("last_crawl_result")
+    if last_crawl:
+        cm1, cm2, cm3, cm4 = st.columns(4)
+        cm1.metric("Pages Visited", last_crawl.get("pages_visited", 0))
+        cm2.metric("New Findings", last_crawl.get("total_findings_created", 0))
+        cm3.metric("Links Skipped", last_crawl.get("skipped_links_count", 0))
+        cm4.metric("Stopped Reason", str(last_crawl.get("stopped_reason", "—")))
+        if last_crawl.get("pages"):
+            st.dataframe(
+                [
+                    {
+                        "Route": p["route"],
+                        "HTTP": p.get("status_code"),
+                        "Title": p.get("title", ""),
+                        "Text": p.get("text_findings", 0),
+                        "Layout": p.get("layout_findings", 0),
+                        "Errors": p.get("error_events", 0),
+                        "New Findings": p.get("findings_created", 0),
+                    }
+                    for p in last_crawl["pages"]
+                ],
+                use_container_width=True,
+            )
+        st.page_link("pages/10_Findings.py", label="Review Candidate Findings →")
+        if last_crawl.get("skipped_links"):
+            with st.expander("Skipped Links (Safety Denylist / Out of Scope)"):
+                st.dataframe(last_crawl["skipped_links"], use_container_width=True)
+
     with st.expander("Non-Submitting Field Check on Current Live Page"):
         with st.form("live_field_check_form"):
             fc1, fc2, fc3 = st.columns(3)

@@ -235,6 +235,24 @@ def start_browser_session(
     return bs
 
 
+def recover_interrupted_sessions(session: Session) -> int:
+    """Mark any stale 'active' browser sessions as interrupted on API startup."""
+    rows = list(
+        session.execute(select(BrowserSession).where(BrowserSession.state == "active"))
+        .scalars()
+        .all()
+    )
+    if not rows:
+        return 0
+    now = utc_now()
+    for bs in rows:
+        bs.state = "interrupted"
+        bs.ended_at = now
+        bs.heartbeat_at = now
+    session.commit()
+    return len(rows)
+
+
 def stop_browser_session(session: Session, project_id: str, session_id: str) -> BrowserSession:
     bs = get_scoped_or_404(session, BrowserSession, project_id, session_id, "Browser session")
     session_manager.stop(session_id=bs.id, project_id=project_id)

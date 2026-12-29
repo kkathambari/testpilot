@@ -44,6 +44,7 @@ from app.services.browser_service import (
     start_browser_session,
     stop_browser_session,
 )
+from app.services.site_crawl_service import run_supervised_site_crawl
 
 browser_router = APIRouter(prefix="/api/v1", dependencies=[Depends(require_token)])
 
@@ -93,6 +94,17 @@ class CaptureRequest(BaseModel):
     url: str = Field(min_length=4, max_length=1000)
     headless: bool = True
     reuse_auth_state: bool = False
+
+
+class SiteCrawlRequest(BaseModel):
+    environment_id: str
+    session_id: str | None = None
+    start_url: str | None = None
+    max_pages: int = Field(default=8, ge=1, le=20)
+    viewport_width: int = Field(default=1440, ge=320, le=2560)
+    viewport_height: int = Field(default=900, ge=320, le=2560)
+    reuse_auth_state: bool = True
+    scope_confirmed: bool = False
 
 
 class WorkflowCreateRequest(BaseModel):
@@ -352,6 +364,33 @@ def api_clear_env_auth_state(
 ) -> dict[str, Any]:
     _env_gate(settings)
     return _env(clear_env_auth_state(session, project_id, env_id), request)
+
+
+@browser_router.post("/projects/{project_id}/browser/crawl")
+def api_supervised_site_crawl(
+    project_id: str,
+    body: SiteCrawlRequest,
+    request: Request,
+    session: Session = Depends(get_db),
+    settings: Settings = Depends(get_settings),
+) -> dict[str, Any]:
+    _env_gate(settings)
+    return _env(
+        run_supervised_site_crawl(
+            session,
+            settings,
+            project_id,
+            environment_id=body.environment_id,
+            session_id=body.session_id,
+            start_url=body.start_url,
+            max_pages=body.max_pages,
+            viewport_width=body.viewport_width,
+            viewport_height=body.viewport_height,
+            reuse_auth_state=body.reuse_auth_state,
+            scope_confirmed=body.scope_confirmed,
+        ),
+        request,
+    )
 
 
 @browser_router.post("/projects/{project_id}/browser/sessions/{session_id}/stop")
