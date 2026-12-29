@@ -163,7 +163,8 @@ else:
     st.divider()
     st.subheader("Auto-Explore & Test Site (Bounded, Read-Only)")
     st.caption(
-        "Automatically saves your current login state in memory, follows in-scope navigation links "
+        "Automatically saves your current login state in memory, closes the login browser window "
+        "to free RAM (NFR-03 single-browser rule), follows in-scope navigation links "
         "(GET only — never clicks buttons or submits forms; logout/delete/download links skipped), "
         "runs text + UI/layout + console/network checks on every page, and logs candidate findings "
         "for your review."
@@ -193,42 +194,9 @@ else:
                     timeout=180.0,
                 ).get("data", {})
                 st.session_state["last_crawl_result"] = cres
-                st.success(
-                    f"Auto-explored {cres.get('pages_visited', 0)} page(s) — "
-                    f"**{cres.get('total_findings_created', 0)}** new candidate finding(s), "
-                    f"{cres.get('total_findings_deduplicated', 0)} deduplicated "
-                    f"(stopped: `{cres.get('stopped_reason')}`)."
-                )
+                st.rerun()
             except ApiClientError as exc:
                 st.error(exc.message)
-
-    last_crawl = st.session_state.get("last_crawl_result")
-    if last_crawl:
-        cm1, cm2, cm3, cm4 = st.columns(4)
-        cm1.metric("Pages Visited", last_crawl.get("pages_visited", 0))
-        cm2.metric("New Findings", last_crawl.get("total_findings_created", 0))
-        cm3.metric("Links Skipped", last_crawl.get("skipped_links_count", 0))
-        cm4.metric("Stopped Reason", str(last_crawl.get("stopped_reason", "—")))
-        if last_crawl.get("pages"):
-            st.dataframe(
-                [
-                    {
-                        "Route": p["route"],
-                        "HTTP": p.get("status_code"),
-                        "Title": p.get("title", ""),
-                        "Text": p.get("text_findings", 0),
-                        "Layout": p.get("layout_findings", 0),
-                        "Errors": p.get("error_events", 0),
-                        "New Findings": p.get("findings_created", 0),
-                    }
-                    for p in last_crawl["pages"]
-                ],
-                use_container_width=True,
-            )
-        st.page_link("pages/10_Findings.py", label="Review Candidate Findings →")
-        if last_crawl.get("skipped_links"):
-            with st.expander("Skipped Links (Safety Denylist / Out of Scope)"):
-                st.dataframe(last_crawl["skipped_links"], use_container_width=True)
 
     with st.expander("Non-Submitting Field Check on Current Live Page"):
         with st.form("live_field_check_form"):
@@ -301,3 +269,39 @@ else:
             st.dataframe(cap_data["findings_created"], use_container_width=True)
         with st.expander("Structured DOM Inventory (Read-Only Metadata)"):
             st.json(inv)
+
+last_crawl = st.session_state.get("last_crawl_result")
+if last_crawl:
+    st.divider()
+    st.subheader("Last Auto-Explore & Test Report")
+    st.success(
+        f"Auto-explored {last_crawl.get('pages_visited', 0)} page(s) — "
+        f"**{last_crawl.get('total_findings_created', 0)}** new candidate finding(s), "
+        f"{last_crawl.get('total_findings_deduplicated', 0)} deduplicated "
+        f"(stopped: `{last_crawl.get('stopped_reason')}`)."
+    )
+    cm1, cm2, cm3, cm4 = st.columns(4)
+    cm1.metric("Pages Visited", last_crawl.get("pages_visited", 0))
+    cm2.metric("New Findings", last_crawl.get("total_findings_created", 0))
+    cm3.metric("Links Skipped", last_crawl.get("skipped_links_count", 0))
+    cm4.metric("Stopped Reason", str(last_crawl.get("stopped_reason", "—")))
+    if last_crawl.get("pages"):
+        st.dataframe(
+            [
+                {
+                    "Route": p["route"],
+                    "HTTP": p.get("status_code"),
+                    "Title": p.get("title", ""),
+                    "Text": p.get("text_findings", 0),
+                    "Layout": p.get("layout_findings", 0),
+                    "Errors": p.get("error_events", 0),
+                    "New Findings": p.get("findings_created", 0),
+                }
+                for p in last_crawl["pages"]
+            ],
+            use_container_width=True,
+        )
+    st.page_link("pages/10_Findings.py", label="Review Candidate Findings →")
+    if last_crawl.get("skipped_links"):
+        with st.expander("Skipped Links (Safety Denylist / Out of Scope)"):
+            st.dataframe(last_crawl["skipped_links"], use_container_width=True)

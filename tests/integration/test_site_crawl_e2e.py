@@ -230,9 +230,22 @@ def test_supervised_read_only_crawl_and_idle_login_pump(
             assert SESS_TOK.encode("utf-8") not in db_path.read_bytes()
 
             # 4) Verify recover_interrupted_sessions marks stale 'active' row as 'interrupted'
+            # (Live session s_id was already cleanly closed to enforce single-browser NFR-03!)
             with get_session_factory()() as db:
+                row_live = db.get(BrowserSession, s_id)
+                assert row_live is not None and row_live.state == "stopped"
+                stale = BrowserSession(
+                    project_id=pid,
+                    environment_id=env_id,
+                    mode="guided_headed",
+                    state="active",
+                    scope_origin=base_url,
+                )
+                db.add(stale)
+                db.commit()
+                stale_id = stale.id
                 assert recover_interrupted_sessions(db) == 1
-                row = db.get(BrowserSession, s_id)
+                row = db.get(BrowserSession, stale_id)
                 assert row is not None and row.state == "interrupted"
     finally:
         auth_state_store.clear_all()

@@ -65,6 +65,7 @@ def run_supervised_site_crawl(
     allowed_paths = list(env.allowed_paths_json) if env.allowed_paths_json else None
 
     target_start = (start_url or env.base_url).strip()
+    login_session_closed = False
     if session_id:
         bs = get_scoped_or_404(session, BrowserSession, project_id, session_id, "Browser session")
         live = session_manager.get(bs.id, project_id)
@@ -81,6 +82,17 @@ def run_supervised_site_crawl(
                     env_kind=env.kind,
                     ttl_seconds=settings.auth_state_ttl_seconds,
                 )
+            # Enforce NFR-03 single-browser rule: release the login Chromium RAM BEFORE
+            # launching the headless crawl context (prevents dual-browser OOM/95% shutdown!).
+            session_manager.stop(session_id=bs.id, project_id=project_id)
+            bs.state = "stopped"
+            from app.domain.time_utils import utc_now
+
+            now_ts = utc_now()
+            bs.ended_at = now_ts
+            bs.heartbeat_at = now_ts
+            session.commit()
+            login_session_closed = True
 
     if not is_url_in_scope(target_start, allowed_origins=allowed_origins, allowed_paths=allowed_paths):
         raise PolicyDeniedError(
@@ -305,4 +317,5 @@ def run_supervised_site_crawl(
         "total_findings_created": total_created,
         "total_findings_deduplicated": total_dedup,
         "stopped_reason": crawl_res["stopped_reason"],
+        "login_session_closed": login_session_closed,
     }
