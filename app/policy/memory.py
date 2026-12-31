@@ -85,7 +85,53 @@ def evaluate_memory_status(
     return "ok", f"Host RAM healthy ({used_pct}%)."
 
 
+def _read_linux_telemetry() -> dict[str, Any]:
+    """Read host RAM (/proc/meminfo) and Python RSS (/proc/self/status) on Linux/Docker."""
+    meminfo: dict[str, int] = {}
+    try:
+        with open("/proc/meminfo", encoding="utf-8") as fh:
+            for line in fh:
+                parts = line.split()
+                if len(parts) >= 2 and parts[1].isdigit():
+                    meminfo[parts[0].rstrip(":")] = int(parts[1])
+    except OSError:
+        return {
+            "total_gb": 0.0,
+            "used_gb": 0.0,
+            "avail_gb": 0.0,
+            "used_pct": 0,
+            "python_rss_mb": 0.0,
+            "chromium_rss_mb": 0.0,
+            "chromium_procs": 0,
+        }
+    total_kb = meminfo.get("MemTotal", 0)
+    avail_kb = meminfo.get("MemAvailable", meminfo.get("MemFree", 0))
+    used_kb = max(0, total_kb - avail_kb)
+    used_pct = int(round((used_kb / total_kb) * 100)) if total_kb > 0 else 0
+    py_mb = 0.0
+    try:
+        with open("/proc/self/status", encoding="utf-8") as fh:
+            for line in fh:
+                if line.startswith("VmRSS:"):
+                    kb = int(line.split()[1])
+                    py_mb = round(kb / 1024.0, 1)
+                    break
+    except (OSError, ValueError, IndexError):
+        py_mb = 0.0
+    return {
+        "total_gb": round(total_kb / (1024**2), 2),
+        "used_gb": round(used_kb / (1024**2), 2),
+        "avail_gb": round(avail_kb / (1024**2), 2),
+        "used_pct": used_pct,
+        "python_rss_mb": py_mb,
+        "chromium_rss_mb": 0.0,
+        "chromium_procs": 0,
+    }
+
+
 def _read_windows_telemetry() -> dict[str, Any]:
+    if sys.platform.startswith("linux"):
+        return _read_linux_telemetry()
     if sys.platform != "win32":
         return {
             "total_gb": 0.0,

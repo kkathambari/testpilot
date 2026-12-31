@@ -180,6 +180,40 @@ def request_cancel_job(session: Session, job_id: str, *, project_id: str | None 
     return job
 
 
+def requeue_job_bounded(
+    session: Session,
+    job_id: str,
+    *,
+    project_id: str | None = None,
+    max_retries: int = 2,
+) -> Job:
+    """Safely requeue a failed or interrupted job up to max_retries; never double-runs active/succeeded."""
+    job = session.get(Job, job_id)
+    if job is None or (project_id is not None and job.project_id != project_id):
+        raise NotFoundError("Job not found.")
+    if job.state not in {JobState.FAILED.value, JobState.INTERRUPTED.value}:
+        return job
+    ref = dict(job.input_ref_json or {})
+    attempts = int(ref.get("_retry_count") or 0)
+    if attempts >= max_retries:
+        return job
+    ref["_retry_count"] = attempts + 1
+    now = utc_now()
+    job.input_ref_json = ref
+    job.state = JobState.QUEUED.value
+    job.cancel_requested = False
+    job.error_code = ""
+    job.error_message = ""
+    job.progress = 0
+    job.progress_message = f"Queued (retry {attempts + 1}/{max_retries})"
+    job.lease_owner = None
+    job.finished_at = None
+    job.updated_at = now
+    session.commit()
+    session.refresh(job)
+    return job
+
+
 def serialize_job(job: Job) -> dict[str, Any]:
     return {
         "id": job.id,
