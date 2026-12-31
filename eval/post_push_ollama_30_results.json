@@ -1,0 +1,1493 @@
+{
+  "summary": {
+    "model": "qwen2.5:1.5b",
+    "prompt_version": "v3.1",
+    "dataset": "eval/phase1b_dataset.json",
+    "target_cases": 30,
+    "cases_returned": 28,
+    "usable_cases_ge_75": 26,
+    "usable_pct_of_returned": 92.9,
+    "usable_pct_of_30_target": 86.7,
+    "average_score_returned": 92.1,
+    "traceability_pct": 100.0,
+    "severe_blocked_contradictions": 2,
+    "cross_module_bleed_cases": 0,
+    "batches_completed": 15,
+    "batches_ok": 14,
+    "schema_valid_pct_all_batches": 93.3,
+    "schema_invalid_batches": 0,
+    "timeouts": 1,
+    "total_wall_s": 1091.16,
+    "nfr07_verdict": "FAIL"
+  },
+  "batches": [
+    {
+      "req_id": "REQ-001",
+      "batch": 1,
+      "status": "timeout",
+      "duration_s": 120.04,
+      "cases_returned": 0,
+      "host_used_pct": 90,
+      "error": "Ollama request timed out after 120s (model='qwen2.5:1.5b'). On CPU-only 8 GB laptops, set AI_CASE_BATCH=1, AI_CONTEXT_TOKENS=1536, MEMORY_PROFILE=low_memory, or switch to AI_PROVIDER=disabled for instant offline deterministic QA."
+    },
+    {
+      "req_id": "REQ-001",
+      "batch": 2,
+      "status": "ok",
+      "duration_s": 58.54,
+      "cases_returned": 2,
+      "host_used_pct": 89,
+      "error": ""
+    },
+    {
+      "req_id": "REQ-001",
+      "batch": 3,
+      "status": "ok",
+      "duration_s": 64.22,
+      "cases_returned": 2,
+      "host_used_pct": 89,
+      "error": ""
+    },
+    {
+      "req_id": "REQ-002",
+      "batch": 1,
+      "status": "ok",
+      "duration_s": 71.82,
+      "cases_returned": 2,
+      "host_used_pct": 87,
+      "error": ""
+    },
+    {
+      "req_id": "REQ-002",
+      "batch": 2,
+      "status": "ok",
+      "duration_s": 58.83,
+      "cases_returned": 2,
+      "host_used_pct": 89,
+      "error": ""
+    },
+    {
+      "req_id": "REQ-002",
+      "batch": 3,
+      "status": "ok",
+      "duration_s": 68.05,
+      "cases_returned": 2,
+      "host_used_pct": 89,
+      "error": ""
+    },
+    {
+      "req_id": "REQ-003",
+      "batch": 1,
+      "status": "ok",
+      "duration_s": 60.5,
+      "cases_returned": 2,
+      "host_used_pct": 89,
+      "error": ""
+    },
+    {
+      "req_id": "REQ-003",
+      "batch": 2,
+      "status": "ok",
+      "duration_s": 80.52,
+      "cases_returned": 2,
+      "host_used_pct": 89,
+      "error": ""
+    },
+    {
+      "req_id": "REQ-003",
+      "batch": 3,
+      "status": "ok",
+      "duration_s": 70.01,
+      "cases_returned": 2,
+      "host_used_pct": 89,
+      "error": ""
+    },
+    {
+      "req_id": "REQ-004",
+      "batch": 1,
+      "status": "ok",
+      "duration_s": 93.73,
+      "cases_returned": 2,
+      "host_used_pct": 90,
+      "error": ""
+    },
+    {
+      "req_id": "REQ-004",
+      "batch": 2,
+      "status": "ok",
+      "duration_s": 61.15,
+      "cases_returned": 2,
+      "host_used_pct": 92,
+      "error": ""
+    },
+    {
+      "req_id": "REQ-004",
+      "batch": 3,
+      "status": "ok",
+      "duration_s": 67.31,
+      "cases_returned": 2,
+      "host_used_pct": 93,
+      "error": ""
+    },
+    {
+      "req_id": "REQ-005",
+      "batch": 1,
+      "status": "ok",
+      "duration_s": 79.88,
+      "cases_returned": 2,
+      "host_used_pct": 94,
+      "error": ""
+    },
+    {
+      "req_id": "REQ-005",
+      "batch": 2,
+      "status": "ok",
+      "duration_s": 61.67,
+      "cases_returned": 2,
+      "host_used_pct": 93,
+      "error": ""
+    },
+    {
+      "req_id": "REQ-005",
+      "batch": 3,
+      "status": "ok",
+      "duration_s": 74.38,
+      "cases_returned": 2,
+      "host_used_pct": 92,
+      "error": ""
+    }
+  ],
+  "cases": [
+    {
+      "req_id": "REQ-001",
+      "module": "Login",
+      "batch": 2,
+      "case": {
+        "title": "Boundary Value Scenario: Incorrect Email Length",
+        "requirement_refs": [
+          "REQ-001"
+        ],
+        "requirement_revision": null,
+        "is_exploratory": false,
+        "test_objective": "Verify that the email field accepts values within the specified length range (8-64 characters).",
+        "test_technique": "Input Validation",
+        "type": "validation",
+        "priority": "P2",
+        "preconditions": [
+          "The user is logged in as a registered user with valid credentials"
+        ],
+        "input_data": [
+          "email=incorrect_length_email@example.com"
+        ],
+        "steps": [
+          {
+            "action": "Enter incorrect email length (8-64 characters)",
+            "data_ref": null,
+            "expected": "The input should be validated and an error message indicating the incorrect length is displayed."
+          }
+        ],
+        "expected_summary": "Incorrect email length validation fails.",
+        "confirmed_facts": [
+          "The email field accepts values within the specified length range of 8-64 characters."
+        ],
+        "assumptions": [],
+        "unanswered_questions": [
+          "How does the system handle invalid emails exceeding the maximum allowed length?"
+        ]
+      },
+      "eval": {
+        "score": 95,
+        "usable_ge_75": true,
+        "trace_ok": true,
+        "consistency_status": "OK",
+        "consistency_codes": [],
+        "bleed_terms": [],
+        "forbidden_hits": []
+      }
+    },
+    {
+      "req_id": "REQ-001",
+      "module": "Login",
+      "batch": 2,
+      "case": {
+        "title": "Boundary Value Scenario: Incorrect Password Length",
+        "requirement_refs": [
+          "REQ-001"
+        ],
+        "requirement_revision": null,
+        "is_exploratory": false,
+        "test_objective": "Verify that the password field accepts values within the specified length range (8-64 characters).",
+        "test_technique": "Input Validation",
+        "type": "validation",
+        "priority": "P2",
+        "preconditions": [
+          "The user is logged in as a registered user with valid credentials"
+        ],
+        "input_data": [
+          "password=incorrect_length_password"
+        ],
+        "steps": [
+          {
+            "action": "Enter incorrect password length (8-64 characters)",
+            "data_ref": null,
+            "expected": "The input should be validated and an error message indicating the incorrect length is displayed."
+          }
+        ],
+        "expected_summary": "Incorrect password length validation fails.",
+        "confirmed_facts": [
+          "The password field accepts values within the specified length range of 8-64 characters."
+        ],
+        "assumptions": [],
+        "unanswered_questions": [
+          "How does the system handle invalid passwords exceeding the maximum allowed length?"
+        ]
+      },
+      "eval": {
+        "score": 95,
+        "usable_ge_75": true,
+        "trace_ok": true,
+        "consistency_status": "OK",
+        "consistency_codes": [],
+        "bleed_terms": [],
+        "forbidden_hits": []
+      }
+    },
+    {
+      "req_id": "REQ-001",
+      "module": "Login",
+      "batch": 3,
+      "case": {
+        "title": "Login with Ambiguous Email",
+        "requirement_refs": [
+          "REQ-001"
+        ],
+        "requirement_revision": null,
+        "is_exploratory": false,
+        "test_objective": "Verify that the system handles ambiguous email addresses gracefully.",
+        "test_technique": "Input Validation",
+        "type": "validation",
+        "priority": "P2",
+        "preconditions": [],
+        "input_data": [
+          "email=ambiguous@example.com"
+        ],
+        "steps": [
+          {
+            "action": "Submit Login Form",
+            "data_ref": null,
+            "expected": "User is redirected to a page indicating the email address is invalid and should be verified."
+          }
+        ],
+        "expected_summary": "The system correctly identifies an ambiguous email address and redirects the user.",
+        "confirmed_facts": [
+          "REQ-001: Users sign in with registered email and password (8-64 chars, >=1 letter, >=1 digit). Invalid credentials display a generic error without revealing whether the email exists. Account lockout duration after repeated failed attempts is NOT specified."
+        ],
+        "assumptions": [],
+        "unanswered_questions": [
+          "The system should handle account lockout durations for invalid login attempts."
+        ]
+      },
+      "eval": {
+        "score": 90,
+        "usable_ge_75": true,
+        "trace_ok": true,
+        "consistency_status": "OK",
+        "consistency_codes": [],
+        "bleed_terms": [],
+        "forbidden_hits": []
+      }
+    },
+    {
+      "req_id": "REQ-001",
+      "module": "Login",
+      "batch": 3,
+      "case": {
+        "title": "Login with Nonexistent Email",
+        "requirement_refs": [
+          "REQ-001"
+        ],
+        "requirement_revision": null,
+        "is_exploratory": false,
+        "test_objective": "Verify that the system correctly handles non-existent email addresses.",
+        "test_technique": "Input Validation",
+        "type": "validation",
+        "priority": "P2",
+        "preconditions": [],
+        "input_data": [
+          "email=nonexistent@example.com"
+        ],
+        "steps": [
+          {
+            "action": "Submit Login Form",
+            "data_ref": null,
+            "expected": "User is redirected to a page indicating the email address does not exist and should be verified."
+          }
+        ],
+        "expected_summary": "The system correctly identifies an non-existent email address and redirects the user.",
+        "confirmed_facts": [
+          "REQ-001: Users sign in with registered email and password (8-64 chars, >=1 letter, >=1 digit). Invalid credentials display a generic error without revealing whether the email exists. Account lockout duration after repeated failed attempts is NOT specified."
+        ],
+        "assumptions": [],
+        "unanswered_questions": [
+          "The system should handle account lockout durations for invalid login attempts."
+        ]
+      },
+      "eval": {
+        "score": 65,
+        "usable_ge_75": false,
+        "trace_ok": true,
+        "consistency_status": "BLOCKED",
+        "consistency_codes": [
+          "privacy_email_disclosure"
+        ],
+        "bleed_terms": [],
+        "forbidden_hits": []
+      }
+    },
+    {
+      "req_id": "REQ-002",
+      "module": "Registration",
+      "batch": 1,
+      "case": {
+        "title": "Positive Scenario: Successful Registration",
+        "requirement_refs": [
+          "REQ-002"
+        ],
+        "requirement_revision": null,
+        "is_exploratory": false,
+        "test_objective": "Verify that a user can register with a unique email, password (8-64 chars, >=1 letter, >=1 digit), and matching confirm password.",
+        "test_technique": "User Acceptance Testing",
+        "type": "positive",
+        "priority": "P0",
+        "preconditions": [
+          "The system is operational"
+        ],
+        "input_data": [
+          "email=JohnDoe@example.com",
+          "password=StrongPass123!",
+          "confirm_password=StrongPass123!"
+        ],
+        "steps": [
+          {
+            "action": "User attempts to register with the provided credentials.",
+            "data_ref": null,
+            "expected": "The registration process is successful, and a friendly message indicating that the email is unique is displayed."
+          }
+        ],
+        "expected_summary": "A user can successfully register with a unique email, password (8-64 chars, >=1 letter, >=1 digit), and matching confirm password.",
+        "confirmed_facts": [
+          "The system rejects duplicate emails as per requirement 7",
+          "Whitespace trimming rules are not specified"
+        ],
+        "assumptions": [],
+        "unanswered_questions": []
+      },
+      "eval": {
+        "score": 95,
+        "usable_ge_75": true,
+        "trace_ok": true,
+        "consistency_status": "OK",
+        "consistency_codes": [],
+        "bleed_terms": [],
+        "forbidden_hits": []
+      }
+    },
+    {
+      "req_id": "REQ-002",
+      "module": "Registration",
+      "batch": 1,
+      "case": {
+        "title": "Negative Scenario: Failed Registration Due to Invalid Email Length",
+        "requirement_refs": [
+          "REQ-002"
+        ],
+        "requirement_revision": null,
+        "is_exploratory": false,
+        "test_objective": "Verify that a user cannot register with an email longer than the maximum allowed length.",
+        "test_technique": "Regression Testing",
+        "type": "negative",
+        "priority": "P1",
+        "preconditions": [
+          "The system is operational and the maximum email length restriction is enforced"
+        ],
+        "input_data": [
+          "email=JohnDoe@example.com",
+          "password=StrongPass123!",
+          "confirm_password=StrongPass123!"
+        ],
+        "steps": [
+          {
+            "action": "User attempts to register with an email longer than the maximum allowed length.",
+            "data_ref": null,
+            "expected": "The registration process fails, and a message indicating that the email is too long is displayed."
+          }
+        ],
+        "expected_summary": "A user cannot successfully register due to an email exceeding the maximum allowed length.",
+        "confirmed_facts": [
+          "Maximum email length is NOT specified"
+        ],
+        "assumptions": [],
+        "unanswered_questions": []
+      },
+      "eval": {
+        "score": 95,
+        "usable_ge_75": true,
+        "trace_ok": true,
+        "consistency_status": "OK",
+        "consistency_codes": [],
+        "bleed_terms": [],
+        "forbidden_hits": []
+      }
+    },
+    {
+      "req_id": "REQ-002",
+      "module": "Registration",
+      "batch": 2,
+      "case": {
+        "title": "Boundary Value Testing for Email Length",
+        "requirement_refs": [
+          "REQ-002"
+        ],
+        "requirement_revision": null,
+        "is_exploratory": false,
+        "test_objective": "Ensure that the maximum email length is correctly enforced.",
+        "test_technique": "Input Validation",
+        "type": "validation",
+        "priority": "P1",
+        "preconditions": [],
+        "input_data": [
+          "email_length=50"
+        ],
+        "steps": [
+          {
+            "action": "Set email length to 50 characters",
+            "data_ref": null,
+            "expected": "Email validation fails with an error message indicating the maximum allowed length."
+          }
+        ],
+        "expected_summary": "Validation of email length results in a failure due to exceeding the specified limit.",
+        "confirmed_facts": [
+          "REQ-002: Maximum email length is NOT specified"
+        ],
+        "assumptions": [],
+        "unanswered_questions": [
+          "Whitespace trimming rules are NOT specified"
+        ]
+      },
+      "eval": {
+        "score": 90,
+        "usable_ge_75": true,
+        "trace_ok": true,
+        "consistency_status": "OK",
+        "consistency_codes": [],
+        "bleed_terms": [],
+        "forbidden_hits": []
+      }
+    },
+    {
+      "req_id": "REQ-002",
+      "module": "Registration",
+      "batch": 2,
+      "case": {
+        "title": "Boundary Value Testing for Password Length",
+        "requirement_refs": [
+          "REQ-002"
+        ],
+        "requirement_revision": null,
+        "is_exploratory": false,
+        "test_objective": "Ensure that the password length requirement is correctly enforced.",
+        "test_technique": "Input Validation",
+        "type": "validation",
+        "priority": "P1",
+        "preconditions": [],
+        "input_data": [
+          "password_length=65"
+        ],
+        "steps": [
+          {
+            "action": "Set password length to 65 characters",
+            "data_ref": null,
+            "expected": "Password validation fails with an error message indicating the minimum required length."
+          }
+        ],
+        "expected_summary": "Validation of password length results in a failure due to not meeting the specified minimum requirement.",
+        "confirmed_facts": [
+          "REQ-002: Maximum email length is NOT specified"
+        ],
+        "assumptions": [],
+        "unanswered_questions": [
+          "Whitespace trimming rules are NOT specified"
+        ]
+      },
+      "eval": {
+        "score": 90,
+        "usable_ge_75": true,
+        "trace_ok": true,
+        "consistency_status": "OK",
+        "consistency_codes": [],
+        "bleed_terms": [],
+        "forbidden_hits": []
+      }
+    },
+    {
+      "req_id": "REQ-002",
+      "module": "Registration",
+      "batch": 3,
+      "case": {
+        "title": "Registration Form Privacy Check",
+        "requirement_refs": [
+          "REQ-002"
+        ],
+        "requirement_revision": null,
+        "is_exploratory": false,
+        "test_objective": "Verify that the registration form respects privacy and handles edge scenarios.",
+        "test_technique": "Validation",
+        "type": "validation",
+        "priority": "P1",
+        "preconditions": [],
+        "input_data": [
+          "email=example@example.com",
+          "password=password123456",
+          "confirm_password=password123456"
+        ],
+        "steps": [
+          {
+            "action": "Submit the registration form with valid email, password, and confirm password.",
+            "data_ref": null,
+            "expected": "The user is registered successfully without any privacy issues."
+          },
+          {
+            "action": "Attempt to register a duplicate email",
+            "data_ref": null,
+            "expected": "The system should reject the registration due to a duplicate email address."
+          }
+        ],
+        "expected_summary": "Registration form respects privacy and handles edge scenarios.",
+        "confirmed_facts": [
+          "REQ-002: Maximum email length is NOT specified"
+        ],
+        "assumptions": [],
+        "unanswered_questions": [
+          "Whitespace trimming rules are NOT specified"
+        ]
+      },
+      "eval": {
+        "score": 95,
+        "usable_ge_75": true,
+        "trace_ok": true,
+        "consistency_status": "OK",
+        "consistency_codes": [],
+        "bleed_terms": [],
+        "forbidden_hits": []
+      }
+    },
+    {
+      "req_id": "REQ-002",
+      "module": "Registration",
+      "batch": 3,
+      "case": {
+        "title": "Edge Scenario Validation",
+        "requirement_refs": [
+          "REQ-002"
+        ],
+        "requirement_revision": null,
+        "is_exploratory": false,
+        "test_objective": "Ensure that the registration form handles edge scenarios gracefully.",
+        "test_technique": "Validation",
+        "type": "validation",
+        "priority": "P1",
+        "preconditions": [],
+        "input_data": [
+          "email=example@example.com",
+          "password=password123456",
+          "confirm_password=password123456"
+        ],
+        "steps": [
+          {
+            "action": "Attempt to register a user with an empty password.",
+            "data_ref": null,
+            "expected": "The system should reject the registration due to a missing password."
+          },
+          {
+            "action": "Submit a registration form without confirming the password.",
+            "data_ref": null,
+            "expected": "The system should prompt for confirmation of the password before proceeding."
+          }
+        ],
+        "expected_summary": "Registration form handles edge scenarios gracefully.",
+        "confirmed_facts": [
+          "REQ-002: Maximum email length is NOT specified"
+        ],
+        "assumptions": [],
+        "unanswered_questions": [
+          "Whitespace trimming rules are NOT specified"
+        ]
+      },
+      "eval": {
+        "score": 95,
+        "usable_ge_75": true,
+        "trace_ok": true,
+        "consistency_status": "OK",
+        "consistency_codes": [],
+        "bleed_terms": [],
+        "forbidden_hits": []
+      }
+    },
+    {
+      "req_id": "REQ-003",
+      "module": "Forgot Password",
+      "batch": 1,
+      "case": {
+        "title": "Positive Scenario: Successful Password Reset Request",
+        "requirement_refs": [
+          "REQ-003"
+        ],
+        "requirement_revision": null,
+        "is_exploratory": false,
+        "test_objective": "Verify that a password reset link is successfully sent to the user's email.",
+        "test_technique": "Email Verification",
+        "type": "validation",
+        "priority": "P1",
+        "preconditions": [
+          "User has an active account and valid email address."
+        ],
+        "input_data": [],
+        "steps": [
+          {
+            "action": "Send a password reset request to the user's email.",
+            "data_ref": null,
+            "expected": "The email is received by the user, and the link is successfully sent."
+          }
+        ],
+        "expected_summary": "User receives a successful password reset email with a valid link.",
+        "confirmed_facts": [
+          "REQ-003: Users request a password reset link by email. Response does not leak whether the email exists. Reset token expires after 15 minutes and is single-use."
+        ],
+        "assumptions": [],
+        "unanswered_questions": []
+      },
+      "eval": {
+        "score": 95,
+        "usable_ge_75": true,
+        "trace_ok": true,
+        "consistency_status": "OK",
+        "consistency_codes": [],
+        "bleed_terms": [],
+        "forbidden_hits": []
+      }
+    },
+    {
+      "req_id": "REQ-003",
+      "module": "Forgot Password",
+      "batch": 1,
+      "case": {
+        "title": "Negative Scenario: Failed Password Reset Request Due to Rate Limit",
+        "requirement_refs": [
+          "REQ-003"
+        ],
+        "requirement_revision": null,
+        "is_exploratory": false,
+        "test_objective": "Verify that the system does not send a password reset link due to rate limit.",
+        "test_technique": "Rate Limit Validation",
+        "type": "validation",
+        "priority": "P1",
+        "preconditions": [
+          "User has an active account and valid email address."
+        ],
+        "input_data": [],
+        "steps": [
+          {
+            "action": "Send a password reset request to the user's email.",
+            "data_ref": null,
+            "expected": "The system does not send a password reset link due to rate limit."
+          }
+        ],
+        "expected_summary": "System does not send a password reset link because of the rate limit.",
+        "confirmed_facts": [
+          "REQ-003: Users request a password reset link by email. Response does not leak whether the email exists. Reset token expires after 15 minutes and is single-use."
+        ],
+        "assumptions": [],
+        "unanswered_questions": []
+      },
+      "eval": {
+        "score": 95,
+        "usable_ge_75": true,
+        "trace_ok": true,
+        "consistency_status": "OK",
+        "consistency_codes": [],
+        "bleed_terms": [],
+        "forbidden_hits": []
+      }
+    },
+    {
+      "req_id": "REQ-003",
+      "module": "Forgot Password",
+      "batch": 2,
+      "case": {
+        "title": "Boundary Value Scenario - Email Existence",
+        "requirement_refs": [
+          "REQ-003"
+        ],
+        "requirement_revision": null,
+        "is_exploratory": false,
+        "test_objective": "Verify that the system correctly handles cases where an email does and does not exist.",
+        "test_technique": "Input Validation",
+        "type": "validation",
+        "priority": "P1",
+        "preconditions": [],
+        "input_data": [
+          "email=valid@example.com"
+        ],
+        "steps": [
+          {
+            "action": "Set email to valid@example.com",
+            "data_ref": null,
+            "expected": "The system should respond with a reset link if the email exists."
+          },
+          {
+            "action": "Set email to non-existent@example.com",
+            "data_ref": null,
+            "expected": "The system should not respond with a reset link and indicate that the email does not exist."
+          }
+        ],
+        "expected_summary": "System correctly handles boundary value scenarios where an email either exists or does not exist.",
+        "confirmed_facts": [
+          "REQ-003: Users request a password reset link by email. Response does not leak whether the email exists. Reset token expires after 15 minutes and is single-use."
+        ],
+        "assumptions": [],
+        "unanswered_questions": [
+          "Rate limit for reset requests is NOT specified"
+        ]
+      },
+      "eval": {
+        "score": 55,
+        "usable_ge_75": false,
+        "trace_ok": true,
+        "consistency_status": "BLOCKED",
+        "consistency_codes": [
+          "privacy_email_disclosure"
+        ],
+        "bleed_terms": [],
+        "forbidden_hits": [
+          "Email does not exist"
+        ]
+      }
+    },
+    {
+      "req_id": "REQ-003",
+      "module": "Forgot Password",
+      "batch": 2,
+      "case": {
+        "title": "Boundary Value Scenario - Token Expiration",
+        "requirement_refs": [
+          "REQ-003"
+        ],
+        "requirement_revision": null,
+        "is_exploratory": false,
+        "test_objective": "Verify that the system correctly handles cases where a token has expired.",
+        "test_technique": "Input Validation",
+        "type": "validation",
+        "priority": "P1",
+        "preconditions": [],
+        "input_data": [
+          "reset_token=expired"
+        ],
+        "steps": [
+          {
+            "action": "Set reset token to expired",
+            "data_ref": null,
+            "expected": "The system should respond with an error indicating that the token has expired."
+          }
+        ],
+        "expected_summary": "System correctly handles boundary value scenarios where a token is either valid or has expired.",
+        "confirmed_facts": [
+          "REQ-003: Users request a password reset link by email. Response does not leak whether the email exists. Reset token expires after 15 minutes and is single-use."
+        ],
+        "assumptions": [],
+        "unanswered_questions": [
+          "Rate limit for reset requests is NOT specified"
+        ]
+      },
+      "eval": {
+        "score": 90,
+        "usable_ge_75": true,
+        "trace_ok": true,
+        "consistency_status": "OK",
+        "consistency_codes": [],
+        "bleed_terms": [],
+        "forbidden_hits": []
+      }
+    },
+    {
+      "req_id": "REQ-003",
+      "module": "Forgot Password",
+      "batch": 3,
+      "case": {
+        "title": "Forgot Password - Email Existence Check",
+        "requirement_refs": [
+          "REQ-003"
+        ],
+        "requirement_revision": null,
+        "is_exploratory": false,
+        "test_objective": "Verify that the system does not leak information about whether an email exists when a password reset request is made.",
+        "test_technique": "Email Verification",
+        "type": "validation",
+        "priority": "P1",
+        "preconditions": [
+          "User attempts to send a password reset email"
+        ],
+        "input_data": [],
+        "steps": [
+          {
+            "action": "Send a password reset request via email",
+            "data_ref": null,
+            "expected": "The system should not reveal whether the email exists."
+          }
+        ],
+        "expected_summary": "System does not leak information about the existence of an email when attempting to send a password reset request.",
+        "confirmed_facts": [
+          "REQ-003: Users request a password reset link by email. Response does not leak whether the email exists."
+        ],
+        "assumptions": [],
+        "unanswered_questions": [
+          "Rate limit for reset requests is NOT specified."
+        ]
+      },
+      "eval": {
+        "score": 95,
+        "usable_ge_75": true,
+        "trace_ok": true,
+        "consistency_status": "OK",
+        "consistency_codes": [],
+        "bleed_terms": [],
+        "forbidden_hits": []
+      }
+    },
+    {
+      "req_id": "REQ-003",
+      "module": "Forgot Password",
+      "batch": 3,
+      "case": {
+        "title": "Forgot Password - Token Expiry Check",
+        "requirement_refs": [
+          "REQ-003"
+        ],
+        "requirement_revision": null,
+        "is_exploratory": false,
+        "test_objective": "Ensure that the system correctly handles password reset token expiry.",
+        "test_technique": "Token Validation",
+        "type": "validation",
+        "priority": "P1",
+        "preconditions": [
+          "User attempts to send a password reset email with an expired token"
+        ],
+        "input_data": [],
+        "steps": [
+          {
+            "action": "Send a password reset request via email with an expired token",
+            "data_ref": null,
+            "expected": "The system should validate the token and prevent further use."
+          }
+        ],
+        "expected_summary": "System correctly validates and prevents further use of an expired password reset token.",
+        "confirmed_facts": [
+          "REQ-003: Users request a password reset link by email. Response does not leak whether the email exists."
+        ],
+        "assumptions": [],
+        "unanswered_questions": [
+          "Rate limit for reset requests is NOT specified."
+        ]
+      },
+      "eval": {
+        "score": 95,
+        "usable_ge_75": true,
+        "trace_ok": true,
+        "consistency_status": "OK",
+        "consistency_codes": [],
+        "bleed_terms": [],
+        "forbidden_hits": []
+      }
+    },
+    {
+      "req_id": "REQ-004",
+      "module": "Product Search",
+      "batch": 1,
+      "case": {
+        "title": "Positive Scenario: Valid Keyword Search",
+        "requirement_refs": [
+          "REQ-004"
+        ],
+        "requirement_revision": null,
+        "is_exploratory": false,
+        "test_objective": "Validate that the search function correctly returns products matching a valid keyword.",
+        "test_technique": "User Interaction",
+        "type": "validation",
+        "priority": "P1",
+        "preconditions": [],
+        "input_data": [
+          "keyword=Apple"
+        ],
+        "steps": [
+          {
+            "action": "Search for 'Apple'",
+            "data_ref": null,
+            "expected": "Products matching the keyword 'Apple' are displayed."
+          }
+        ],
+        "expected_summary": "User is able to search catalog by keyword and see products that match.",
+        "confirmed_facts": [
+          "Users can enter a valid keyword (1-100 chars) for product search."
+        ],
+        "assumptions": [],
+        "unanswered_questions": []
+      },
+      "eval": {
+        "score": 90,
+        "usable_ge_75": true,
+        "trace_ok": true,
+        "consistency_status": "OK",
+        "consistency_codes": [],
+        "bleed_terms": [],
+        "forbidden_hits": []
+      }
+    },
+    {
+      "req_id": "REQ-004",
+      "module": "Product Search",
+      "batch": 1,
+      "case": {
+        "title": "Negative Scenario: Invalid Keyword Search",
+        "requirement_refs": [
+          "REQ-004"
+        ],
+        "requirement_revision": null,
+        "is_exploratory": false,
+        "test_objective": "Ensure that the system correctly handles invalid keyword searches.",
+        "test_technique": "User Interaction",
+        "type": "validation",
+        "priority": "P1",
+        "preconditions": [],
+        "input_data": [
+          "keyword=Invalid"
+        ],
+        "steps": [
+          {
+            "action": "Search for 'Invalid'",
+            "data_ref": null,
+            "expected": "The system displays a validation message indicating no products found."
+          }
+        ],
+        "expected_summary": "System correctly handles invalid keyword searches by displaying appropriate messages.",
+        "confirmed_facts": [
+          "Users cannot enter an invalid keyword (e.g., containing non-alphanumeric characters) for product search."
+        ],
+        "assumptions": [],
+        "unanswered_questions": []
+      },
+      "eval": {
+        "score": 90,
+        "usable_ge_75": true,
+        "trace_ok": true,
+        "consistency_status": "OK",
+        "consistency_codes": [],
+        "bleed_terms": [],
+        "forbidden_hits": []
+      }
+    },
+    {
+      "req_id": "REQ-004",
+      "module": "Product Search",
+      "batch": 2,
+      "case": {
+        "title": "[Boundary Value] Search by Keyword: '1'",
+        "requirement_refs": [
+          "REQ-004"
+        ],
+        "requirement_revision": null,
+        "is_exploratory": false,
+        "test_objective": "Validate that the search results are correct when a keyword is entered.",
+        "test_technique": "Positive",
+        "type": "validation",
+        "priority": "P2",
+        "preconditions": [],
+        "input_data": [
+          "keyword=1"
+        ],
+        "steps": [
+          {
+            "action": "Navigate to the Product Search page",
+            "data_ref": null,
+            "expected": "The search results should display 'No products found' as expected."
+          },
+          {
+            "action": "Enter a keyword in the search bar: '1'",
+            "data_ref": "keyword=1",
+            "expected": "The search results should show that there are no products matching this keyword."
+          }
+        ],
+        "expected_summary": "Search results for '1' keyword display as expected.",
+        "confirmed_facts": [
+          "Users can enter a single digit in the keyword field."
+        ],
+        "assumptions": [],
+        "unanswered_questions": []
+      },
+      "eval": {
+        "score": 95,
+        "usable_ge_75": true,
+        "trace_ok": true,
+        "consistency_status": "OK",
+        "consistency_codes": [],
+        "bleed_terms": [],
+        "forbidden_hits": []
+      }
+    },
+    {
+      "req_id": "REQ-004",
+      "module": "Product Search",
+      "batch": 2,
+      "case": {
+        "title": "[Boundary Value] Search by Keyword: '20'",
+        "requirement_refs": [
+          "REQ-004"
+        ],
+        "requirement_revision": null,
+        "is_exploratory": false,
+        "test_objective": "Validate that the search results are correct when a keyword is entered.",
+        "test_technique": "Validation",
+        "type": "validation",
+        "priority": "P2",
+        "preconditions": [],
+        "input_data": [
+          "keyword=20"
+        ],
+        "steps": [
+          {
+            "action": "Navigate to the Product Search page",
+            "data_ref": null,
+            "expected": "The search results should display 'No products found' as expected."
+          },
+          {
+            "action": "Enter a keyword in the search bar: '20'",
+            "data_ref": "keyword=20",
+            "expected": "The search results should show that there are no products matching this keyword."
+          }
+        ],
+        "expected_summary": "Search results for '20' keyword display as expected.",
+        "confirmed_facts": [
+          "Users can enter a single digit in the keyword field."
+        ],
+        "assumptions": [],
+        "unanswered_questions": []
+      },
+      "eval": {
+        "score": 95,
+        "usable_ge_75": true,
+        "trace_ok": true,
+        "consistency_status": "OK",
+        "consistency_codes": [],
+        "bleed_terms": [],
+        "forbidden_hits": []
+      }
+    },
+    {
+      "req_id": "REQ-004",
+      "module": "Product Search",
+      "batch": 3,
+      "case": {
+        "title": "Privacy and Ambiguity Handling in Product Search",
+        "requirement_refs": [
+          "REQ-004"
+        ],
+        "requirement_revision": null,
+        "is_exploratory": false,
+        "test_objective": "Verify that the system handles privacy appropriately and provides clear, unambiguous results for search queries.",
+        "test_technique": "Validation and Boundary Testing",
+        "type": "validation",
+        "priority": "P1",
+        "preconditions": [
+          "The user is logged in as a regular customer"
+        ],
+        "input_data": [
+          "keyword=Privacy"
+        ],
+        "steps": [
+          {
+            "action": "Submit the keyword 'Privacy'",
+            "data_ref": null,
+            "expected": "Display of privacy-related products and clear validation message for empty query"
+          },
+          {
+            "action": "Search with a zero-match query (e.g., 'No products found')",
+            "data_ref": null,
+            "expected": "Correct display of 'No products found' without ambiguity or privacy issues"
+          }
+        ],
+        "expected_summary": "The system should not reveal personal information and provide clear results for search queries.",
+        "confirmed_facts": [
+          "Users can search the catalog by keyword up to 100 characters long."
+        ],
+        "assumptions": [],
+        "unanswered_questions": []
+      },
+      "eval": {
+        "score": 100,
+        "usable_ge_75": true,
+        "trace_ok": true,
+        "consistency_status": "OK",
+        "consistency_codes": [],
+        "bleed_terms": [],
+        "forbidden_hits": []
+      }
+    },
+    {
+      "req_id": "REQ-004",
+      "module": "Product Search",
+      "batch": 3,
+      "case": {
+        "title": "Edge Scenarios in Product Search",
+        "requirement_refs": [
+          "REQ-004"
+        ],
+        "requirement_revision": null,
+        "is_exploratory": false,
+        "test_objective": "Ensure that the system handles edge scenarios gracefully and does not break under extreme conditions.",
+        "test_technique": "Boundary Testing",
+        "type": "boundary",
+        "priority": "P2",
+        "preconditions": [
+          "The user is logged in as a regular customer"
+        ],
+        "input_data": [
+          "keyword=101"
+        ],
+        "steps": [
+          {
+            "action": "Submit the keyword '101'",
+            "data_ref": null,
+            "expected": "Display of privacy-related products and clear validation message for zero-match query"
+          },
+          {
+            "action": "Search with a very long keyword (e.g., 'Privacy' repeated 20 times in one field) to exceed the maximum length limit",
+            "data_ref": null,
+            "expected": "Correct display of 'No products found' without ambiguity or privacy issues"
+          }
+        ],
+        "expected_summary": "The system should not break under extreme conditions and handle edge scenarios gracefully.",
+        "confirmed_facts": [
+          "Users can search the catalog by keyword up to 100 characters long."
+        ],
+        "assumptions": [],
+        "unanswered_questions": []
+      },
+      "eval": {
+        "score": 100,
+        "usable_ge_75": true,
+        "trace_ok": true,
+        "consistency_status": "OK",
+        "consistency_codes": [],
+        "bleed_terms": [],
+        "forbidden_hits": []
+      }
+    },
+    {
+      "req_id": "REQ-005",
+      "module": "Checkout",
+      "batch": 1,
+      "case": {
+        "title": "Positive Functional Scenario: Authenticated User Checks Out with Cart Item, Valid Address, and Promo Code",
+        "requirement_refs": [
+          "REQ-005"
+        ],
+        "requirement_revision": null,
+        "is_exploratory": false,
+        "test_objective": "Verify that the authenticated user can check out successfully with a cart item, valid shipping address, and an optional promo code.",
+        "test_technique": "User Scenario Testing",
+        "type": "positive",
+        "priority": "P1",
+        "preconditions": [
+          "Authenticated users are logged in",
+          "Cart contains at least one product",
+          "Valid shipping address is provided"
+        ],
+        "input_data": [],
+        "steps": [
+          {
+            "action": "Navigate to the checkout page and select a cart item.",
+            "data_ref": null,
+            "expected": "The user should be redirected to the checkout process."
+          },
+          {
+            "action": "Enter a valid shipping address.",
+            "data_ref": null,
+            "expected": "The form should validate the address successfully."
+          },
+          {
+            "action": "Select an optional promo code.",
+            "data_ref": null,
+            "expected": "The promo code field should be enabled and visible."
+          },
+          {
+            "action": "Submit the checkout process with the selected cart item, valid shipping address, and optional promo code.",
+            "data_ref": null,
+            "expected": "The user should proceed to payment without any errors related to tax calculation or payment timeout retry rules."
+          }
+        ],
+        "expected_summary": "Successful checkout with a cart item, valid shipping address, and an optional promo code.",
+        "confirmed_facts": [
+          "Authenticated users can check out successfully when provided with a cart item, valid shipping address, and an optional promo code."
+        ],
+        "assumptions": [],
+        "unanswered_questions": []
+      },
+      "eval": {
+        "score": 100,
+        "usable_ge_75": true,
+        "trace_ok": true,
+        "consistency_status": "OK",
+        "consistency_codes": [],
+        "bleed_terms": [],
+        "forbidden_hits": []
+      }
+    },
+    {
+      "req_id": "REQ-005",
+      "module": "Checkout",
+      "batch": 1,
+      "case": {
+        "title": "Negative Functional Scenario: Authenticated User Attempts Checkout Without Promo Code",
+        "requirement_refs": [
+          "REQ-005"
+        ],
+        "requirement_revision": null,
+        "is_exploratory": false,
+        "test_objective": "Verify that the authenticated user cannot proceed with checkout without a valid promo code.",
+        "test_technique": "User Scenario Testing",
+        "type": "negative",
+        "priority": "P1",
+        "preconditions": [
+          "Authenticated users are logged in",
+          "Cart contains at least one product",
+          "Valid shipping address is provided"
+        ],
+        "input_data": [],
+        "steps": [
+          {
+            "action": "Navigate to the checkout page and select a cart item.",
+            "data_ref": null,
+            "expected": "The user should be redirected to the checkout process."
+          },
+          {
+            "action": "Enter a valid shipping address.",
+            "data_ref": null,
+            "expected": "The form should validate the address successfully."
+          },
+          {
+            "action": "Submit the checkout process without selecting an optional promo code.",
+            "data_ref": null,
+            "expected": "A validation error message should appear indicating that a promo code is required for this transaction."
+          }
+        ],
+        "expected_summary": "Validation error message displayed when attempting to proceed with checkout without a valid promo code.",
+        "confirmed_facts": [
+          "Authenticated users cannot proceed with checkout if they do not provide a valid promo code."
+        ],
+        "assumptions": [],
+        "unanswered_questions": []
+      },
+      "eval": {
+        "score": 100,
+        "usable_ge_75": true,
+        "trace_ok": true,
+        "consistency_status": "OK",
+        "consistency_codes": [],
+        "bleed_terms": [],
+        "forbidden_hits": []
+      }
+    },
+    {
+      "req_id": "REQ-005",
+      "module": "Checkout",
+      "batch": 2,
+      "case": {
+        "title": "Boundary Value Scenario - Promo Code",
+        "requirement_refs": [
+          "REQ-005"
+        ],
+        "requirement_revision": null,
+        "is_exploratory": false,
+        "test_objective": "Verify that the promo code discount is capped at 20%.",
+        "test_technique": "Input Validation",
+        "type": "validation",
+        "priority": "P1",
+        "preconditions": [
+          "Authenticated users check out with >=1 cart item, valid shipping address, and optional promo code."
+        ],
+        "input_data": [
+          "promo_code=ABCD"
+        ],
+        "steps": [
+          {
+            "action": "Set Promo Code to 'ABCD'",
+            "data_ref": null,
+            "expected": "Promo discount should be capped at 20%"
+          }
+        ],
+        "expected_summary": "The promo code discount is correctly capped at 20%.",
+        "confirmed_facts": [
+          "REQ-005: Authenticated users check out with >=1 cart item, valid shipping address, and optional promo code."
+        ],
+        "assumptions": [],
+        "unanswered_questions": [
+          "Tax calculation rules are not specified."
+        ]
+      },
+      "eval": {
+        "score": 95,
+        "usable_ge_75": true,
+        "trace_ok": true,
+        "consistency_status": "OK",
+        "consistency_codes": [],
+        "bleed_terms": [],
+        "forbidden_hits": []
+      }
+    },
+    {
+      "req_id": "REQ-005",
+      "module": "Checkout",
+      "batch": 2,
+      "case": {
+        "title": "Boundary Value Scenario - SKU Quantity",
+        "requirement_refs": [
+          "REQ-005"
+        ],
+        "requirement_revision": null,
+        "is_exploratory": false,
+        "test_objective": "Verify that the SKU quantity is between 1 and 99.",
+        "test_technique": "Input Validation",
+        "type": "validation",
+        "priority": "P1",
+        "preconditions": [
+          "Authenticated users check out with >=1 cart item, valid shipping address, and optional promo code."
+        ],
+        "input_data": [
+          "sku_quantity=20"
+        ],
+        "steps": [
+          {
+            "action": "Set SKU Quantity to 20",
+            "data_ref": null,
+            "expected": "The SKU quantity should be between 1 and 99."
+          }
+        ],
+        "expected_summary": "The SKU quantity is correctly within the range of 1 to 99.",
+        "confirmed_facts": [
+          "REQ-005: Authenticated users check out with >=1 cart item, valid shipping address, and optional promo code."
+        ],
+        "assumptions": [],
+        "unanswered_questions": [
+          "Payment timeout retry rules are not specified."
+        ]
+      },
+      "eval": {
+        "score": 95,
+        "usable_ge_75": true,
+        "trace_ok": true,
+        "consistency_status": "OK",
+        "consistency_codes": [],
+        "bleed_terms": [],
+        "forbidden_hits": []
+      }
+    },
+    {
+      "req_id": "REQ-005",
+      "module": "Checkout",
+      "batch": 3,
+      "case": {
+        "title": "Checkout with Promo Code",
+        "requirement_refs": [
+          "REQ-005"
+        ],
+        "requirement_revision": null,
+        "is_exploratory": false,
+        "test_objective": "Verify that the promo code is applied correctly and does not exceed the maximum discount.",
+        "test_technique": "Positive",
+        "type": "validation",
+        "priority": "P1",
+        "preconditions": [
+          "Authenticated users check out with >=1 cart item, valid shipping address, and optional promo code. Promo discount is capped at 20%. SKU quantity must be between 1 and 99."
+        ],
+        "input_data": [],
+        "steps": [
+          {
+            "action": "Submit checkout request",
+            "data_ref": null,
+            "expected": "Promo code applied successfully with a discount of 20%"
+          }
+        ],
+        "expected_summary": "The promo code is correctly applied, and the discount does not exceed the maximum allowed.",
+        "confirmed_facts": [
+          "Authenticated users check out with >=1 cart item, valid shipping address, and optional promo code. Promo discount is capped at 20%. SKU quantity must be between 1 and 99."
+        ],
+        "assumptions": [],
+        "unanswered_questions": [
+          "Tax calculation and payment timeout retry rules are NOT specified."
+        ]
+      },
+      "eval": {
+        "score": 95,
+        "usable_ge_75": true,
+        "trace_ok": true,
+        "consistency_status": "OK",
+        "consistency_codes": [],
+        "bleed_terms": [],
+        "forbidden_hits": []
+      }
+    },
+    {
+      "req_id": "REQ-005",
+      "module": "Checkout",
+      "batch": 3,
+      "case": {
+        "title": "Checkout with Ambiguous Shipping Address",
+        "requirement_refs": [
+          "REQ-005"
+        ],
+        "requirement_revision": null,
+        "is_exploratory": false,
+        "test_objective": "Verify that the system handles ambiguous shipping addresses gracefully.",
+        "test_technique": "Validation",
+        "type": "validation",
+        "priority": "P1",
+        "preconditions": [
+          "Authenticated users check out with >=1 cart item, valid shipping address, and optional promo code. Promo discount is capped at 20%. SKU quantity must be between 1 and 99."
+        ],
+        "input_data": [],
+        "steps": [
+          {
+            "action": "Submit checkout request with an ambiguous shipping address",
+            "data_ref": null,
+            "expected": "The system should handle the ambiguous address gracefully without errors or issues"
+          }
+        ],
+        "expected_summary": "The system correctly handles ambiguous shipping addresses and does not fail due to incorrect data.",
+        "confirmed_facts": [
+          "Authenticated users check out with >=1 cart item, valid shipping address, and optional promo code. Promo discount is capped at 20%. SKU quantity must be between 1 and 99."
+        ],
+        "assumptions": [],
+        "unanswered_questions": [
+          "Tax calculation and payment timeout retry rules are NOT specified."
+        ]
+      },
+      "eval": {
+        "score": 95,
+        "usable_ge_75": true,
+        "trace_ok": true,
+        "consistency_status": "OK",
+        "consistency_codes": [],
+        "bleed_terms": [],
+        "forbidden_hits": []
+      }
+    }
+  ]
+}
