@@ -1,0 +1,144 @@
+CLEAN_REPO=C:\Users\kkath\AppData\Local\Temp\tp_clean_audit_d3rh5j4v\repo
+CLEAN_DATA_DIR=C:\Users\kkath\AppData\Local\Temp\tp_clean_audit_d3rh5j4v\data
+HAS_DOTENV=False
+HAS_LOCAL_DB=False
+
+=== ALEMBIC UPGRADE HEAD (exit=0) ===
+INFO  [alembic.runtime.migration] Context impl SQLiteImpl.
+INFO  [alembic.runtime.migration] Will assume non-transactional DDL.
+INFO  [alembic.runtime.migration] Running upgrade  -> 3bb1f99e3a66, initial multi-phase schema
+INFO  [alembic.runtime.migration] Running upgrade 3bb1f99e3a66 -> e48de3e61c1b, phase2 browser workflows observations findings
+INFO  [alembic.runtime.migration] Running upgrade e48de3e61c1b -> 5a29894e88fe, phase3 visual baselines and rule exceptions
+INFO  [alembic.runtime.migration] Running upgrade 5a29894e88fe -> 21ea7b1ec75c, phase4 api lab collections requests runs
+INFO  [alembic.runtime.migration] Running upgrade 21ea7b1ec75c -> 09d1f585463f, phase6 supervised agent tasks and audit
+INFO  [alembic.runtime.migration] Running upgrade 09d1f585463f -> ae347fb4fadc, pilot hardening finding evidence and comparison
+
+
+=== PYTEST (exit=0) ===
+........................................................................ [ 47%]
+........................................................................ [ 94%]
+.........                                                                [100%]
+============================== warnings summary ===============================
+E:\Test pilot\.venv\Lib\site-packages\fastapi\testclient.py:1
+  E:\Test pilot\.venv\Lib\site-packages\fastapi\testclient.py:1: StarletteDeprecationWarning: Using `httpx` with `starlette.testclient` is deprecated; install `httpx2` instead.
+    from starlette.testclient import TestClient as TestClient  # noqa
+
+tests/integration/test_screenshot_masking.py::test_screenshot_masking_hides_sensitive_pixels_and_preserves_safe_ui
+tests/integration/test_screenshot_masking.py::test_screenshot_masking_hides_sensitive_pixels_and_preserves_safe_ui
+tests/integration/test_screenshot_masking.py::test_screenshot_masking_hides_sensitive_pixels_and_preserves_safe_ui
+tests/integration/test_screenshot_masking.py::test_screenshot_masking_hides_sensitive_pixels_and_preserves_safe_ui
+tests/integration/test_screenshot_masking.py::test_screenshot_masking_hides_sensitive_pixels_and_preserves_safe_ui
+tests/integration/test_screenshot_masking.py::test_screenshot_masking_hides_sensitive_pixels_and_preserves_safe_ui
+tests/integration/test_screenshot_masking.py::test_screenshot_masking_hides_sensitive_pixels_and_preserves_safe_ui
+  C:\Users\kkath\AppData\Local\Temp\tp_clean_audit_d3rh5j4v\repo\tests\integration\test_screenshot_masking.py:88: DeprecationWarning: Image.Image.getdata is deprecated and will be removed in Pillow 14 (2027-10-15). Use get_flattened_data instead.
+    pixels = list(crop.getdata())
+
+tests/integration/test_screenshot_masking.py::test_api_capture_and_ui_scan_mask_sensitive_fields_by_default
+  C:\Users\kkath\AppData\Local\Temp\tp_clean_audit_d3rh5j4v\repo\tests\integration\test_screenshot_masking.py:206: DeprecationWarning: Image.Image.getdata is deprecated and will be removed in Pillow 14 (2027-10-15). Use get_flattened_data instead.
+    mask_pixels = sum(1 for px in cap_img.getdata() if px == MASK_RGB)
+
+tests/integration/test_screenshot_masking.py::test_api_capture_and_ui_scan_mask_sensitive_fields_by_default
+  C:\Users\kkath\AppData\Local\Temp\tp_clean_audit_d3rh5j4v\repo\tests\integration\test_screenshot_masking.py:222: DeprecationWarning: Image.Image.getdata is deprecated and will be removed in Pillow 14 (2027-10-15). Use get_flattened_data instead.
+    assert sum(1 for px in scan_img.getdata() if px == MASK_RGB) > 5000
+
+-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
+=============================== tests coverage ================================
+______________ coverage: platform win32, python 3.12.13-final-0 _______________
+
+Name                                  Stmts   Miss  Cover   Missing
+-------------------------------------------------------------------
+app\__init__.py                           1      0   100%
+app\ai\__init__.py                        0      0   100%
+app\ai\boundaries.py                     37      4    89%   40, 55, 83-84
+app\ai\consistency.py                    98      7    93%   35, 51, 135, 158, 238, 250, 263
+app\ai\orchestrator.py                   48      2    96%   123-124
+app\ai\prompts.py                         7      0   100%
+app\ai\provider.py                      164      2    99%   212-213
+app\ai\schemas.py                        73      0   100%
+app\ai\test_design.py                   218     17    92%   132-136, 140-144, 352-381, 521, 525, 544, 546, 590
+app\api\__init__.py                       0      0   100%
+app\api\agent_routes.py                  68      1    99%   97
+app\api\api_lab_routes.py               140     11    92%   129-131, 155-157, 374-378, 400-401
+app\api\auth.py                          13      0   100%
+app\api\browser_routes.py               271      9    97%   179-190, 609-618, 835, 838-839, 888
+app\api\inspections_routes.py           104      2    98%   140-141
+app\api\reporting_routes.py             131      0   100%
+app\api\routes\__init__.py               10      0   100%
+app\api\routes\ai_jobs.py               186     12    94%   152-178, 189-204, 537-538, 574-575, 588, 593-596
+app\api\routes\common.py                 32      1    97%   34
+app\api\routes\projects.py               63      0   100%
+app\api\routes\qa.py                    122      4    97%   265-277, 319, 436
+app\api\routes\system.py                 54      0   100%
+app\api\schemas.py                      187      0   100%
+app\config.py                           178      6    97%   51, 219, 230-231, 281-282
+app\db\__init__.py                        0      0   100%
+app\db\base.py                            3      0   100%
+app\db\models\__init__.py                 7      0   100%
+app\db\models\ai_jobs.py                 93      0   100%
+app\db\models\api_agent.py              141      0   100%
+app\db\models\browser.py                160      0   100%
+app\db\models\core.py                    93      0   100%
+app\db\models\qa.py                     228      0   100%
+app\db\repositories.py                   30      1    97%   36
+app\db\session.py                        53      4    92%   52, 60, 82-83
+app\domain\__init__.py                    0      0   100%
+app\domain\enums.py                     140      0   100%
+app\domain\logging_utils.py              46      2    96%   58, 76
+app\domain\outcomes.py                   35      1    97%   89
+app\domain\time_utils.py                 20      0   100%
+app\evidence\__init__.py                  0      0   100%
+app\evidence\extractors.py              103     12    88%   64-65, 99, 109, 127-132, 156, 176-179
+app\evidence\storage.py                  67      8    88%   34-37, 75-76, 91-92
+app\inspections\__init__.py               0      0   100%
+app\inspections\accessibility.py         53      0   100%
+app\inspections\api_assertions.py       165     26    84%   48, 52, 63, 67, 73, 80-84, 192-197, 200-206, 251, 273, 293-294, 348, 392-394, 418-420
+app\inspections\input_cases.py           53      2    96%   120-127
+app\inspections\taxonomy.py              76      1    99%   112
+app\inspections\text_rules.py            96      6    94%   168, 173, 294-297
+app\inspections\ui_rules.py              65      6    91%   96-97, 143-146
+app\inspections\visual_diff.py           45      0   100%
+app\jobs\__init__.py                      0      0   100%
+app\jobs\queue.py                        91      2    98%   110, 193
+app\jobs\worker.py                       95      2    98%   164-165
+app\main.py                              87      9    90%   54-56, 115-119, 133-138
+app\policy\__init__.py                    0      0   100%
+app\policy\memory.py                    148      7    95%   97-98, 119-120, 134, 136, 240
+app\policy\network_policy.py             80      5    94%   114-116, 118, 167
+app\policy\redaction.py                 125     15    88%   113, 140, 153, 174-178, 202, 220, 262, 277-280
+app\policy\scope.py                      34      2    94%   33-34
+app\policy\ssrf.py                      148     18    88%   65-66, 73, 98, 104-105, 118, 131, 143, 150, 156, 170, 186, 204, 218-219, 256-257
+app\runners\__init__.py                  12      0   100%
+app\runners\api.py                      183     30    84%   60-63, 89, 164, 183, 210-212, 224-225, 229, 303, 312, 321-325, 331-332, 336-339, 342-360
+app\runners\auth_state_store.py          87      1    99%   77
+app\runners\browser.py                  248    136    45%   43-44, 54, 56, 72, 114-126, 130-131, 148-149, 153-154, 176, 181-214, 216-224, 245, 251-273, 275-301, 325, 339, 358-361, 387, 400-418, 456-504, 542-637, 649-650
+app\runners\browser_inspect.py           11      0   100%
+app\runners\contracts.py                126      0   100%
+app\runners\openapi_import.py           240     60    75%   48-49, 65, 70, 83, 88, 96, 104-108, 113-124, 130-131, 159, 165, 169-170, 178-190, 198, 216, 245-248, 250, 264-267, 270, 292, 294-297, 317-319, 327, 333, 335-337, 340-342
+app\runners\policy_adapter.py            86      8    91%   18, 31, 34, 40-41, 43, 83, 86
+app\runners\postman_import.py           149     25    83%   58-60, 63-64, 97-100, 102, 129, 133-134, 143, 147, 149-150, 159, 178-179, 182-187, 209, 229, 232
+app\runners\screenshot_privacy.py        77      2    97%   121, 157
+app\runners\session_manager.py          236    126    47%   64, 92-93, 95, 109-124, 126-353, 355-356, 362, 367-368, 397-398, 400, 406, 420, 422
+app\runners\site_crawler.py             137     72    47%   119, 144, 164, 179-320
+app\runners\ui_runner.py                 76     51    33%   300, 309-356, 377, 384-455
+app\services\__init__.py                  0      0   100%
+app\services\agent_service.py           286     47    84%   144, 149, 160, 190, 221, 231, 236-238, 255, 266, 291, 301, 365, 394, 444, 476, 482, 493, 516-517, 531-534, 541, 565-585, 593, 637-648, 655-660, 694, 706-725, 746-747
+app\services\ai_tasks.py                173     21    88%   65-71, 77, 106, 131, 142, 144, 152, 197-198, 202-205, 210, 233-234, 274, 341, 418
+app\services\api_lab_service.py         353     43    88%   93, 96, 115, 123, 172-183, 187-188, 233, 420-421, 456-457, 528, 531, 546-547, 638, 681, 794, 797, 856, 866, 878, 883, 896-897, 1032, 1039, 1049, 1081-1131, 1232-1233
+app\services\browser_service.py         347     35    90%   62-63, 76, 82-83, 162, 172, 199-200, 224-226, 281, 284, 333-334, 401-402, 515-516, 584, 721-722, 772, 777-778, 826, 829, 842, 890, 927-928, 1042, 1066, 1069
+app\services\bugs.py                    151     22    85%   62, 114, 116, 214, 218-219, 221, 223, 225, 227, 229, 231, 233, 235, 239, 243, 245, 247, 277, 283-284, 339
+app\services\cases.py                   260      7    97%   70, 92, 126, 427, 468, 521, 578
+app\services\exports.py                 113      7    94%   134-135, 137, 219, 223, 282, 284
+app\services\inspections_service.py     220     29    87%   64, 200-201, 237, 256-257, 399-400, 484, 487-488, 492-494, 497, 525-526, 552, 557-558, 564-566, 721-722, 745-766
+app\services\projects.py                175     12    93%   37, 65, 115, 118, 120, 122, 214, 274, 276, 280, 304, 353
+app\services\reporting_service.py       405     45    89%   139, 141, 143, 145, 147-148, 228, 231, 318, 346, 397, 415, 461, 464, 500, 582, 592, 624-627, 633-648, 688, 803, 822-825, 847, 854, 861, 868-869, 878, 885, 892, 894, 904, 958
+app\services\site_crawl_service.py      106      9    92%   38-39, 105, 112, 151-152, 238, 262, 291
+app\services\sources_reqs.py            120     12    90%   35, 37, 176, 178, 254-255, 257-260, 262, 358
+-------------------------------------------------------------------
+TOTAL                                  9162   1007    89%
+153 passed, 1 deselected, 10 warnings in 199.48s (0:03:19)
+
+
+=== CLEAN DB INTEGRITY (exit=0) ===
+integrity_check: [('ok',)]
+foreign_key_check: []
+alembic_version: [('ae347fb4fadc',)]
