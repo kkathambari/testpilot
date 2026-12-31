@@ -43,7 +43,8 @@ from app.domain.enums import (
     ValidationError,
 )
 from app.evidence.storage import read_bytes_safe
-from app.jobs.queue import request_cancel_job, serialize_job
+from app.jobs.queue import request_cancel_job, requeue_job_bounded, serialize_job
+from app.jobs.worker import DEFAULT_MAX_JOB_RETRIES, RETRYABLE_ERROR_CODES
 from app.policy.redaction import redact_text
 from app.services.cases import create_case
 from app.services.exports import generate_export
@@ -572,6 +573,27 @@ def api_cancel_job(
 ) -> dict[str, Any]:
     job = request_cancel_job(session, job_id, project_id=project_id)
     return _envelope(serialize_job(job), request)
+
+
+@router.post("/jobs/{job_id}/retry")
+def api_retry_job(
+    job_id: str,
+    request: Request,
+    project_id: str | None = Query(default=None),
+    session: Session = Depends(get_db),
+) -> dict[str, Any]:
+    """Bounded retry for transient failed/interrupted jobs only (never permanent config errors)."""
+    job = session.get(Job, job_id)
+    if job is None or (project_id is not None and job.project_id != project_id):
+        raise NotFoundError("Job not found.")
+    if job.error_code and job.error_code not in RETRYABLE_ERROR_CODES:
+        raise ValidationError(
+            f"Job failure '{job.error_code}' is non-retryable and must be fixed before running again."
+        )
+    updated = requeue_job_bounded(
+        session, job_id, project_id=project_id, max_retries=DEFAULT_MAX_JOB_RETRIES
+    )
+    return _envelope(serialize_job(updated), request)
 
 
 # ---- Later-Phase Gated Endpoints (clear 503 responses) ----

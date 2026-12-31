@@ -24,6 +24,7 @@ from app.jobs.queue import (
     mark_job_progress,
     mark_job_succeeded,
     recover_interrupted_jobs,
+    requeue_job_bounded,
 )
 from app.services.ai_tasks import (
     run_analyze_task,
@@ -31,6 +32,18 @@ from app.services.ai_tasks import (
     run_generate_cases_task,
     run_mentor_answer_task,
 )
+
+RETRYABLE_ERROR_CODES = frozenset(
+    {
+        "timeout",
+        "network_error",
+        "ollama_timeout",
+        "ollama_unreachable",
+        "provider_transient",
+        "worker_interrupted",
+    }
+)
+DEFAULT_MAX_JOB_RETRIES = 2
 
 logger = logging.getLogger("testpilot.worker")
 
@@ -94,7 +107,13 @@ def execute_job(
     except AppError as exc:
         session.rollback()
         mark_job_failed(session, job_id, exc.code, exc.message)
-        return {"error_code": exc.code}
+        if exc.code in RETRYABLE_ERROR_CODES:
+            retried = requeue_job_bounded(
+                session, job_id, project_id=project_id, max_retries=DEFAULT_MAX_JOB_RETRIES
+            )
+            if retried.state == JobState.QUEUED.value:
+                return {"error_code": exc.code, "requeued": True}
+        return {"error_code": exc.code, "requeued": False}
     except Exception:
         session.rollback()
         logger.exception("Unhandled error in job %s", job_id)

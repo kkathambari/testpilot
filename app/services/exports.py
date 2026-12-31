@@ -6,7 +6,6 @@ import csv
 import io
 from typing import Any
 
-from openpyxl import Workbook
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
@@ -96,6 +95,8 @@ def _write_csv_bytes(headers: list[str], rows: list[list[Any]]) -> bytes:
 
 
 def _write_xlsx_bytes(sheets: list[tuple[str, list[str], list[list[Any]]]]) -> bytes:
+    from openpyxl import Workbook
+
     wb = Workbook()
     first = True
     for sheet_name, headers, rows in sheets:

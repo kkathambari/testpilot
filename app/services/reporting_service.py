@@ -50,7 +50,17 @@ from app.domain.enums import (
     Severity,
     ValidationError,
 )
+from app.domain.outcomes import (
+    OUTCOME_DESCRIPTIONS,
+    is_product_defect_outcome,
+    normalize_outcome,
+)
 from app.domain.time_utils import utc_now
+from app.inspections.taxonomy import (
+    classify_rule_to_category,
+    normalize_confidence,
+    normalize_severity,
+)
 from app.policy.redaction import redact_for_export
 from app.services.bugs import create_bug, serialize_bug
 
@@ -155,13 +165,16 @@ def list_unified_findings(
                 "viewport": obs.viewport if obs else "",
                 "rule_id": f.rule_id,
                 "category": f.category,
+                "defect_category": classify_rule_to_category(f.rule_id).value,
                 "title": f.title,
                 "actual": f.actual,
                 "expected": f.expected,
                 "expected_source": f.expected_source,
                 "status": f.status,
                 "suspected_severity": f.suspected_severity,
+                "severity": normalize_severity(f.suspected_severity).value,
                 "confidence_label": f.confidence_label,
+                "confidence": normalize_confidence(f.confidence_label).value,
                 "rationale": f.rationale,
                 "element_selector": f.element_selector,
                 "repro_steps": f.repro_steps_json,
@@ -246,6 +259,12 @@ def create_bug_draft_from_finding(
             "finding_display_id": fnd.display_id,
             "observation_id": fnd.observation_id,
             "rule_id": fnd.rule_id,
+            "defect_category": classify_rule_to_category(fnd.rule_id).value,
+            "confidence": normalize_confidence(fnd.confidence_label).value,
+            "severity": normalize_severity(sev_val).value,
+            "priority": pri_val,
+            "reproducibility": Reproducibility.UNKNOWN.value,
+            "environment": obs.route if obs else "",
             "evidence_key": fnd.evidence_key,
             "ai_generated": False,
         },
@@ -921,6 +940,9 @@ def list_runs_with_metrics(session: Session, project_id: str) -> list[dict[str, 
                         "title": rc.snapshot_json.get("title", ""),
                         "attempt_no": rc.attempt_no,
                         "status": rc.status,
+                        "standardized_outcome": normalize_outcome(rc.status).value,
+                        "is_product_defect": is_product_defect_outcome(rc.status),
+                        "outcome_meaning": OUTCOME_DESCRIPTIONS[normalize_outcome(rc.status)],
                         "actual_result": rc.actual_result,
                         "reason": rc.reason,
                     }

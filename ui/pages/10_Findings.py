@@ -60,7 +60,9 @@ for f in findings:
         f"[{f['status']}] {f['display_id']} — {f['title']} ({f['category']} · {f['confidence_label']})"
     ):
         st.write(
-            f"**Rule:** `{f['rule_id']}` · **Severity (suspected):** {f['suspected_severity']} · **Confidence:** `{f['confidence_label']}`"
+            f"**Rule:** `{f['rule_id']}` · **Category:** `{f.get('defect_category', f['category'])}` · "
+            f"**Severity (suspected):** {f.get('severity', f['suspected_severity'])} · "
+            f"**Confidence:** `{f.get('confidence', f['confidence_label'])}`"
         )
         if f.get("element_selector"):
             st.write(f"**Element Selector:** `{f['element_selector']}`")
@@ -75,11 +77,51 @@ for f in findings:
         if f.get("expected_source"):
             st.caption(f"Expected source: `{f['expected_source']}`")
         if f.get("evidence_key"):
+            ev_key = f["evidence_key"]
             try:
-                blob = client.download(f"/projects/{pid}/evidence/{f['evidence_key']}")
-                st.image(blob, caption=f"Evidence {f['evidence_key']}", width=640)
+                blob = client.download(f"/projects/{pid}/evidence/{ev_key}")
+                st.image(blob, caption=f"Evidence {ev_key}", width=640)
             except ApiClientError:
                 st.caption("Evidence preview unavailable.")
+            try:
+                priv = client.get(f"/projects/{pid}/evidence-privacy/{ev_key}").get("data", {})
+                for w in priv.get("warnings", []):
+                    st.caption(f"Privacy note: {w}")
+            except ApiClientError:
+                pass
+            with st.expander("Evidence Privacy Actions (Manual Mask / Delete)"):
+                m_raw = st.text_input(
+                    "Mask Regions JSON [[x1, y1, x2, y2]]",
+                    value="[[0, 0, 200, 60]]",
+                    key=f"mask_reg_{f['id']}",
+                )
+                if st.button("Apply Manual Mask & Save Copy", key=f"mask_btn_{f['id']}"):
+                    import json as _json
+
+                    try:
+                        regs = _json.loads(m_raw)
+                        client.post(
+                            f"/projects/{pid}/evidence-mask/{ev_key}",
+                            json_body={"regions": regs},
+                        )
+                        st.success("Masked screenshot copy saved.")
+                        st.rerun()
+                    except (ValueError, ApiClientError) as exc:
+                        st.error(str(exc))
+                confirm_del = st.checkbox(
+                    "Confirm delete evidence (SSD physical erasure not guaranteed)",
+                    key=f"del_chk_{f['id']}",
+                )
+                if st.button("Delete Evidence File", key=f"del_btn_{f['id']}"):
+                    if not confirm_del:
+                        st.warning("Check confirmation before deleting evidence.")
+                    else:
+                        try:
+                            client.delete(f"/projects/{pid}/evidence/{ev_key}")
+                            st.info("Evidence deleted and references cleared.")
+                            st.rerun()
+                        except ApiClientError as exc:
+                            st.error(exc.message)
         with st.form(f"rev_fnd_{f['id']}"):
             new_status = st.selectbox(
                 "Review Status",

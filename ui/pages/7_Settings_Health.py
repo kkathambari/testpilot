@@ -31,14 +31,19 @@ if mem:
     st.subheader("Host & Process Memory Safeguards")
     m1, m2, m3, m4 = st.columns(4)
     m1.metric(
-        "Total Host RAM",
-        f"{mem.get('used_gb', 0)} / {mem.get('total_gb', 0)} GB ({mem.get('used_pct', 0)}%)",
+        "Host RAM",
+        f"{mem.get('used_pct', 0)}%",
+        delta=f"{mem.get('used_gb', 0)}/{mem.get('total_gb', 0)} GB",
+        delta_color="off",
     )
     m2.metric("Python RSS", f"{mem.get('python_rss_mb', 0)} MB")
     m3.metric(
-        "Chromium RSS", f"{mem.get('chromium_rss_mb', 0)} MB ({mem.get('chromium_procs', 0)} procs)"
+        "Chromium RSS",
+        f"{mem.get('chromium_rss_mb', 0)} MB",
+        delta=f"{mem.get('chromium_procs', 0)} proc(s)",
+        delta_color="off",
     )
-    m4.metric("Safeguard Status", str(mem.get("status", "ok")).upper())
+    m4.metric("Safeguard", str(mem.get("status", "ok")).upper())
     st.caption(mem.get("message", ""))
     prof = mem.get("profile", {})
     if prof:

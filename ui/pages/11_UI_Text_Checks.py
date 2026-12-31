@@ -111,16 +111,22 @@ with tab_scan:
     if scan_data:
         for s in scan_data.get("scans", []):
             with st.expander(f"Viewport {s['viewport']} — {s['route']}", expanded=True):
-                c1, c2, c3 = st.columns(3)
+                c1, c2, c3, c4 = st.columns(4)
                 c1.metric("Text Candidates", len(s.get("text_findings", [])))
                 c2.metric("Layout Candidates", len(s.get("layout_findings", [])))
-                c3.metric("Observation ID", s["observation_id"][:8])
+                c3.metric("A11y Findings", len(s.get("a11y_findings", [])))
+                c4.metric("Observation ID", s["observation_id"][:8])
                 if s.get("text_findings"):
                     st.markdown("**Rendered Text Anomalies (Candidate — Review Required)**")
                     st.dataframe(s["text_findings"], use_container_width=True)
                 if s.get("layout_findings"):
-                    st.markdown("**DOM Layout / Accessibility Candidates**")
+                    st.markdown("**DOM Layout / Responsive Candidates**")
                     st.dataframe(s["layout_findings"], use_container_width=True)
+                if s.get("a11y_findings"):
+                    st.markdown("**Accessibility Structural Checks**")
+                    st.dataframe(s["a11y_findings"], use_container_width=True)
+                if s.get("a11y_disclaimer"):
+                    st.caption(s["a11y_disclaimer"])
                 if s.get("screenshot_key"):
                     try:
                         img = client.download(f"/projects/{pid}/evidence/{s['screenshot_key']}")

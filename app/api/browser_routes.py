@@ -20,11 +20,25 @@ from app.db.models import (
     WorkflowRun,
     WorkflowRunStep,
 )
-from app.db.repositories import get_project_or_404
+from app.db.repositories import get_project_or_404, record_audit_event
 from app.db.session import get_db
 from app.domain.enums import CapabilityUnavailableError, NotFoundError
-from app.evidence.storage import read_bytes_safe
+from app.domain.outcomes import (
+    OUTCOME_DESCRIPTIONS,
+    is_product_defect_outcome,
+    normalize_outcome,
+)
+from app.evidence.storage import read_bytes_safe, secure_delete_file, write_bytes_atomic
+from app.inspections.taxonomy import (
+    classify_rule_to_category,
+    normalize_confidence,
+    normalize_severity,
+)
 from app.runners.browser import check_playwright_available
+from app.runners.screenshot_privacy import (
+    apply_manual_masks,
+    estimate_sensitive_evidence_warnings,
+)
 from app.services.browser_service import (
     approve_workflow_revision,
     capture_live_session_page,
@@ -607,6 +621,9 @@ def api_list_workflow_runs(
                 "workflow_revision_id": r.workflow_revision_id,
                 "state": r.state,
                 "outcome": r.outcome,
+                "standardized_outcome": normalize_outcome(r.outcome).value,
+                "is_product_defect": is_product_defect_outcome(r.outcome),
+                "outcome_meaning": OUTCOME_DESCRIPTIONS[normalize_outcome(r.outcome)],
                 "summary": r.summary,
                 "created_at": r.created_at.isoformat(),
                 "steps": [
@@ -688,6 +705,9 @@ def api_list_findings(
                 "rule_id": f.rule_id,
                 "category": f.category,
                 "title": f.title,
+                "defect_category": classify_rule_to_category(f.rule_id).value,
+                "severity": normalize_severity(f.suspected_severity).value,
+                "confidence": normalize_confidence(f.confidence_label).value,
                 "actual": f.actual,
                 "expected": f.expected,
                 "expected_source": f.expected_source,
@@ -759,3 +779,152 @@ def api_download_evidence(
     except FileNotFoundError as exc:
         raise NotFoundError("Evidence file missing on disk.") from exc
     return Response(content=blob, media_type="image/png")
+
+
+class EvidenceMaskRequest(BaseModel):
+    regions: list[list[int]] = Field(min_length=1, max_length=20)
+    color: str = Field(default="#1f2937", max_length=32)
+
+
+@browser_router.get("/projects/{project_id}/evidence-privacy/{storage_key:path}")
+def api_evidence_privacy_warnings(
+    project_id: str,
+    storage_key: str,
+    request: Request,
+    session: Session = Depends(get_db),
+    settings: Settings = Depends(get_settings),
+) -> dict[str, Any]:
+    _env_gate(settings)
+    if not storage_key.startswith(f"{project_id}/"):
+        raise NotFoundError("Evidence not found in this project.")
+    obs = session.execute(
+        select(Observation).where(
+            Observation.project_id == project_id, Observation.screenshot_key == storage_key
+        )
+    ).scalar_one_or_none()
+    route = obs.route if obs else ""
+    warnings = estimate_sensitive_evidence_warnings(
+        url=route,
+        masked_count=0,
+        mask_enabled=settings.screenshot_mask_sensitive,
+        visible_text_sample="",
+    )
+    return _env(
+        {
+            "storage_key": storage_key,
+            "route": route,
+            "warnings": warnings,
+            "retention_days": settings.evidence_retention_days,
+        },
+        request,
+    )
+
+
+@browser_router.post("/projects/{project_id}/evidence-mask/{storage_key:path}")
+def api_mask_evidence(
+    project_id: str,
+    storage_key: str,
+    body: EvidenceMaskRequest,
+    request: Request,
+    session: Session = Depends(get_db),
+    settings: Settings = Depends(get_settings),
+) -> dict[str, Any]:
+    """Apply user-specified manual rectangular masks and save a redacted screenshot copy."""
+    _env_gate(settings)
+    if not storage_key.startswith(f"{project_id}/"):
+        raise NotFoundError("Evidence not found in this project.")
+    try:
+        raw_png = read_bytes_safe(settings.attachments_dir, storage_key)
+    except FileNotFoundError as exc:
+        raise NotFoundError("Evidence file missing on disk.") from exc
+    tuples = [(int(r[0]), int(r[1]), int(r[2]), int(r[3])) for r in body.regions if len(r) == 4]
+    masked_png = apply_manual_masks(raw_png, tuples, color=body.color)
+    new_key, new_sha = write_bytes_atomic(settings.attachments_dir, project_id, "png", masked_png)
+
+    obs = session.execute(
+        select(Observation).where(
+            Observation.project_id == project_id, Observation.screenshot_key == storage_key
+        )
+    ).scalar_one_or_none()
+    if obs is not None:
+        obs.screenshot_key = new_key
+        obs.screenshot_sha256 = new_sha
+    for fnd in (
+        session.execute(
+            select(Finding).where(
+                Finding.project_id == project_id, Finding.evidence_key == storage_key
+            )
+        )
+        .scalars()
+        .all()
+    ):
+        fnd.evidence_key = new_key
+    record_audit_event(
+        session,
+        project_id=project_id,
+        event_type="evidence_manually_masked",
+        object_type="evidence",
+        object_id=new_key,
+        details={"regions_count": len(tuples), "sha256": new_sha},
+    )
+    session.commit()
+    return _env(
+        {"storage_key": new_key, "sha256": new_sha, "regions_masked": len(tuples)},
+        request,
+    )
+
+
+@browser_router.delete("/projects/{project_id}/evidence/{storage_key:path}")
+def api_delete_evidence(
+    project_id: str,
+    storage_key: str,
+    request: Request,
+    session: Session = Depends(get_db),
+    settings: Settings = Depends(get_settings),
+) -> dict[str, Any]:
+    """Best-effort overwrite-then-delete evidence file and unlink DB references."""
+    _env_gate(settings)
+    if not storage_key.startswith(f"{project_id}/"):
+        raise NotFoundError("Evidence not found in this project.")
+    deleted = secure_delete_file(settings.attachments_dir, storage_key)
+    for obs in (
+        session.execute(
+            select(Observation).where(
+                Observation.project_id == project_id, Observation.screenshot_key == storage_key
+            )
+        )
+        .scalars()
+        .all()
+    ):
+        obs.screenshot_key = ""
+        obs.screenshot_sha256 = ""
+    for fnd in (
+        session.execute(
+            select(Finding).where(
+                Finding.project_id == project_id, Finding.evidence_key == storage_key
+            )
+        )
+        .scalars()
+        .all()
+    ):
+        fnd.evidence_key = None
+    record_audit_event(
+        session,
+        project_id=project_id,
+        event_type="evidence_deleted",
+        object_type="evidence",
+        object_id=storage_key,
+        details={"file_deleted": deleted},
+    )
+    session.commit()
+    return _env(
+        {
+            "deleted": deleted,
+            "storage_key": storage_key,
+            "ssd_caveat": (
+                "Single-pass overwrite + unlink performed. On SSDs or copy-on-write filesystems, "
+                "physical erasure is not guaranteed; enable OS full-disk encryption (BitLocker)."
+            ),
+        },
+        request,
+    )
