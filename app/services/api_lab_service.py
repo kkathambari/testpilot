@@ -497,7 +497,12 @@ def fetch_openapi_spec_from_env(
         if "://" in target_raw
         else urljoin(f"{origin.rstrip('/')}/", target_raw.lstrip("/"))
     )
-    if not is_url_in_scope(target_url, allowed_origins=allowed_origins, allowed_paths=allowed_paths):
+    if not is_url_in_scope(
+        target_url,
+        allowed_origins=allowed_origins,
+        allowed_paths=allowed_paths,
+        resolve_dns=(env.kind.strip().lower() != "local"),
+    ):
         raise PolicyDeniedError(
             "OpenAPI spec URL is outside the approved environment scope.",
             code="out_of_scope_url",
@@ -506,7 +511,7 @@ def fetch_openapi_spec_from_env(
     timeout_s = min(15.0, float(settings.run_step_timeout_seconds))
     try:
         with httpx.Client(follow_redirects=False, timeout=timeout_s, trust_env=False) as client:
-            with client.stream("GET", target_url) as resp:
+            with client.stream("GET", target_url, headers={"Accept-Encoding": "identity"}) as resp:
                 if resp.status_code in {301, 302, 303, 307, 308}:
                     raise PolicyDeniedError(
                         f"Blocked redirect (HTTP {resp.status_code}) while fetching OpenAPI spec.",
@@ -516,9 +521,14 @@ def fetch_openapi_spec_from_env(
                     raise ValidationError(
                         f"Failed to fetch OpenAPI spec: HTTP {resp.status_code}."
                     )
+                enc = str(resp.headers.get("content-encoding") or "").strip().lower()
+                if enc and enc not in {"identity", "none"}:
+                    raise ValidationError(
+                        f"Unsupported content-encoding '{enc}' rejected for safety."
+                    )
                 chunks: list[bytes] = []
                 total = 0
-                for chunk in resp.iter_bytes():
+                for chunk in resp.iter_raw():
                     total += len(chunk)
                     if total > MAX_COLLECTION_BYTES:
                         raise ValidationError(

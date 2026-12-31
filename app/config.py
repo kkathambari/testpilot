@@ -174,7 +174,7 @@ class Settings(BaseSettings):
     def enforce_hard_false(cls, v: bool) -> bool:
         if v:
             raise ValueError(
-                "Telemetry and production execution are disabled in SRS v1.0 baseline."
+                "Telemetry and production execution are disabled in SRS v2.0 baseline."
             )
         return False
 

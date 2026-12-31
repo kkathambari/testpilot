@@ -742,19 +742,48 @@ def create_verified_backup(settings: Settings, *, include_attachments: bool = Tr
     }
 
 
+_MAX_BACKUP_FILES = 5000
+_MAX_BACKUP_UNCOMPRESSED_BYTES = 250 * 1024 * 1024  # 250 MB
+
+
 def verify_backup_staged(backup_zip_path: Path, staged_dir: Path) -> dict[str, Any]:
-    """Extract backup to disposable staged directory and verify hashes + SQLite integrity."""
+    """Extract backup to disposable staged directory with strict zip-slip & zip-bomb guards."""
     if not backup_zip_path.exists():
         raise ValidationError("Backup archive does not exist.")
     staged_dir.mkdir(parents=True, exist_ok=True)
     base_resolved = staged_dir.resolve()
 
     with zipfile.ZipFile(backup_zip_path, "r") as zf:
-        for member in zf.namelist():
-            target = (base_resolved / member).resolve()
-            if not str(target).startswith(str(base_resolved)):
+        infos = zf.infolist()
+        if len(infos) > _MAX_BACKUP_FILES:
+            raise ValidationError(
+                f"Backup archive exceeds maximum file count ({_MAX_BACKUP_FILES})."
+            )
+        total_written = 0
+        for info in infos:
+            member = info.filename
+            if member.startswith(("/", "\\")) or "\\" in member or "\x00" in member:
                 raise ValidationError(f"Unsafe path in backup archive: {member}")
-        zf.extractall(base_resolved)
+            target = (base_resolved / member).resolve()
+            try:
+                target.relative_to(base_resolved)
+            except ValueError as exc:
+                raise ValidationError(f"Unsafe path in backup archive: {member}") from exc
+            if info.is_dir():
+                target.mkdir(parents=True, exist_ok=True)
+                continue
+            target.parent.mkdir(parents=True, exist_ok=True)
+            with zf.open(info, "r") as src, target.open("wb") as dst:
+                while True:
+                    chunk = src.read(65536)
+                    if not chunk:
+                        break
+                    total_written += len(chunk)
+                    if total_written > _MAX_BACKUP_UNCOMPRESSED_BYTES:
+                        raise ValidationError(
+                            "Backup archive exceeds maximum safe uncompressed size limit."
+                        )
+                    dst.write(chunk)
 
     manifest_path = base_resolved / "manifest.json"
     if not manifest_path.exists():

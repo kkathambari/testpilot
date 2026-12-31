@@ -45,7 +45,11 @@ def _origin_allows_local_or_private(norm_origins: set[str], host: str) -> tuple[
 
 
 def is_url_in_scope(
-    url: str, *, allowed_origins: list[str], allowed_paths: list[str] | None = None
+    url: str,
+    *,
+    allowed_origins: list[str],
+    allowed_paths: list[str] | None = None,
+    resolve_dns: bool = False,
 ) -> bool:
     """Verify URL passes SSRF safety, normalized origin, and optional path prefix allowlist."""
     parsed = urlparse(url)
@@ -57,7 +61,7 @@ def is_url_in_scope(
         url,
         allow_loopback=allow_loopback,
         allow_private=allow_private,
-        resolve_dns=False,
+        resolve_dns=resolve_dns,
         check_traversal=True,
     )
     if not safety.safe:

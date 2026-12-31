@@ -40,7 +40,12 @@ mem_status = str(mem_info.get("status") or "unknown").upper()
 mem_used_pct = mem_info.get("used_pct", "?")
 b1, b2, b3 = st.columns(3)
 b1.info(f"**{ai_label}**")
-b2.info(f"**RAM Status: {mem_status}** ({mem_used_pct}% host used)")
+if mem_status == "SHUTDOWN":
+    b2.error(f"**RAM Status: {mem_status}** ({mem_used_pct}% host used — scans blocked)")
+elif mem_status in {"WARNING", "SUSPEND"}:
+    b2.warning(f"**RAM Status: {mem_status}** ({mem_used_pct}% host used)")
+else:
+    b2.info(f"**RAM Status: {mem_status}** ({mem_used_pct}% host used)")
 b3.info("**Safety Rails:** Loopback only · Prod blocked · Telemetry OFF")
 
 if active_project is None:

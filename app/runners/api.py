@@ -5,6 +5,7 @@ from __future__ import annotations
 import json
 import re
 import time
+import zlib
 from dataclasses import dataclass
 from typing import Any
 from urllib.parse import urlencode, urljoin
@@ -186,6 +187,7 @@ def execute_api_request(
     if resolved_query:
         full_url = f"{full_url}?{urlencode(resolved_query)}"
 
+    resolved_headers.setdefault("Accept-Encoding", "identity")
     # Confirm final URL origin/path/SSRF safety BEFORE opening socket
     try:
         origin_match = extract_origin(full_url) == extract_origin(base_origin)
@@ -200,13 +202,16 @@ def execute_api_request(
         )
 
     byte_cap = max(1024, int(max_response_bytes))
+    raw_cap = byte_cap  # Reject oversized raw compressed streams too (decompression-bomb guard)
     t0 = time.monotonic()
     resp_status = 0
     resp_headers: httpx.Headers = httpx.Headers()
     chunks: list[bytes] = []
     bytes_read = 0
+    raw_bytes_read = 0
     truncated = False
     declared_len: int | None = None
+    decompression_error = ""
 
     try:
         with httpx.Client(
@@ -249,18 +254,47 @@ def execute_api_request(
                             f"Blocked redirect ({resp_status}) to out-of-scope destination.",
                         )
 
-                # Abort streaming as soon as byte_cap is exceeded (never buffers full oversized body!)
-                for chunk in resp.iter_bytes():
-                    if not chunk:
-                        continue
-                    remaining = byte_cap - bytes_read
-                    if len(chunk) > remaining:
-                        chunks.append(chunk[:remaining])
-                        bytes_read += remaining
-                        truncated = True
-                        break
-                    chunks.append(chunk)
-                    bytes_read += len(chunk)
+                # Stream raw bytes with bounded decompression (defends against gzip/deflate bombs!)
+                enc = str(resp_headers.get("content-encoding") or "").strip().lower()
+                decomp: zlib._Decompress | None = None
+                if enc == "gzip":
+                    decomp = zlib.decompressobj(16 + zlib.MAX_WBITS)
+                elif enc == "deflate":
+                    decomp = zlib.decompressobj(zlib.MAX_WBITS)
+                elif enc and enc not in {"identity", "none"}:
+                    decompression_error = f"Unsupported content-encoding '{enc}' rejected for safety."
+
+                if not decompression_error:
+                    for raw_chunk in resp.iter_raw():
+                        if not raw_chunk:
+                            continue
+                        raw_bytes_read += len(raw_chunk)
+                        if raw_bytes_read > raw_cap:
+                            truncated = True
+                            break
+                        if decomp is not None:
+                            remaining = byte_cap - bytes_read
+                            try:
+                                out_chunk = decomp.decompress(raw_chunk, remaining + 1)
+                            except zlib.error:
+                                decompression_error = "Corrupt or invalid compressed response stream."
+                                break
+                            if len(out_chunk) > remaining or decomp.unconsumed_tail:
+                                chunks.append(out_chunk[:remaining])
+                                bytes_read += min(len(out_chunk), remaining)
+                                truncated = True
+                                break
+                            chunks.append(out_chunk)
+                            bytes_read += len(out_chunk)
+                        else:
+                            remaining = byte_cap - bytes_read
+                            if len(raw_chunk) > remaining:
+                                chunks.append(raw_chunk[:remaining])
+                                bytes_read += remaining
+                                truncated = True
+                                break
+                            chunks.append(raw_chunk)
+                            bytes_read += len(raw_chunk)
     except httpx.TimeoutException:
         elapsed_ms = int((time.monotonic() - t0) * 1000)
         return ApiExecutionResult(
@@ -277,7 +311,25 @@ def execute_api_request(
     elapsed_ms = int((time.monotonic() - t0) * 1000)
     raw_bytes = b"".join(chunks)
     san_headers = redact_headers(resp_headers, secret_values=secret_values)
-    reported_len = declared_len if (truncated and declared_len and declared_len > bytes_read) else bytes_read
+    reported_len = (
+        declared_len if (truncated and declared_len and declared_len > bytes_read) else bytes_read
+    )
+
+    if decompression_error:
+        return ApiExecutionResult(
+            method=norm_method,
+            resolved_path=rel_path,
+            status_code=resp_status,
+            elapsed_ms=elapsed_ms,
+            content_type=str(resp_headers.get("content-type") or "")[:120],
+            content_length=reported_len,
+            sanitized_headers=san_headers,
+            sanitized_body_excerpt="",
+            assertion_results=[],
+            outcome="blocked",
+            error_category="decompression_guard",
+            error_message=decompression_error,
+        )
 
     if truncated and (not assertions):
         return ApiExecutionResult(
