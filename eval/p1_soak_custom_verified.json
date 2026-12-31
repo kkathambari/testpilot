@@ -1,0 +1,147 @@
+{
+  "status": "completed",
+  "started_at_utc": "2026-12-31T17:10:53.917310+00:00",
+  "completed_at_utc": "2026-12-31T17:11:00.192984+00:00",
+  "ai_provider": "disabled",
+  "memory_profile": {
+    "profile": "custom",
+    "safeguards_enabled": true,
+    "emergency_cleanup_enforced": true,
+    "warn_pct": 94,
+    "suspend_pct": 96,
+    "shutdown_pct": 98,
+    "ai_context_tokens": 2048,
+    "ai_case_batch": 2,
+    "idle_timeout_seconds": 300
+  },
+  "target_minutes": 0.0,
+  "sleep_interval_s": 1.0,
+  "cycles_completed": 5,
+  "safety_event": null,
+  "failure_detail": null,
+  "timing_breakdown": {
+    "setup_and_browser_launch_ms": 952,
+    "cycles_wall_ms_incl_sleeps": 2968,
+    "sum_active_cycle_ms": 2962,
+    "stop_and_settle_ms": 2172,
+    "total_wall_seconds": 7.16,
+    "python_cpu_seconds": 1.44,
+    "avg_cycle_ms": 592.4,
+    "p95_cycle_ms": 702.0,
+    "avg_scan_ms": 159.0,
+    "p95_scan_ms": 186.0
+  },
+  "memory_mb": {
+    "python_start_mb": 110.5,
+    "python_first_cycle_mb": 120.3,
+    "python_last_cycle_mb": 120.6,
+    "python_peak_mb": 120.6,
+    "python_growth_total_mb": 0.3,
+    "python_growth_per_cycle_mb": 0.075,
+    "browser_first_cycle_mb": 215.9,
+    "browser_last_cycle_mb": 227.3,
+    "browser_peak_mb": 227.3,
+    "browser_growth_total_mb": 11.4,
+    "browser_before_close_mb": 227.3,
+    "browser_procs_before_close": 4,
+    "browser_after_close_mb": 0.0,
+    "browser_procs_after_close": 0,
+    "python_before_close_mb": 120.6,
+    "python_after_close_mb": 120.5
+  },
+  "system_ram": {
+    "start": {
+      "total_gb": 7.65,
+      "used_gb": 6.71,
+      "avail_gb": 0.94,
+      "used_pct": 87
+    },
+    "peak_used_gb": 6.92,
+    "peak_used_pct": 90,
+    "min_avail_gb": 0.73,
+    "before_close": {
+      "total_gb": 7.65,
+      "used_gb": 6.86,
+      "avail_gb": 0.8,
+      "used_pct": 89
+    },
+    "after_close": {
+      "total_gb": 7.65,
+      "used_gb": 6.65,
+      "avail_gb": 1.0,
+      "used_pct": 86
+    }
+  },
+  "samples": [
+    {
+      "cycle": 1,
+      "elapsed_s": 0.7,
+      "nav_ms": 265,
+      "capture_ms": 265,
+      "scan_ms": 172,
+      "cycle_ms": 702,
+      "python_rss_mb": 120.3,
+      "browser_rss_mb": 215.9,
+      "browser_procs": 4,
+      "sys_used_gb": 6.92,
+      "sys_avail_gb": 0.73,
+      "sys_used_pct": 90
+    },
+    {
+      "cycle": 2,
+      "elapsed_s": 1.2,
+      "nav_ms": 219,
+      "capture_ms": 171,
+      "scan_ms": 140,
+      "cycle_ms": 530,
+      "python_rss_mb": 120.4,
+      "browser_rss_mb": 217.4,
+      "browser_procs": 4,
+      "sys_used_gb": 6.92,
+      "sys_avail_gb": 0.73,
+      "sys_used_pct": 90
+    },
+    {
+      "cycle": 3,
+      "elapsed_s": 1.8,
+      "nav_ms": 234,
+      "capture_ms": 140,
+      "scan_ms": 141,
+      "cycle_ms": 515,
+      "python_rss_mb": 120.5,
+      "browser_rss_mb": 225.3,
+      "browser_procs": 4,
+      "sys_used_gb": 6.87,
+      "sys_avail_gb": 0.78,
+      "sys_used_pct": 89
+    },
+    {
+      "cycle": 4,
+      "elapsed_s": 2.4,
+      "nav_ms": 233,
+      "capture_ms": 188,
+      "scan_ms": 186,
+      "cycle_ms": 607,
+      "python_rss_mb": 120.5,
+      "browser_rss_mb": 223.1,
+      "browser_procs": 4,
+      "sys_used_gb": 6.85,
+      "sys_avail_gb": 0.8,
+      "sys_used_pct": 89
+    },
+    {
+      "cycle": 5,
+      "elapsed_s": 3.0,
+      "nav_ms": 266,
+      "capture_ms": 186,
+      "scan_ms": 156,
+      "cycle_ms": 608,
+      "python_rss_mb": 120.6,
+      "browser_rss_mb": 227.3,
+      "browser_procs": 4,
+      "sys_used_gb": 6.86,
+      "sys_avail_gb": 0.8,
+      "sys_used_pct": 89
+    }
+  ]
+}

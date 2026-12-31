@@ -6,10 +6,17 @@ import pytest
 from app.config import Settings
 from app.domain.enums import TooManyJobsError
 from app.policy.memory import enforce_memory_safeguard, evaluate_memory_status, get_memory_snapshot
+from pydantic_settings import SettingsConfigDict
+
+
+class _IsolatedSettings(Settings):
+    """Settings subclass isolated from ambient CI/host environment variables and .env."""
+
+    model_config = SettingsConfigDict(env_prefix="__TESTPILOT_ISOLATED__", env_file=None)
 
 
 def test_default_ai_provider_is_disabled_and_thresholds_configured(tmp_path) -> None:
-    cfg = Settings(data_dir=tmp_path / "cfg")
+    cfg = _IsolatedSettings(data_dir=tmp_path / "cfg")
     assert cfg.ai_provider == "disabled"
     assert cfg.memory_safeguards_enabled is True
     assert cfg.memory_warn_pct == 85

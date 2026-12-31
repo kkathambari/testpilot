@@ -140,7 +140,14 @@ def test_p1_06_incomplete_batch_reported_explicitly(temp_settings: Settings) -> 
 
 @pytest.mark.unit
 def test_p1_08_capabilities_expose_experimental_status(tmp_path) -> None:
-    cfg = Settings(_env_file=None, data_dir=tmp_path / "d")
+    from pydantic_settings import SettingsConfigDict
+
+    class _IsolatedSettings(Settings):
+        """Isolate default capability assertions from ambient CI/host env vars."""
+
+        model_config = SettingsConfigDict(env_prefix="__TESTPILOT_ISOLATED__", env_file=None)
+
+    cfg = _IsolatedSettings(data_dir=tmp_path / "d")
     caps = cfg.capabilities()
     assert caps["srs_version"] == "2.0"
     assert caps["ai_generation_status"] == "experimental"

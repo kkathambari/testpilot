@@ -184,16 +184,19 @@ def _read_windows_telemetry() -> dict[str, Any]:
             ("szExeFile", wt.WCHAR * 260),
         ]
 
-    k32 = ctypes.windll.kernel32
+    # Use private WinDLL instances + c_void_p so we NEVER mutate the global
+    # ctypes.windll.kernel32 / ctypes.windll.psapi singletons shared with callers.
+    k32 = ctypes.WinDLL("kernel32", use_last_error=True)
     k32.GetCurrentProcess.restype = wt.HANDLE
     k32.CreateToolhelp32Snapshot.restype = wt.HANDLE
     k32.OpenProcess.restype = wt.HANDLE
     k32.OpenProcess.argtypes = [wt.DWORD, wt.BOOL, wt.DWORD]
     k32.CloseHandle.argtypes = [wt.HANDLE]
-    k32.Process32FirstW.argtypes = [wt.HANDLE, ctypes.POINTER(_PE32)]
-    k32.Process32NextW.argtypes = [wt.HANDLE, ctypes.POINTER(_PE32)]
-    psapi = ctypes.windll.psapi
-    psapi.GetProcessMemoryInfo.argtypes = [wt.HANDLE, ctypes.POINTER(_PMC), wt.DWORD]
+    k32.GlobalMemoryStatusEx.argtypes = [ctypes.c_void_p]
+    k32.Process32FirstW.argtypes = [wt.HANDLE, ctypes.c_void_p]
+    k32.Process32NextW.argtypes = [wt.HANDLE, ctypes.c_void_p]
+    psapi = ctypes.WinDLL("psapi", use_last_error=True)
+    psapi.GetProcessMemoryInfo.argtypes = [wt.HANDLE, ctypes.c_void_p, wt.DWORD]
     psapi.GetProcessMemoryInfo.restype = wt.BOOL
 
     m = _MEMSTAT()

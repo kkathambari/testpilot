@@ -1,0 +1,81 @@
+{
+  "status": "safety_suspended",
+  "started_at_utc": "2026-12-31T17:10:42.055051+00:00",
+  "completed_at_utc": "2026-12-31T17:10:49.007811+00:00",
+  "ai_provider": "disabled",
+  "memory_profile": {
+    "profile": "standard",
+    "safeguards_enabled": true,
+    "emergency_cleanup_enforced": true,
+    "warn_pct": 85,
+    "suspend_pct": 90,
+    "shutdown_pct": 95,
+    "ai_context_tokens": 2048,
+    "ai_case_batch": 2,
+    "idle_timeout_seconds": 300
+  },
+  "target_minutes": 0.0,
+  "sleep_interval_s": 1.0,
+  "cycles_completed": 0,
+  "safety_event": {
+    "operation": "scan_current",
+    "cycle": 1,
+    "code": "memory_suspended",
+    "message": "Host RAM at 92% (>= 90% suspend threshold). New scans suspended until memory drops below threshold."
+  },
+  "failure_detail": null,
+  "timing_breakdown": {
+    "setup_and_browser_launch_ms": 4139,
+    "cycles_wall_ms_incl_sleeps": 0,
+    "sum_active_cycle_ms": 0,
+    "stop_and_settle_ms": 2202,
+    "total_wall_seconds": 7.78,
+    "python_cpu_seconds": 1.08,
+    "avg_cycle_ms": 0.0,
+    "p95_cycle_ms": 0.0,
+    "avg_scan_ms": 0.0,
+    "p95_scan_ms": 0.0
+  },
+  "memory_mb": {
+    "python_start_mb": 110.6,
+    "python_first_cycle_mb": 110.6,
+    "python_last_cycle_mb": 110.6,
+    "python_peak_mb": 110.6,
+    "python_growth_total_mb": 0.0,
+    "python_growth_per_cycle_mb": 0.0,
+    "browser_first_cycle_mb": 0.0,
+    "browser_last_cycle_mb": 0.0,
+    "browser_peak_mb": 0.0,
+    "browser_growth_total_mb": 0.0,
+    "browser_before_close_mb": 207.0,
+    "browser_procs_before_close": 4,
+    "browser_after_close_mb": 0.0,
+    "browser_procs_after_close": 0,
+    "python_before_close_mb": 120.5,
+    "python_after_close_mb": 120.4
+  },
+  "system_ram": {
+    "start": {
+      "total_gb": 7.65,
+      "used_gb": 6.87,
+      "avail_gb": 0.78,
+      "used_pct": 89
+    },
+    "peak_used_gb": 6.87,
+    "peak_used_pct": 89,
+    "min_avail_gb": 0.78,
+    "before_close": {
+      "total_gb": 7.65,
+      "used_gb": 7.04,
+      "avail_gb": 0.61,
+      "used_pct": 92
+    },
+    "after_close": {
+      "total_gb": 7.65,
+      "used_gb": 6.72,
+      "avail_gb": 0.93,
+      "used_pct": 87
+    }
+  },
+  "samples": []
+}
