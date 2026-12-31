@@ -129,7 +129,7 @@ def test_p1_06_incomplete_batch_reported_explicitly(temp_settings: Settings) -> 
 
 @pytest.mark.unit
 def test_p1_08_capabilities_expose_experimental_status(tmp_path) -> None:
-    cfg = Settings(data_dir=tmp_path / "d")
+    cfg = Settings(_env_file=None, data_dir=tmp_path / "d")
     caps = cfg.capabilities()
     assert caps["srs_version"] == "2.0"
     assert caps["ai_generation_status"] == "experimental"

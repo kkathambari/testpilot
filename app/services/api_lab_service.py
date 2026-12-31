@@ -42,6 +42,7 @@ from app.db.repositories import (
 from app.domain.enums import ConflictError, PolicyDeniedError, ValidationError
 from app.domain.time_utils import utc_now
 from app.inspections.api_assertions import VALID_OPERATORS, generate_api_input_variants
+from app.policy.redaction import redact_for_export
 from app.runners.api import ALL_ALLOWED_METHODS, MUTATING_METHODS, execute_api_request
 from app.runners.openapi_import import parse_openapi_spec
 from app.runners.policy_adapter import (
@@ -56,14 +57,10 @@ from app.runners.postman_import import (
 )
 
 _HTTP_EVENT_RE = re.compile(r"(GET|HEAD|POST|PUT|PATCH|DELETE)\s+(\S+)", re.IGNORECASE)
-_CSV_DANGEROUS = ("=", "+", "-", "@", "\t", "\r")
 
 
 def _safe_csv_cell(val: Any) -> str:
-    txt = str(val if val is not None else "")
-    if txt.startswith(_CSV_DANGEROUS):
-        return f"'{txt}"
-    return txt
+    return redact_for_export(val)
 
 
 def compute_api_plan_hash(

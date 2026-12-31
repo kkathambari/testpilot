@@ -51,16 +51,15 @@ from app.domain.enums import (
     ValidationError,
 )
 from app.domain.time_utils import utc_now
+from app.policy.redaction import redact_for_export
 from app.services.bugs import create_bug, serialize_bug
 
-_CSV_DANGEROUS = ("=", "+", "-", "@", "\t", "\r")
 _POSITIVE_WORDS = frozenset({"valid", "accept", "accepted", "success", "allow", "allowed", "pass", "show", "present", "enabled"})
 _NEGATIVE_WORDS = frozenset({"invalid", "reject", "rejected", "fail", "deny", "denied", "error", "hide", "missing", "disabled", "blank", "empty"})
 
 
 def _safe_csv(val: Any) -> str:
-    txt = str(val if val is not None else "")
-    return f"'{txt}" if txt.startswith(_CSV_DANGEROUS) else txt
+    return redact_for_export(val)
 
 
 def _polarity(text: str) -> str:

@@ -26,7 +26,7 @@ from app.db.repositories import get_project_or_404, record_audit_event
 from app.domain.enums import CaseLifecycle, ValidationError
 from app.domain.time_utils import format_local
 from app.evidence.storage import write_bytes_atomic
-from app.policy.redaction import sanitize_spreadsheet_cell
+from app.policy.redaction import redact_for_export
 
 # Stable export column schemas (SRS Section 12.1)
 CASE_STEP_COLUMNS = [
@@ -90,7 +90,7 @@ def _write_csv_bytes(headers: list[str], rows: list[list[Any]]) -> bytes:
     writer = csv.writer(buf, lineterminator="\r\n")
     writer.writerow(headers)
     for row in rows:
-        writer.writerow([sanitize_spreadsheet_cell(val) for val in row])
+        writer.writerow([redact_for_export(val) for val in row])
     # UTF-8 with BOM for Windows Excel compatibility (Section 12.1)
     return buf.getvalue().encode("utf-8-sig")
 
@@ -105,7 +105,7 @@ def _write_xlsx_bytes(sheets: list[tuple[str, list[str], list[list[Any]]]]) -> b
         ws.title = sheet_name
         ws.append(headers)
         for row in rows:
-            safe_row = [sanitize_spreadsheet_cell(val) for val in row]
+            safe_row = [redact_for_export(val) for val in row]
             ws.append(safe_row)
         # Force all cells to text format so formula-like strings remain literal text (FR-107).
         for row_cells in ws.iter_rows(min_row=2):

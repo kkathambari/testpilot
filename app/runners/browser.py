@@ -15,6 +15,12 @@ import time
 from collections.abc import Callable
 from typing import Any
 
+from app.policy.network_policy import (
+    READONLY_INIT_SCRIPT,
+    NetworkPolicyMode,
+    evaluate_browser_request,
+    is_readonly_mode,
+)
 from app.policy.redaction import redact_text
 from app.runners.browser_inspect import READ_ONLY_INSPECT_SCRIPT, summarize_inventory
 from app.runners.contracts import (
@@ -90,49 +96,128 @@ def _install_scope_guard(
     allowed_origins: list[str],
     allowed_paths: list[str] | None,
     events: list[ConsoleOrNetworkEvent],
+    policy_mode: NetworkPolicyMode = NetworkPolicyMode.AUTHORIZED_MUTATION,
 ) -> None:
-    def _route_handler(route: Any) -> None:
-        req = route.request
-        req_url = req.url
-        if not is_url_in_scope(req_url, allowed_origins=allowed_origins, allowed_paths=allowed_paths):
+    """Install fail-closed Playwright route, WebSocket, and optional read-only DOM guards."""
+    if policy_mode in {
+        NetworkPolicyMode.READONLY_DISCOVERY,
+        NetworkPolicyMode.READONLY_INSPECTION,
+    }:
+        context.add_init_script(READONLY_INIT_SCRIPT)
+
+    if is_readonly_mode(policy_mode) and hasattr(context, "route_web_socket"):
+        def _ws_handler(ws_route: Any) -> None:
+            ws_url = ""
+            try:
+                ws_url = str(getattr(ws_route, "url", "") or "")
+            except Exception:
+                ws_url = ""
             events.append(
                 ConsoleOrNetworkEvent(
-                    kind="scope_blocked",
-                    message="Blocked out-of-scope request",
-                    route=sanitize_route(req_url),
+                    kind="policy_blocked",
+                    message=f"Blocked WebSocket connection under '{policy_mode.value}' policy",
+                    route=sanitize_route(ws_url),
                 )
             )
-            route.abort("blockedbyclient")
-            return
-        # For top-level document navigations, inspect 3xx redirects BEFORE Chromium resolves DNS.
-        if req.is_navigation_request():
-            try:
-                api_resp = route.fetch(max_redirects=0)
-            except Exception:
-                route.continue_()
-                return
-            if api_resp.status in {301, 302, 303, 307, 308}:
-                loc = str(api_resp.headers.get("location") or "")
-                if loc:
-                    from urllib.parse import urljoin
+            ws_route.close(code=1008, reason="Blocked by TestPilot read-only policy")
 
-                    resolved = urljoin(req_url, loc)
-                    if not is_url_in_scope(
-                        resolved, allowed_origins=allowed_origins, allowed_paths=allowed_paths
-                    ):
+        try:
+            context.route_web_socket("**/*", _ws_handler)
+        except Exception as exc:
+            events.append(
+                ConsoleOrNetworkEvent(
+                    kind="policy_blocked",
+                    message=f"WebSocket route guard unavailable: {type(exc).__name__}",
+                    route="",
+                )
+            )
+
+    def _route_handler(route: Any) -> None:
+        try:
+            req = route.request
+            req_url = str(req.url)
+            req_method = str(getattr(req, "method", "GET") or "GET").upper()
+            res_type = str(getattr(req, "resource_type", "") or "")
+            post_data = None
+            try:
+                post_data = req.post_data
+            except Exception:
+                post_data = None
+            req_headers = None
+            try:
+                req_headers = dict(req.headers or {})
+            except Exception:
+                req_headers = None
+
+            decision = evaluate_browser_request(
+                mode=policy_mode,
+                url=req_url,
+                method=req_method,
+                resource_type=res_type,
+                post_data=post_data,
+                allowed_origins=allowed_origins,
+                allowed_paths=allowed_paths,
+                allow_form_submit=(policy_mode == NetworkPolicyMode.AUTHORIZED_MUTATION),
+                headers=req_headers,
+            )
+            if not decision.allowed:
+                events.append(
+                    ConsoleOrNetworkEvent(
+                        kind=decision.event_kind,
+                        message=decision.reason,
+                        route=sanitize_route(req_url),
+                    )
+                )
+                route.abort("blockedbyclient")
+                return
+
+            if req.is_navigation_request():
+                try:
+                    api_resp = route.fetch(max_redirects=0)
+                except Exception:
+                    if is_readonly_mode(policy_mode):
                         events.append(
                             ConsoleOrNetworkEvent(
-                                kind="scope_blocked",
-                                message=f"Blocked out-of-scope redirect (HTTP {api_resp.status})",
-                                route=sanitize_route(resolved),
-                                status_code=api_resp.status,
+                                kind="policy_blocked",
+                                message="Blocked navigation because redirect inspection failed closed",
+                                route=sanitize_route(req_url),
                             )
                         )
                         route.abort("blockedbyclient")
                         return
-            route.fulfill(response=api_resp)
-            return
-        route.continue_()
+                    route.continue_()
+                    return
+                if api_resp.status in {301, 302, 303, 307, 308}:
+                    loc = str(api_resp.headers.get("location") or "")
+                    if loc:
+                        from urllib.parse import urljoin
+
+                        resolved = urljoin(req_url, loc)
+                        if not is_url_in_scope(
+                            resolved, allowed_origins=allowed_origins, allowed_paths=allowed_paths
+                        ):
+                            events.append(
+                                ConsoleOrNetworkEvent(
+                                    kind="scope_blocked",
+                                    message=f"Blocked out-of-scope redirect (HTTP {api_resp.status})",
+                                    route=sanitize_route(resolved),
+                                    status_code=api_resp.status,
+                                )
+                            )
+                            route.abort("blockedbyclient")
+                            return
+                route.fulfill(response=api_resp)
+                return
+            route.continue_()
+        except Exception:
+            events.append(
+                ConsoleOrNetworkEvent(
+                    kind="policy_blocked",
+                    message="Blocked request because scope guard failed closed",
+                    route="",
+                )
+            )
+            route.abort("blockedbyclient")
 
     context.route("**/*", _route_handler)
 
@@ -170,7 +255,11 @@ def capture_page_snapshot(
         context = browser.new_context(**ctx_kwargs)
         try:
             _install_scope_guard(
-                context, allowed_origins=allowed_origins, allowed_paths=allowed_paths, events=events
+                context,
+                allowed_origins=allowed_origins,
+                allowed_paths=allowed_paths,
+                events=events,
+                policy_mode=NetworkPolicyMode.READONLY_INSPECTION,
             )
             page = context.new_page()
             page.on("popup", lambda popup: popup.close())
@@ -445,9 +534,18 @@ def run_workflow_plan(
         if storage_state is not None:
             wf_ctx_kwargs["storage_state"] = storage_state
         context = browser.new_context(**wf_ctx_kwargs)
+        wf_policy_mode = (
+            NetworkPolicyMode.AUTHORIZED_MUTATION
+            if plan.allow_mutations
+            else NetworkPolicyMode.APPROVED_EXECUTION
+        )
         try:
             _install_scope_guard(
-                context, allowed_origins=allowed_origins, allowed_paths=allowed_paths, events=events
+                context,
+                allowed_origins=allowed_origins,
+                allowed_paths=allowed_paths,
+                events=events,
+                policy_mode=wf_policy_mode,
             )
             page = context.new_page()
             page.on("popup", lambda popup: popup.close())

@@ -68,6 +68,11 @@ def run_supervised_site_crawl(
     login_session_closed = False
     if session_id:
         bs = get_scoped_or_404(session, BrowserSession, project_id, session_id, "Browser session")
+        if bs.environment_id != env.id:
+            raise PolicyDeniedError(
+                "Browser session belongs to a different environment and cannot be reused here.",
+                code="cross_environment_session_denied",
+            )
         live = session_manager.get(bs.id, project_id)
         if live is not None:
             if not start_url and live.current_url:

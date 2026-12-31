@@ -18,6 +18,7 @@ def test_finding_evidence_statuses_health_memory_and_pilot_dashboard(tmp_path: P
     data_dir.mkdir(parents=True, exist_ok=True)
     db_path = data_dir / "testpilot.db"
     settings = Settings(
+        _env_file=None,
         data_dir=data_dir,
         db_url=f"sqlite:///{db_path.as_posix()}",
         ai_provider="disabled",
