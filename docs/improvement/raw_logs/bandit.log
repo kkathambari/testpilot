@@ -1,0 +1,255 @@
+Run started:2026-12-31 14:25:14.615830+00:00
+
+Test results:
+>> Issue: [B101:assert_used] Use of assert detected. The enclosed code will be removed when compiling to optimised byte code.
+   Severity: Low   Confidence: High
+   CWE: CWE-703 (https://cwe.mitre.org/data/definitions/703.html)
+   More Info: https://bandit.readthedocs.io/en/1.9.4/plugins/b101_assert_used.html
+   Location: app\ai\orchestrator.py:123:4
+122	    # Unreachable due to raise on attempt == 1, kept for type safety.
+123	    assert last_resp is not None
+124	    raise ValidationError("AI generation failed validation.", code="ai_schema_invalid")
+
+--------------------------------------------------
+>> Issue: [B101:assert_used] Use of assert detected. The enclosed code will be removed when compiling to optimised byte code.
+   Severity: Low   Confidence: High
+   CWE: CWE-703 (https://cwe.mitre.org/data/definitions/703.html)
+   More Info: https://bandit.readthedocs.io/en/1.9.4/plugins/b101_assert_used.html
+   Location: app\db\session.py:53:4
+52	        init_db()
+53	    assert _engine is not None
+54	    return _engine
+
+--------------------------------------------------
+>> Issue: [B101:assert_used] Use of assert detected. The enclosed code will be removed when compiling to optimised byte code.
+   Severity: Low   Confidence: High
+   CWE: CWE-703 (https://cwe.mitre.org/data/definitions/703.html)
+   More Info: https://bandit.readthedocs.io/en/1.9.4/plugins/b101_assert_used.html
+   Location: app\db\session.py:61:4
+60	        init_db()
+61	    assert _SessionLocal is not None
+62	    return _SessionLocal
+
+--------------------------------------------------
+>> Issue: [B105:hardcoded_password_string] Possible hardcoded password: 'pass'
+   Severity: Low   Confidence: Medium
+   CWE: CWE-259 (https://cwe.mitre.org/data/definitions/259.html)
+   More Info: https://bandit.readthedocs.io/en/1.9.4/plugins/b105_hardcoded_password_string.html
+   Location: app\domain\enums.py:100:11
+99	    NOT_RUN = "not_run"
+100	    PASS = "pass"  # noqa: S105
+101	    FAIL = "fail"
+
+--------------------------------------------------
+>> Issue: [B105:hardcoded_password_string] Possible hardcoded password: 'PASS'
+   Severity: Low   Confidence: Medium
+   CWE: CWE-259 (https://cwe.mitre.org/data/definitions/259.html)
+   More Info: https://bandit.readthedocs.io/en/1.9.4/plugins/b105_hardcoded_password_string.html
+   Location: app\domain\outcomes.py:15:11
+14	class StandardizedOutcome(StrEnum):
+15	    PASS = "PASS"  # noqa: S105
+16	    FAIL = "FAIL"
+
+--------------------------------------------------
+>> Issue: [B101:assert_used] Use of assert detected. The enclosed code will be removed when compiling to optimised byte code.
+   Severity: Low   Confidence: High
+   CWE: CWE-703 (https://cwe.mitre.org/data/definitions/703.html)
+   More Info: https://bandit.readthedocs.io/en/1.9.4/plugins/b101_assert_used.html
+   Location: app\domain\time_utils.py:30:4
+29	    aware = ensure_utc(dt)
+30	    assert aware is not None
+31	    return aware.astimezone(ZoneInfo(timezone_name)).strftime("%Y-%m-%d %H:%M:%S %Z")
+
+--------------------------------------------------
+>> Issue: [B105:hardcoded_password_string] Possible hardcoded password: 'password'
+   Severity: Low   Confidence: Medium
+   CWE: CWE-259 (https://cwe.mitre.org/data/definitions/259.html)
+   More Info: https://bandit.readthedocs.io/en/1.9.4/plugins/b105_hardcoded_password_string.html
+   Location: app\inspections\text_rules.py:47:4
+46	    "adn": "and",
+47	    "passwrd": "password",
+48	    "pasword": "password",
+49	    "submt": "submit",
+50	    "submmit": "submit",
+51	    "cancle": "cancel",
+52	    "logn": "login",
+53	    "chkout": "checkout",
+54	    "checout": "checkout",
+55	    "paymnt": "payment",
+56	    "paymet": "payment",
+57	    "invioce": "invoice",
+58	    "invoce": "invoice",
+59	    "quantiy": "quantity",
+60	    "qunatity": "quantity",
+61	    "custmer": "customer",
+62	    "customr": "customer",
+63	    "adres": "address",
+64	    "adress": "address",
+65	    "emial": "email",
+66	    "buton": "button",
+67	    "messge": "message",
+68	    "mesage": "message",
+69	    "sumary": "summary",
+70	    "summry": "summary",
+71	    "acount": "account",
+72	    "proflie": "profile",
+73	    "setings": "settings",
+74	    "delte": "delete",
+75	    "updae": "update",
+76	    "serach": "search",
+77	    "saerch": "search",
+78	    "confrm": "confirm",
+79	    "verfiy": "verify",
+80	    "avalable": "available",
+81	    "requried": "required",
+82	    "invlaid": "invalid",
+83	    "unavalable": "unavailable",
+84	    "tranfer": "transfer",
+85	    "discont": "discount",
+86	    "shiping": "shipping",
+87	    "shpping": "shipping",
+88	}
+89	
+90	
+91	@dataclass(frozen=True)
+92	class TextFindingCandidate:
+93	    rule_id: str
+94	    rule_version: str
+95	    category: str
+96	    title: str
+97	    excerpt: str
+98	    detail: str
+99	    location: str
+100	    fingerprint: str
+
+--------------------------------------------------
+>> Issue: [B105:hardcoded_password_string] Possible hardcoded password: 'password'
+   Severity: Low   Confidence: Medium
+   CWE: CWE-259 (https://cwe.mitre.org/data/definitions/259.html)
+   More Info: https://bandit.readthedocs.io/en/1.9.4/plugins/b105_hardcoded_password_string.html
+   Location: app\inspections\text_rules.py:48:4
+47	    "passwrd": "password",
+48	    "pasword": "password",
+49	    "submt": "submit",
+50	    "submmit": "submit",
+51	    "cancle": "cancel",
+52	    "logn": "login",
+53	    "chkout": "checkout",
+54	    "checout": "checkout",
+55	    "paymnt": "payment",
+56	    "paymet": "payment",
+57	    "invioce": "invoice",
+58	    "invoce": "invoice",
+59	    "quantiy": "quantity",
+60	    "qunatity": "quantity",
+61	    "custmer": "customer",
+62	    "customr": "customer",
+63	    "adres": "address",
+64	    "adress": "address",
+65	    "emial": "email",
+66	    "buton": "button",
+67	    "messge": "message",
+68	    "mesage": "message",
+69	    "sumary": "summary",
+70	    "summry": "summary",
+71	    "acount": "account",
+72	    "proflie": "profile",
+73	    "setings": "settings",
+74	    "delte": "delete",
+75	    "updae": "update",
+76	    "serach": "search",
+77	    "saerch": "search",
+78	    "confrm": "confirm",
+79	    "verfiy": "verify",
+80	    "avalable": "available",
+81	    "requried": "required",
+82	    "invlaid": "invalid",
+83	    "unavalable": "unavailable",
+84	    "tranfer": "transfer",
+85	    "discont": "discount",
+86	    "shiping": "shipping",
+87	    "shpping": "shipping",
+88	}
+89	
+90	
+91	@dataclass(frozen=True)
+92	class TextFindingCandidate:
+93	    rule_id: str
+94	    rule_version: str
+95	    category: str
+96	    title: str
+97	    excerpt: str
+98	    detail: str
+99	    location: str
+100	    fingerprint: str
+101	    suspected_severity: str = "Low"
+
+--------------------------------------------------
+>> Issue: [B101:assert_used] Use of assert detected. The enclosed code will be removed when compiling to optimised byte code.
+   Severity: Low   Confidence: High
+   CWE: CWE-703 (https://cwe.mitre.org/data/definitions/703.html)
+   More Info: https://bandit.readthedocs.io/en/1.9.4/plugins/b101_assert_used.html
+   Location: app\runners\browser.py:357:8
+356	
+357	        assert step.locator is not None
+358	        loc = _resolve_locator(page, step.locator)
+
+--------------------------------------------------
+>> Issue: [B105:hardcoded_password_string] Possible hardcoded password: '0'
+   Severity: Low   Confidence: Medium
+   CWE: CWE-259 (https://cwe.mitre.org/data/definitions/259.html)
+   More Info: https://bandit.readthedocs.io/en/1.9.4/plugins/b105_hardcoded_password_string.html
+   Location: app\services\browser_service.py:508:14
+507	    outcomes = res["outcomes"]
+508	    counts = {"pass": 0, "fail": 0, "candidate": 0}
+509	    for o in outcomes:
+
+--------------------------------------------------
+>> Issue: [B101:assert_used] Use of assert detected. The enclosed code will be removed when compiling to optimised byte code.
+   Severity: Low   Confidence: High
+   CWE: CWE-703 (https://cwe.mitre.org/data/definitions/703.html)
+   More Info: https://bandit.readthedocs.io/en/1.9.4/plugins/b101_assert_used.html
+   Location: app\services\exports.py:104:8
+103	        first = False
+104	        assert ws is not None
+105	        ws.title = sheet_name
+
+--------------------------------------------------
+>> Issue: [B105:hardcoded_password_string] Possible hardcoded password: '0'
+   Severity: Low   Confidence: Medium
+   CWE: CWE-259 (https://cwe.mitre.org/data/definitions/259.html)
+   More Info: https://bandit.readthedocs.io/en/1.9.4/plugins/b105_hardcoded_password_string.html
+   Location: app\services\inspections_service.py:680:14
+679	    created_findings: list[str] = []
+680	    counts = {"pass": 0, "fail": 0, "candidate": 0}
+681	    for o in outcomes:
+
+--------------------------------------------------
+>> Issue: [B105:hardcoded_password_string] Possible hardcoded password: '0'
+   Severity: Low   Confidence: Medium
+   CWE: CWE-259 (https://cwe.mitre.org/data/definitions/259.html)
+   More Info: https://bandit.readthedocs.io/en/1.9.4/plugins/b105_hardcoded_password_string.html
+   Location: app\services\reporting_service.py:477:14
+476	def compute_run_metrics(latest_cases: list[RunCase]) -> dict[str, Any]:
+477	    counts = {"pass": 0, "fail": 0, "blocked": 0, "skipped": 0, "not_run": 0}
+478	    for rc in latest_cases:
+
+--------------------------------------------------
+
+Code scanned:
+	Total lines of code: 20178
+	Total lines skipped (#nosec): 0
+	Total potential issues skipped due to specifically being disabled (e.g., #nosec BXXX): 0
+
+Run metrics:
+	Total issues (by severity):
+		Undefined: 0
+		Low: 13
+		Medium: 0
+		High: 0
+	Total issues (by confidence):
+		Undefined: 0
+		Low: 0
+		Medium: 7
+		High: 6
+Files skipped (0):
