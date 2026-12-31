@@ -102,13 +102,17 @@ Always review every AI draft manually. On CPU-only 8 GB laptops, larger 4B+ mode
 | Suite | Scope | Status | Result |
 |---|---|---|---|
 | **Baseline Audit (`b8927e8`)** | Full suite before Phase 1 | Historical | `3 failed, 100 passed, 1 deselected`, `89%` cov (`.env` isolation bug fixed) |
-| **Phase 3 Deterministic Test Design** ([eval](eval/hybrid_ai_eval_results.json)) | Dev (5 reqs, 38 cases) & Holdout (5 reqs, 25 cases) | **PASS** | **`100%` schema valid, `100%` traceability, `0` blocked contradictions, `11.86 ms` total** |
+| **Phase 3 Deterministic Test Design** ([eval](eval/hybrid_ai_eval_results.json)) | Dev (5 reqs, 38 cases) & Holdout (5 reqs, 25 cases) | **PASS** | **`100%` schema valid, `100%` traceability, `0` blocked contradictions, `0.80 ms` holdout median** |
+| **Production Integration Suite (`feat/release-quality-hardening`)** ([log](docs/improvement/raw_logs/final_production_integration_pytest.log)) | Uninterrupted full suite (`-m "not ollama"`) | **PASS** | **`150 passed, 0 failed, 1 deselected`, `89%` cov (`9,161` stmts)** |
+| **Dependency Audit (`pip-audit`)** | After `pypdf 7.4.2`, `pillow 13.0.0`, `pytest 9.2.0` | **PASS** | **`0` actionable advisories (`1` ignored: upstream `CVE-2026-137940` `PIL.ImageMath`, unused)** |
+| **Static Security (`bandit -r app`)** | `21,484` LOC, `0` skipped, `0` `#nosec` | **PASS** | **`0` High, `0` Medium, `13` Low (triaged FP)** |
+| **Cold Startup (5-rep post-lazy-import)** ([eval](eval/post_integration_perf_benchmark.json)) | Windows 8 GB host (`92%` RAM) | **IMPROVED** | **Cold import `6444.73 → 3091.57 ms` (−52%), RSS `108.5 → 86.0 MB` (−21%)** |
 | **Corrected 34-Scenario Defect Eval** ([eval](eval/pilot_hardening_corrected_results.json)) | Historical synthetic benchmark | Historical | `26 TP, 0 FP, 0 FN, 8 TN` (`100%` P/R/F1) |
 | **Blind 54-Scenario Holdout** ([eval](eval/blind_holdout_results.json)) | Historical unseen benchmark | Historical | `33 TP, 1 FP, 4 FN, 16 TN` (`97.1%` P / `89.2%` R / `93.0%` F1) |
 | **Live LLM Generation (`NFR-07`)** ([eval](eval/phase1b_evaluation_summary.json)) | `qwen2.5:1.5b` live 30-case run | **FAILED / EXPERIMENTAL** | **`7/30` usable (`23.3%`)**, `66.6/100` avg on 23 returned, `7` bleed, `1` timeout, `1319.14 s` |
 | **30-Min Persistent-Browser Soak** ([eval](eval/soak_30m_live_results.json)) | Historical 172-cycle Windows run | Historical | Chromium `213.4 MB → 0.0 MB` on close; Python RSS slope `-0.577 MB/cycle` |
 
-*See [docs/improvement/FINAL_ENGINEERING_REPORT.md](docs/improvement/FINAL_ENGINEERING_REPORT.md) for the exact final verification run on `feat/release-quality-hardening`.*
+*See [docs/improvement/PRODUCTION_INTEGRATION_REPORT.md](docs/improvement/PRODUCTION_INTEGRATION_REPORT.md) and [docs/improvement/INDEPENDENT_VALIDATION_REPORT.md](docs/improvement/INDEPENDENT_VALIDATION_REPORT.md) for full verification details.*
 
 ---
 
@@ -117,6 +121,8 @@ Always review every AI draft manually. On CPU-only 8 GB laptops, larger 4B+ mode
 - **Secondary:** Linux x64 / macOS / Docker / GitHub Codespaces (2-core / 8 GB).
 
 ## Documentation
+- [Production Integration Report](docs/improvement/PRODUCTION_INTEGRATION_REPORT.md)
+- [Independent Validation Report](docs/improvement/INDEPENDENT_VALIDATION_REPORT.md)
 - [Baseline Audit](docs/improvement/BASELINE_AUDIT.md)
 - [Final Engineering Report](docs/improvement/FINAL_ENGINEERING_REPORT.md)
 - [Security Policy & Threat Model](SECURITY.md)

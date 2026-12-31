@@ -64,9 +64,7 @@ else:
         selected_types = st.multiselect(
             "Testing Techniques", options=CASE_TYPES, default=["positive", "negative", "boundary"]
         )
-        max_cases = st.slider(
-            "Max cases per requirement / job", min_value=1, max_value=10, value=6
-        )
+        max_cases = st.slider("Max cases per requirement / job", min_value=1, max_value=10, value=6)
         instructions = st.text_area(
             "Additional instructions (optional, Ollama/Hybrid modes)",
             placeholder="Focus on edge values and clear error messages.",

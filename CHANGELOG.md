@@ -28,6 +28,18 @@ All notable changes to TestPilot AI follow [Semantic Versioning](https://semver.
 - Added unified defect taxonomy (`app/inspections/taxonomy.py`) separating severity from confidence.
 - Added zero-dependency deterministic accessibility checks (`app/inspections/accessibility.py`) with explicit WCAG limitation disclaimer.
 
+### Production Integration & Dependency Remediation
+- Upgraded `pillow==11.3.0 → 13.0.0`, `pypdf==5.9.0 → 7.4.2`, and `pytest==8.4.2 → 9.2.0` (`pyproject.toml`, `requirements.lock`), eliminating **183** known advisories down to **0 actionable** (1 documented upstream exception: `CVE-2026-137940` for unused `PIL.ImageMath`), and removed `continue-on-error: true` from `pip-audit` in `.github/workflows/ci.yml`.
+- Wired `app/ai/test_design.py` into `POST /api/v1/projects/{pid}/design/generate` (default `deterministic`, plus `ollama` and `hybrid`), `POST /api/v1/projects/{pid}/design/save-drafts`, and `ui/pages/3_Test_Design.py` (with Decision Table & Pairwise inputs and editable draft preview).
+- Wired `app/inspections/accessibility.py` (`run_a11y_rules`) into `PHASE3_SCAN_SCRIPT`, `app/services/inspections_service.py`, and `ui/pages/11_UI_Text_Checks.py` (with `READONLY_INSPECTION` policy and explicit WCAG disclaimer).
+- Wired `app/inspections/taxonomy.py` (`classify_rule_to_category`) into `inspections_service.py`, `reporting_service.py`, `browser_routes.py`, and `ui/pages/10_Findings.py` (keeping severity, priority, confidence, category, reproducibility, and environment separate).
+- Wired `app/domain/outcomes.py` (`normalize_outcome`, `OUTCOME_DESCRIPTIONS`) into `reporting_service.py::list_runs_with_metrics()` and `browser_routes.py::api_list_workflow_runs()`.
+- Wired `app/jobs/queue.py::requeue_job_bounded()` into `app/jobs/worker.py::execute_job()` (retry transient errors only, `DEFAULT_MAX_JOB_RETRIES=2`) and exposed `POST /api/v1/jobs/{job_id}/retry`.
+- Wired `estimate_sensitive_evidence_warnings()`, `apply_manual_masks()`, and `secure_delete_file()` into `browser_routes.py` (`GET .../evidence-privacy/{key:path}`, `POST .../evidence-mask/{key:path}`, `DELETE .../evidence/{key:path}`) and `ui/pages/10_Findings.py` with honest SSD erasure caveats.
+- Lazy-imported `openpyxl.Workbook` (`app/services/exports.py`) and `pypdf`/`python-docx` (`app/evidence/extractors.py`), cutting 5-rep cold import median from `6444.73 ms` to `3091.57 ms` (−52.0%) and RSS from `108.5 MB` to `86.0 MB` (−20.7%).
+- Fixed metric label truncation in `ui/pages/7_Settings_Health.py` (`Host RAM` / `Chromium RSS` with `delta`) and added `tests/integration/test_production_integration.py`.
+- Re-captured verified real UI screenshots for `dashboard`, `test_design`, `ui_text_checks`, `findings`, and `settings_health`.
+
 ### UX, DevOps & Governance
 - Enhanced Dashboard (`ui/Home.py`) with live AI provider/RAM/safety-rail status banner, Phase 5 metrics row, and guided 13-step QA workflow checklist.
 - Captured real running Streamlit UI screenshots into `docs/screenshots/`.
