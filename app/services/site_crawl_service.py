@@ -99,7 +99,9 @@ def run_supervised_site_crawl(
             session.commit()
             login_session_closed = True
 
-    if not is_url_in_scope(target_start, allowed_origins=allowed_origins, allowed_paths=allowed_paths):
+    if not is_url_in_scope(
+        target_start, allowed_origins=allowed_origins, allowed_paths=allowed_paths
+    ):
         raise PolicyDeniedError(
             "Crawl start URL is outside the approved environment scope.",
             code="out_of_scope_url",
@@ -176,7 +178,9 @@ def run_supervised_site_crawl(
         layout_cands = [
             lc
             for lc in run_layout_rules(page_data.get("layout") or {}, route=route)
-            if not _is_suppressed_by_exceptions(db_exceptions, lc.rule_id, f"{lc.title} {lc.actual}")
+            if not _is_suppressed_by_exceptions(
+                db_exceptions, lc.rule_id, f"{lc.title} {lc.actual}"
+            )
         ]
         err_events = [
             ev
@@ -276,7 +280,10 @@ def run_supervised_site_crawl(
                 confidence_label="observed",
                 evidence_key=shot_key,
                 rationale="Runtime browser error captured automatically during read-only crawl.",
-                repro_steps=[f"Open '{route}' while authenticated.", "Observe browser console/network log."],
+                repro_steps=[
+                    f"Open '{route}' while authenticated.",
+                    "Observe browser console/network log.",
+                ],
             )
             if is_new:
                 p_created += 1

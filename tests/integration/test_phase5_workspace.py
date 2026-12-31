@@ -34,7 +34,10 @@ def test_phase5_routes_return_503_when_disabled(tmp_path: Path) -> None:
         with TestClient(create_app(settings)) as client:
             cap = client.get("/api/v1/reporting/capability", headers=headers).json()["data"]
             assert cap["enabled"] is False
-            assert client.get("/api/v1/projects/dummy/metrics/dashboard", headers=headers).status_code == 503
+            assert (
+                client.get("/api/v1/projects/dummy/metrics/dashboard", headers=headers).status_code
+                == 503
+            )
     finally:
         get_engine().dispose()
 
@@ -124,9 +127,16 @@ def test_phase5_workspace_acceptance_at5_01_to_at5_05(tmp_path: Path) -> None:
                 f_ui_id, f_api_id = f_ui.id, f_api.id
 
             # AT5-01: Unified findings inbox is project-isolated & converts to draft bugs
-            inbox = client.get(f"/api/v1/projects/{pid}/findings/inbox", headers=headers).json()["data"]
+            inbox = client.get(f"/api/v1/projects/{pid}/findings/inbox", headers=headers).json()[
+                "data"
+            ]
             assert len(inbox) == 2
-            assert client.get(f"/api/v1/projects/{other_pid}/findings/inbox", headers=headers).json()["data"] == []
+            assert (
+                client.get(f"/api/v1/projects/{other_pid}/findings/inbox", headers=headers).json()[
+                    "data"
+                ]
+                == []
+            )
 
             bug_ui = client.post(
                 f"/api/v1/projects/{pid}/findings/{f_ui_id}/bug-draft",
@@ -151,14 +161,24 @@ def test_phase5_workspace_acceptance_at5_01_to_at5_05(tmp_path: Path) -> None:
             b_pos = client.post(
                 f"/api/v1/projects/{pid}/bugs",
                 headers=headers,
-                json={"title": "Valid email accepted on login", "expected": "Accept valid email", "actual": "Accepted"},
+                json={
+                    "title": "Valid email accepted on login",
+                    "expected": "Accept valid email",
+                    "actual": "Accepted",
+                },
             ).json()["data"]
             b_neg = client.post(
                 f"/api/v1/projects/{pid}/bugs",
                 headers=headers,
-                json={"title": "Invalid email accepted on login", "expected": "Reject invalid email", "actual": "Accepted"},
+                json={
+                    "title": "Invalid email accepted on login",
+                    "expected": "Reject invalid email",
+                    "actual": "Accepted",
+                },
             ).json()["data"]
-            sim = client.get(f"/api/v1/projects/{pid}/bugs/{b_pos['id']}/similar", headers=headers).json()["data"]
+            sim = client.get(
+                f"/api/v1/projects/{pid}/bugs/{b_pos['id']}/similar", headers=headers
+            ).json()["data"]
             assert all(s["bug_id"] != b_neg["id"] for s in sim)
 
             # AT5-03: 5 planned cases (2 pass, 1 fail, 1 blocked, 1 not_run) -> 66.7% pass, 80.0% completion!
@@ -182,7 +202,10 @@ def test_phase5_workspace_acceptance_at5_01_to_at5_05(tmp_path: Path) -> None:
                 json={"name": "Smoke Suite", "case_ids": case_ids},
             )
             assert suite.status_code == 201
-            assert len(client.get(f"/api/v1/projects/{pid}/suites", headers=headers).json()["data"]) == 1
+            assert (
+                len(client.get(f"/api/v1/projects/{pid}/suites", headers=headers).json()["data"])
+                == 1
+            )
 
             run = client.post(
                 f"/api/v1/projects/{pid}/runs",
@@ -192,25 +215,54 @@ def test_phase5_workspace_acceptance_at5_01_to_at5_05(tmp_path: Path) -> None:
             rc_ids = [rc["id"] for rc in run["cases"]]
 
             # Fail requires actual_result; Blocked requires reason
-            assert client.post(
+            assert (
+                client.post(
+                    f"/api/v1/projects/{pid}/runs/{run['id']}/cases/{rc_ids[2]}/record",
+                    headers=headers,
+                    json={"status": "fail", "actual_result": ""},
+                ).status_code
+                == 422
+            )
+            assert (
+                client.post(
+                    f"/api/v1/projects/{pid}/runs/{run['id']}/cases/{rc_ids[3]}/record",
+                    headers=headers,
+                    json={"status": "blocked", "reason": ""},
+                ).status_code
+                == 422
+            )
+
+            client.post(
+                f"/api/v1/projects/{pid}/runs/{run['id']}/cases/{rc_ids[0]}/record",
+                headers=headers,
+                json={"status": "pass"},
+            )
+            client.post(
+                f"/api/v1/projects/{pid}/runs/{run['id']}/cases/{rc_ids[1]}/record",
+                headers=headers,
+                json={"status": "pass"},
+            )
+            client.post(
                 f"/api/v1/projects/{pid}/runs/{run['id']}/cases/{rc_ids[2]}/record",
                 headers=headers,
-                json={"status": "fail", "actual_result": ""},
-            ).status_code == 422
-            assert client.post(
+                json={"status": "fail", "actual_result": "Button misaligned"},
+            )
+            client.post(
                 f"/api/v1/projects/{pid}/runs/{run['id']}/cases/{rc_ids[3]}/record",
                 headers=headers,
-                json={"status": "blocked", "reason": ""},
-            ).status_code == 422
-
-            client.post(f"/api/v1/projects/{pid}/runs/{run['id']}/cases/{rc_ids[0]}/record", headers=headers, json={"status": "pass"})
-            client.post(f"/api/v1/projects/{pid}/runs/{run['id']}/cases/{rc_ids[1]}/record", headers=headers, json={"status": "pass"})
-            client.post(f"/api/v1/projects/{pid}/runs/{run['id']}/cases/{rc_ids[2]}/record", headers=headers, json={"status": "fail", "actual_result": "Button misaligned"})
-            client.post(f"/api/v1/projects/{pid}/runs/{run['id']}/cases/{rc_ids[3]}/record", headers=headers, json={"status": "blocked", "reason": "Env down"})
+                json={"status": "blocked", "reason": "Env down"},
+            )
             # rc_ids[4] left not_run -> cannot complete yet
-            assert client.post(f"/api/v1/projects/{pid}/runs/{run['id']}/complete", headers=headers).status_code == 409
+            assert (
+                client.post(
+                    f"/api/v1/projects/{pid}/runs/{run['id']}/complete", headers=headers
+                ).status_code
+                == 409
+            )
 
-            dash = client.get(f"/api/v1/projects/{pid}/metrics/dashboard", headers=headers).json()["data"]
+            dash = client.get(f"/api/v1/projects/{pid}/metrics/dashboard", headers=headers).json()[
+                "data"
+            ]
             assert dash["execution"]["planned"] == 5
             assert dash["execution"]["pass_rate_pct"] == 66.7
             assert dash["execution"]["completion_pct"] == 80.0
@@ -223,9 +275,19 @@ def test_phase5_workspace_acceptance_at5_01_to_at5_05(tmp_path: Path) -> None:
                 headers=headers,
             ).json()["data"]
             assert ret["attempt_no"] == 2
-            client.post(f"/api/v1/projects/{pid}/runs/{run['id']}/cases/{ret['id']}/record", headers=headers, json={"status": "pass"})
-            client.post(f"/api/v1/projects/{pid}/runs/{run['id']}/cases/{rc_ids[4]}/record", headers=headers, json={"status": "pass"})
-            comp = client.post(f"/api/v1/projects/{pid}/runs/{run['id']}/complete", headers=headers).json()["data"]
+            client.post(
+                f"/api/v1/projects/{pid}/runs/{run['id']}/cases/{ret['id']}/record",
+                headers=headers,
+                json={"status": "pass"},
+            )
+            client.post(
+                f"/api/v1/projects/{pid}/runs/{run['id']}/cases/{rc_ids[4]}/record",
+                headers=headers,
+                json={"status": "pass"},
+            )
+            comp = client.post(
+                f"/api/v1/projects/{pid}/runs/{run['id']}/complete", headers=headers
+            ).json()["data"]
             assert comp["state"] == "completed"
             assert comp["metrics"]["completion_pct"] == 100.0
             assert comp["metrics"]["pass_rate_pct"] == 100.0  # latest attempt passed!

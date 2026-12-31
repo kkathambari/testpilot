@@ -55,26 +55,60 @@ def generate_field_matrix(
     if norm_type == "number":
         valid_val = str(min_num if min_num is not None else 1)
         _add("Valid numeric value", valid_val, "valid", True, constraint_source)
-        _add("Blank numeric input", "", "blank", False if required else None, constraint_source if required else "unspecified")
+        _add(
+            "Blank numeric input",
+            "",
+            "blank",
+            False if required else None,
+            constraint_source if required else "unspecified",
+        )
         if min_num is not None:
-            _add(f"Below min ({min_num - 1})", str(min_num - 1), "boundary", False, constraint_source)
+            _add(
+                f"Below min ({min_num - 1})", str(min_num - 1), "boundary", False, constraint_source
+            )
             _add(f"At min ({min_num})", str(min_num), "boundary", True, constraint_source)
         if max_num is not None:
             _add(f"At max ({max_num})", str(max_num), "boundary", True, constraint_source)
-            _add(f"Above max ({max_num + 1})", str(max_num + 1), "boundary", False, constraint_source)
+            _add(
+                f"Above max ({max_num + 1})", str(max_num + 1), "boundary", False, constraint_source
+            )
         return cases
 
     if norm_type == "email":
         _add("Valid synthetic email", "qa.user@example.test", "valid", True, constraint_source)
-        _add("Blank email", "", "blank", False if required else None, constraint_source if required else "unspecified")
+        _add(
+            "Blank email",
+            "",
+            "blank",
+            False if required else None,
+            constraint_source if required else "unspecified",
+        )
         _add("Missing @ symbol", "qa.user.example.test", "format", False, constraint_source)
-        _add("Whitespace-only email", "   ", "whitespace", False if required else None, constraint_source if required else "unspecified")
+        _add(
+            "Whitespace-only email",
+            "   ",
+            "whitespace",
+            False if required else None,
+            constraint_source if required else "unspecified",
+        )
         return cases
 
     # Standard text / textarea
     base_len = min(max(min_length or 6, 4), max_length or 20)
-    _add("Valid plain text", "Sample" if base_len <= 6 else ("A" * base_len), "valid", True, constraint_source)
-    _add("Blank value", "", "blank", False if required else None, constraint_source if required else "unspecified")
+    _add(
+        "Valid plain text",
+        "Sample" if base_len <= 6 else ("A" * base_len),
+        "valid",
+        True,
+        constraint_source,
+    )
+    _add(
+        "Blank value",
+        "",
+        "blank",
+        False if required else None,
+        constraint_source if required else "unspecified",
+    )
     # HTML5 native `required` does NOT trim whitespace; treat whitespace-only as candidate unless business rule!
     ws_expected: bool | None = (
         False if (required and constraint_source == "approved_business_rule") else None
@@ -83,11 +117,23 @@ def generate_field_matrix(
     _add("Whitespace-only", "   ", "whitespace", ws_expected, ws_source)
 
     if min_length is not None and min_length > 0:
-        _add(f"Below min length ({min_length - 1})", "a" * (min_length - 1), "boundary", False, constraint_source)
+        _add(
+            f"Below min length ({min_length - 1})",
+            "a" * (min_length - 1),
+            "boundary",
+            False,
+            constraint_source,
+        )
         _add(f"At min length ({min_length})", "a" * min_length, "boundary", True, constraint_source)
     if max_length is not None and max_length > 0:
         _add(f"At max length ({max_length})", "a" * max_length, "boundary", True, constraint_source)
-        _add(f"Above max length ({max_length + 1})", "a" * (max_length + 1), "boundary", False, constraint_source)
+        _add(
+            f"Above max length ({max_length + 1})",
+            "a" * (max_length + 1),
+            "boundary",
+            False,
+            constraint_source,
+        )
 
     # Benign Unicode (Tamil) and ordinary punctuation
     _add("Valid Tamil Unicode text", "வாடிக்கையாளர் பெயர்", "unicode", None, "unspecified")

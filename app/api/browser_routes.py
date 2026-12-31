@@ -140,7 +140,9 @@ class FindingReviewRequest(BaseModel):
 
 
 @browser_router.get("/browser/capability")
-def api_browser_capability(request: Request, settings: Settings = Depends(get_settings)) -> dict[str, Any]:
+def api_browser_capability(
+    request: Request, settings: Settings = Depends(get_settings)
+) -> dict[str, Any]:
     pw_ok, pw_msg = check_playwright_available()
     return _env(
         {
@@ -426,7 +428,11 @@ def api_list_workflows(
     )
     items = []
     for wf in wfs:
-        rev = session.get(WorkflowRevision, wf.current_revision_id) if wf.current_revision_id else None
+        rev = (
+            session.get(WorkflowRevision, wf.current_revision_id)
+            if wf.current_revision_id
+            else None
+        )
         items.append(
             {
                 "id": wf.id,
@@ -491,7 +497,12 @@ def api_revise_workflow(
         unresolved_questions=body.unresolved_questions,
     )
     return _env(
-        {"id": wf.id, "display_id": wf.display_id, "version": wf.version, "revision_no": rev.revision_no},
+        {
+            "id": wf.id,
+            "display_id": wf.display_id,
+            "version": wf.version,
+            "revision_no": rev.revision_no,
+        },
         request,
     )
 
@@ -663,7 +674,9 @@ def api_list_findings(
 ) -> dict[str, Any]:
     _env_gate(settings)
     get_project_or_404(session, project_id)
-    stmt = select(Finding).where(Finding.project_id == project_id).order_by(Finding.created_at.desc())
+    stmt = (
+        select(Finding).where(Finding.project_id == project_id).order_by(Finding.created_at.desc())
+    )
     if status_filter:
         stmt = stmt.where(Finding.status == status_filter)
     rows = list(session.execute(stmt.limit(100)).scalars().all())

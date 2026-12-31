@@ -218,7 +218,9 @@ def _read_windows_telemetry() -> dict[str, Any]:
             pe.dwSize = ctypes.sizeof(pe)
             has = k32.Process32FirstW(snap, ctypes.byref(pe))
             while has:
-                procs.append((int(pe.th32ProcessID), int(pe.th32ParentProcessID), pe.szExeFile.lower()))
+                procs.append(
+                    (int(pe.th32ProcessID), int(pe.th32ParentProcessID), pe.szExeFile.lower())
+                )
                 has = k32.Process32NextW(snap, ctypes.byref(pe))
         finally:
             k32.CloseHandle(snap)
@@ -235,7 +237,9 @@ def _read_windows_telemetry() -> dict[str, Any]:
                 continue
             seen.add(cur)
             if "chrom" in names.get(cur, "") or "headless" in names.get(cur, ""):
-                h = k32.OpenProcess(_PROCESS_QUERY_LIMITED_INFORMATION | _PROCESS_VM_READ, False, cur)
+                h = k32.OpenProcess(
+                    _PROCESS_QUERY_LIMITED_INFORMATION | _PROCESS_VM_READ, False, cur
+                )
                 if h:
                     try:
                         c_pmc = _PMC()

@@ -41,7 +41,10 @@ def check_playwright_available() -> tuple[bool, str]:
 
         return True, "Playwright Python package is installed."
     except Exception:
-        return False, "Playwright is not installed. Run: pip install playwright && playwright install chromium"
+        return (
+            False,
+            "Playwright is not installed. Run: pip install playwright && playwright install chromium",
+        )
 
 
 def _resolve_locator(page: Any, spec: LocatorSpec) -> Any:
@@ -106,6 +109,7 @@ def _install_scope_guard(
         context.add_init_script(READONLY_INIT_SCRIPT)
 
     if is_readonly_mode(policy_mode) and hasattr(context, "route_web_socket"):
+
         def _ws_handler(ws_route: Any) -> None:
             ws_url = ""
             try:
@@ -268,11 +272,17 @@ def capture_page_snapshot(
                 page.goto(url, wait_until="load", timeout=timeout_ms)
             except Exception as exc:
                 if any(ev.kind == "scope_blocked" for ev in events):
-                    raise ValueError("Blocked redirect outside approved environment scope.") from exc
-                raise ValueError(f"Navigation failed safely: {redact_text(str(exc))[:180]}") from exc
+                    raise ValueError(
+                        "Blocked redirect outside approved environment scope."
+                    ) from exc
+                raise ValueError(
+                    f"Navigation failed safely: {redact_text(str(exc))[:180]}"
+                ) from exc
             # Brief settle for seeded async fetch/console error listeners
             page.wait_for_timeout(300)
-            if not is_url_in_scope(page.url, allowed_origins=allowed_origins, allowed_paths=allowed_paths):
+            if not is_url_in_scope(
+                page.url, allowed_origins=allowed_origins, allowed_paths=allowed_paths
+            ):
                 raise ValueError("Page redirected outside approved environment scope.")
             raw_inv = page.evaluate(READ_ONLY_INSPECT_SCRIPT)
             inventory = summarize_inventory(raw_inv)
@@ -309,7 +319,9 @@ def _execute_step(
     try:
         if step.action == "navigate":
             target = f"{base_origin.rstrip('/')}{step.path}"
-            if not is_url_in_scope(target, allowed_origins=allowed_origins, allowed_paths=allowed_paths):
+            if not is_url_in_scope(
+                target, allowed_origins=allowed_origins, allowed_paths=allowed_paths
+            ):
                 return StepExecutionResult(
                     step_index=0,
                     action=step.action,
@@ -321,7 +333,9 @@ def _execute_step(
                 )
             page.goto(target, wait_until="load", timeout=timeout)
             page.wait_for_timeout(200)
-            if not is_url_in_scope(page.url, allowed_origins=allowed_origins, allowed_paths=allowed_paths):
+            if not is_url_in_scope(
+                page.url, allowed_origins=allowed_origins, allowed_paths=allowed_paths
+            ):
                 return StepExecutionResult(
                     step_index=0,
                     action=step.action,

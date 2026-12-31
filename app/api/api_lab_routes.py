@@ -144,9 +144,7 @@ def api_list_collections(
     )
 
 
-@api_lab_router.post(
-    "/projects/{project_id}/api-collections", status_code=status.HTTP_201_CREATED
-)
+@api_lab_router.post("/projects/{project_id}/api-collections", status_code=status.HTTP_201_CREATED)
 def api_create_collection(
     project_id: str,
     body: CollectionCreateRequest,
@@ -239,9 +237,7 @@ def api_get_requests(
     return _env(list_api_requests(session, project_id), request)
 
 
-@api_lab_router.post(
-    "/projects/{project_id}/api-requests", status_code=status.HTTP_201_CREATED
-)
+@api_lab_router.post("/projects/{project_id}/api-requests", status_code=status.HTTP_201_CREATED)
 def api_post_request(
     project_id: str,
     body: ApiRequestCreateBody,
@@ -304,7 +300,12 @@ def api_patch_request(
         allow_mutations=body.allow_mutations,
     )
     return _env(
-        {"id": req.id, "display_id": req.display_id, "version": req.version, "revision_no": rev.revision_no},
+        {
+            "id": req.id,
+            "display_id": req.display_id,
+            "version": req.version,
+            "revision_no": rev.revision_no,
+        },
         request,
     )
 

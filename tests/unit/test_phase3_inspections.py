@@ -13,7 +13,9 @@ from app.runners.ui_runner import run_field_validation_matrix
 from PIL import Image, ImageDraw
 
 
-def _make_png(size: tuple[int, int], bg: tuple[int, int, int], rect: tuple[int, int, int, int] | None = None) -> bytes:
+def _make_png(
+    size: tuple[int, int], bg: tuple[int, int, int], rect: tuple[int, int, int, int] | None = None
+) -> bytes:
     img = Image.new("RGB", size, bg)
     if rect is not None:
         ImageDraw.Draw(img).rectangle(rect, fill=(220, 40, 40))
@@ -27,7 +29,7 @@ def test_text_rules_detect_anomalies_and_preserve_tamil_currency_trademark() -> 
         {"text": "Order Details@@", "role": "h1", "location": "h1"},
         {"text": "Submit!!", "role": "button", "location": "button"},
         {"text": "Save@", "role": "button", "location": "button#save"},
-        {"text": "Pending\uFFFD status", "role": "p", "location": "p"},
+        {"text": "Pending\ufffd status", "role": "p", "location": "p"},
         {"text": "Two  spaces here", "role": "p", "location": "p"},
         {"text": "Select the the item", "role": "p", "location": "p"},
         {"text": "Please signin now", "role": "p", "location": "p"},
@@ -47,7 +49,9 @@ def test_text_rules_detect_anomalies_and_preserve_tamil_currency_trademark() -> 
     assert "text.terminology_preference" in rule_ids
 
     # Tamil / currency / trademark sentence MUST NOT trigger any finding
-    assert not any("வணக்கம்" in f.excerpt or "₹100" in f.excerpt or "SampleShop™" in f.excerpt for f in res)
+    assert not any(
+        "வணக்கம்" in f.excerpt or "₹100" in f.excerpt or "SampleShop™" in f.excerpt for f in res
+    )
 
     # Serialization helper works cleanly
     as_dicts = to_dict_list(res)
@@ -70,7 +74,10 @@ def test_text_rules_allowlist_and_ignored_patterns_suppress_candidates() -> None
 
 
 def test_text_rules_handles_invalid_regex_and_blank_entries() -> None:
-    items = [{"text": "   ", "role": "p", "location": "p"}, {"text": "Clean label", "role": "p", "location": "p"}]
+    items = [
+        {"text": "   ", "role": "p", "location": "p"},
+        {"text": "Clean label", "role": "p", "location": "p"},
+    ]
     res = run_text_rules(items, ignored_patterns=["[invalid-regex"])
     assert res == []
 
@@ -82,7 +89,9 @@ def test_layout_rules_detect_overflow_off_viewport_clipped_broken_img_missing_la
         "scroll_width": 540,
         "client_width": 390,
         "off_viewport_controls": [{"tag": "button", "label": "Next", "right": 430}],
-        "clipped_elements": [{"tag": "div", "text": "Clipped heading", "scrollWidth": 200, "clientWidth": 80}],
+        "clipped_elements": [
+            {"tag": "div", "text": "Clipped heading", "scrollWidth": 200, "clientWidth": 80}
+        ],
         "broken_images": [{"src": "/missing.png", "alt": "Logo"}],
         "unlabeled_inputs": [{"tag": "input", "type": "text", "name": "unlabeled_code"}],
     }

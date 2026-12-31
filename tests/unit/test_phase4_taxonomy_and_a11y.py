@@ -20,7 +20,9 @@ from app.inspections.text_rules import run_text_rules
 def test_defect_taxonomy_separates_severity_and_confidence() -> None:
     assert classify_rule_to_category("text.stray_symbol") == DefectCategory.TEXT_DEFECT
     assert classify_rule_to_category("a11y.missing_label") == DefectCategory.ACCESSIBILITY_FINDING
-    assert classify_rule_to_category("layout.horizontal_overflow") == DefectCategory.RESPONSIVE_DEFECT
+    assert (
+        classify_rule_to_category("layout.horizontal_overflow") == DefectCategory.RESPONSIVE_DEFECT
+    )
     assert classify_rule_to_category("layout.broken_image") == DefectCategory.VISUAL_DEFECT
     assert classify_rule_to_category("visual.diff") == DefectCategory.VISUAL_DEFECT
     assert classify_rule_to_category("input.max_length") == DefectCategory.INPUT_VALIDATION_DEFECT

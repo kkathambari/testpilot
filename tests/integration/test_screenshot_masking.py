@@ -76,7 +76,9 @@ def mask_fixture_url() -> Generator[str, None, None]:
     th.join(timeout=5)
 
 
-def _fraction_matching_rgb(img: Image.Image, box: dict[str, float], rgb: tuple[int, int, int]) -> float:
+def _fraction_matching_rgb(
+    img: Image.Image, box: dict[str, float], rgb: tuple[int, int, int]
+) -> float:
     x0 = max(0, int(box["x"]) + 2)
     y0 = max(0, int(box["y"]) + 2)
     x1 = min(img.width, int(box["x"] + box["width"]) - 2)
@@ -128,8 +130,12 @@ def test_screenshot_masking_hides_sensitive_pixels_and_preserves_safe_ui(
     for sel in ("#pw", "#api-tok", "#tok-box"):
         box = boxes[sel]
         assert box is not None
-        assert _fraction_matching_rgb(masked_img, box, MASK_RGB) >= 0.99, f"{sel} was not fully masked!"
-        assert _fraction_matching_rgb(unmasked_img, box, MASK_RGB) < 0.1, f"{sel} unmasked control invalid!"
+        assert _fraction_matching_rgb(masked_img, box, MASK_RGB) >= 0.99, (
+            f"{sel} was not fully masked!"
+        )
+        assert _fraction_matching_rgb(unmasked_img, box, MASK_RGB) < 0.1, (
+            f"{sel} unmasked control invalid!"
+        )
 
     # Non-sensitive area MUST remain unmasked
     safe_box = boxes["#visible-ok"]
@@ -205,7 +211,11 @@ def test_api_capture_and_ui_scan_mask_sensitive_fields_by_default(
             scan = client.post(
                 f"/api/v1/projects/{pid}/inspections/scan",
                 headers=hdr,
-                json={"environment_id": env_id, "url": f"{mask_fixture_url}/secret-page", "viewports": [[800, 600]]},
+                json={
+                    "environment_id": env_id,
+                    "url": f"{mask_fixture_url}/secret-page",
+                    "viewports": [[800, 600]],
+                },
             ).json()["data"]["scans"][0]
             scan_png = read_bytes_safe(settings.attachments_dir, scan["screenshot_key"])
             scan_img = Image.open(io.BytesIO(scan_png)).convert("RGB")

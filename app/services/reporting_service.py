@@ -54,8 +54,36 @@ from app.domain.time_utils import utc_now
 from app.policy.redaction import redact_for_export
 from app.services.bugs import create_bug, serialize_bug
 
-_POSITIVE_WORDS = frozenset({"valid", "accept", "accepted", "success", "allow", "allowed", "pass", "show", "present", "enabled"})
-_NEGATIVE_WORDS = frozenset({"invalid", "reject", "rejected", "fail", "deny", "denied", "error", "hide", "missing", "disabled", "blank", "empty"})
+_POSITIVE_WORDS = frozenset(
+    {
+        "valid",
+        "accept",
+        "accepted",
+        "success",
+        "allow",
+        "allowed",
+        "pass",
+        "show",
+        "present",
+        "enabled",
+    }
+)
+_NEGATIVE_WORDS = frozenset(
+    {
+        "invalid",
+        "reject",
+        "rejected",
+        "fail",
+        "deny",
+        "denied",
+        "error",
+        "hide",
+        "missing",
+        "disabled",
+        "blank",
+        "empty",
+    }
+)
 
 
 def _safe_csv(val: Any) -> str:
@@ -107,8 +135,14 @@ def list_unified_findings(
         stmt = stmt.where(Finding.build_id == build_id)
     if search and search.strip():
         like = f"%{search.strip()}%"
-        stmt = stmt.where((Finding.title.ilike(like)) | (Finding.actual.ilike(like)) | (Finding.display_id.ilike(like)))
-    rows = list(session.execute(stmt.order_by(Finding.created_at.desc()).limit(limit)).scalars().all())
+        stmt = stmt.where(
+            (Finding.title.ilike(like))
+            | (Finding.actual.ilike(like))
+            | (Finding.display_id.ilike(like))
+        )
+    rows = list(
+        session.execute(stmt.order_by(Finding.created_at.desc()).limit(limit)).scalars().all()
+    )
     out: list[dict[str, Any]] = []
     for f in rows:
         obs = session.get(Observation, f.observation_id) if f.observation_id else None
@@ -161,7 +195,11 @@ def create_bug_draft_from_finding(
     vp_info = f"Viewport: {obs.viewport}" if (obs and obs.viewport) else ""
     steps: list[str] = []
     if obs and obs.route:
-        steps.append(f"Navigate to / call '{obs.route}'" + (f" (viewport {obs.viewport})" if obs.viewport else "") + ".")
+        steps.append(
+            f"Navigate to / call '{obs.route}'"
+            + (f" (viewport {obs.viewport})" if obs.viewport else "")
+            + "."
+        )
     steps.append(f"Observe check '{fnd.rule_id}' ({fnd.category}).")
 
     # Never invent expected behavior when none is confirmed!
@@ -179,7 +217,9 @@ def create_bug_draft_from_finding(
     if pri_val not in {p.value for p in Priority}:
         pri_val = Priority.P2.value
 
-    desc_parts = [p for p in [f"Derived from {fnd.display_id} ({fnd.rule_id}).", route_info, vp_info] if p]
+    desc_parts = [
+        p for p in [f"Derived from {fnd.display_id} ({fnd.rule_id}).", route_info, vp_info] if p
+    ]
     if fnd.evidence_key:
         desc_parts.append(f"Evidence key: {fnd.evidence_key}")
 
@@ -292,14 +332,21 @@ def create_suite(
         get_scoped_or_404(session, TestCase, project_id, cid, "Test case")
         session.add(SuiteCase(suite_id=suite.id, case_id=cid, project_id=project_id, position=idx))
     session.commit()
-    return {"id": suite.id, "name": suite.name, "description": suite.description, "case_count": len(case_ids or [])}
+    return {
+        "id": suite.id,
+        "name": suite.name,
+        "description": suite.description,
+        "case_count": len(case_ids or []),
+    }
 
 
 def list_suites(session: Session, project_id: str) -> list[dict[str, Any]]:
     get_project_or_404(session, project_id)
     suites = list(
         session.execute(
-            select(Suite).where(Suite.project_id == project_id, Suite.archived_at.is_(None)).order_by(Suite.created_at.desc())
+            select(Suite)
+            .where(Suite.project_id == project_id, Suite.archived_at.is_(None))
+            .order_by(Suite.created_at.desc())
         )
         .scalars()
         .all()
@@ -307,7 +354,9 @@ def list_suites(session: Session, project_id: str) -> list[dict[str, Any]]:
     out = []
     for s in suites:
         cnt = int(
-            session.execute(select(func.count()).select_from(SuiteCase).where(SuiteCase.suite_id == s.id)).scalar_one()
+            session.execute(
+                select(func.count()).select_from(SuiteCase).where(SuiteCase.suite_id == s.id)
+            ).scalar_one()
         )
         out.append({"id": s.id, "name": s.name, "description": s.description, "case_count": cnt})
     return out
@@ -364,7 +413,14 @@ def create_run_with_snapshots(
         )
         session.add(rc)
         session.flush()
-        created_cases.append({"id": rc.id, "display_id": tc.display_id, "revision_no": rev.revision_no, "status": rc.status})
+        created_cases.append(
+            {
+                "id": rc.id,
+                "display_id": tc.display_id,
+                "revision_no": rev.revision_no,
+                "status": rc.status,
+            }
+        )
     session.commit()
     return {"id": run.id, "name": run.name, "state": run.state, "cases": created_cases}
 
@@ -457,7 +513,9 @@ def complete_run(session: Session, project_id: str, run_id: str) -> dict[str, An
 def _latest_run_cases(session: Session, run_id: str) -> list[RunCase]:
     rows = list(
         session.execute(
-            select(RunCase).where(RunCase.run_id == run_id).order_by(RunCase.position.asc(), RunCase.attempt_no.asc())
+            select(RunCase)
+            .where(RunCase.run_id == run_id)
+            .order_by(RunCase.position.asc(), RunCase.attempt_no.asc())
         )
         .scalars()
         .all()
@@ -522,7 +580,9 @@ def compute_dashboard_metrics(
 
     # 3) Distinct bugs by status and severity
     bugs = list(
-        session.execute(select(Bug).where(Bug.project_id == project_id, Bug.archived_at.is_(None))).scalars().all()
+        session.execute(select(Bug).where(Bug.project_id == project_id, Bug.archived_at.is_(None)))
+        .scalars()
+        .all()
     )
     bugs_by_status: dict[str, int] = {}
     bugs_by_severity: dict[str, int] = {}
@@ -533,7 +593,9 @@ def compute_dashboard_metrics(
     # 4) Requirement design & execution coverage (approved requirements only!)
     reqs = list(
         session.execute(
-            select(Requirement).where(Requirement.project_id == project_id, Requirement.archived_at.is_(None))
+            select(Requirement).where(
+                Requirement.project_id == project_id, Requirement.archived_at.is_(None)
+            )
         )
         .scalars()
         .all()
@@ -567,8 +629,12 @@ def compute_dashboard_metrics(
                 exec_covered.add(lnk.requirement_revision_id)
 
     total_approved_reqs = len(approved_req_rev_ids)
-    design_pct = round(len(design_covered) / total_approved_reqs * 100.0, 1) if total_approved_reqs else None
-    exec_pct = round(len(exec_covered) / total_approved_reqs * 100.0, 1) if total_approved_reqs else None
+    design_pct = (
+        round(len(design_covered) / total_approved_reqs * 100.0, 1) if total_approved_reqs else None
+    )
+    exec_pct = (
+        round(len(exec_covered) / total_approved_reqs * 100.0, 1) if total_approved_reqs else None
+    )
 
     return {
         "runs_count": len(runs),
@@ -623,14 +689,18 @@ def generate_qa_report(
 
     executed = [
         rc
-        for rc in session.execute(select(RunCase).where(RunCase.project_id == project_id)).scalars().all()
+        for rc in session.execute(select(RunCase).where(RunCase.project_id == project_id))
+        .scalars()
+        .all()
         if _in_tz_window(rc.executed_at, start_utc, end_utc)
     ]
     exec_metrics = compute_run_metrics(executed)
 
     events = [
         ev
-        for ev in session.execute(select(BugEvent).where(BugEvent.project_id == project_id)).scalars().all()
+        for ev in session.execute(select(BugEvent).where(BugEvent.project_id == project_id))
+        .scalars()
+        .all()
         if _in_tz_window(ev.created_at, start_utc, end_utc)
     ]
     bug_events_summary = {
@@ -642,7 +712,9 @@ def generate_qa_report(
 
     findings = [
         f
-        for f in session.execute(select(Finding).where(Finding.project_id == project_id)).scalars().all()
+        for f in session.execute(select(Finding).where(Finding.project_id == project_id))
+        .scalars()
+        .all()
         if _in_tz_window(f.created_at, start_utc, end_utc)
     ]
     pending_findings = sum(1 for f in findings if f.status in {"NEW", "NEEDS_REVIEW"})
@@ -702,7 +774,9 @@ def export_report_csv(report: dict[str, Any]) -> bytes:
 # ---- P5-10: Online Backup & Staged Integrity Verification ----
 
 
-def create_verified_backup(settings: Settings, *, include_attachments: bool = True) -> dict[str, Any]:
+def create_verified_backup(
+    settings: Settings, *, include_attachments: bool = True
+) -> dict[str, Any]:
     """Create online SQLite backup zip with SHA-256 manifest (never touches live DB)."""
     settings.ensure_directories()
     db_path = settings.resolved_data_dir / "testpilot.db"
@@ -738,7 +812,9 @@ def create_verified_backup(settings: Settings, *, include_attachments: bool = Tr
     return {
         "backup_path": str(zip_path),
         "file_count": len(manifest),
-        "manifest_sha256": hashlib.sha256(json.dumps(manifest, sort_keys=True).encode()).hexdigest(),
+        "manifest_sha256": hashlib.sha256(
+            json.dumps(manifest, sort_keys=True).encode()
+        ).hexdigest(),
     }
 
 
@@ -819,7 +895,12 @@ def verify_backup_staged(backup_zip_path: Path, staged_dir: Path) -> dict[str, A
 def list_runs_with_metrics(session: Session, project_id: str) -> list[dict[str, Any]]:
     get_project_or_404(session, project_id)
     runs = list(
-        session.execute(select(Run).where(Run.project_id == project_id).order_by(Run.created_at.desc()).limit(50))
+        session.execute(
+            select(Run)
+            .where(Run.project_id == project_id)
+            .order_by(Run.created_at.desc())
+            .limit(50)
+        )
         .scalars()
         .all()
     )
@@ -922,7 +1003,9 @@ def get_pilot_comparison_dashboard(session: Session, project_id: str) -> dict[st
     total_assisted = sum(e.assisted_minutes for e in entries)
     time_saved = total_manual - total_assisted
     time_saved_pct = round(time_saved / total_manual * 100.0, 1) if total_manual > 0 else None
-    requiring_review = sum(1 for f in findings if f.status in {"NEW", "NEEDS_REVIEW", "NEEDS_CLARIFICATION"})
+    requiring_review = sum(
+        1 for f in findings if f.status in {"NEW", "NEEDS_REVIEW", "NEEDS_CLARIFICATION"}
+    )
     live_confirmed = sum(1 for f in findings if f.status == "CONFIRMED")
     live_fp = sum(1 for f in findings if f.status == "FALSE_POSITIVE")
     return {

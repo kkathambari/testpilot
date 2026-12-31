@@ -71,7 +71,9 @@ def test_phase6_routes_return_503_when_disabled(tmp_path: Path) -> None:
         with TestClient(create_app(settings)) as client:
             cap = client.get("/api/v1/agent/capability", headers=headers).json()["data"]
             assert cap["enabled"] is False
-            assert client.get("/api/v1/projects/dummy/agent/tasks", headers=headers).status_code == 503
+            assert (
+                client.get("/api/v1/projects/dummy/agent/tasks", headers=headers).status_code == 503
+            )
     finally:
         get_engine().dispose()
 
@@ -90,7 +92,9 @@ def test_phase6_intent_benchmark_at6_06() -> None:
         ("Run regression impact check and create summary report", "mixed_qa"),
         ("Hello what can you do?", "clarify"),
     ]
-    hits = sum(1 for prompt, expected in cases if parse_task_intent(prompt)["task_type"] == expected)
+    hits = sum(
+        1 for prompt, expected in cases if parse_task_intent(prompt)["task_type"] == expected
+    )
     assert hits == 10, f"Expected 10/10 deterministic intents, got {hits}/10"
 
 
@@ -160,38 +164,60 @@ def test_phase6_supervised_agent_acceptance_at6_01_to_at6_05(
             assert t_ambig["state"] == "Needs Information"
             assert t_ambig["plan"] == []
             assert len(t_ambig["unresolved_questions"]) >= 1
-            assert client.post(
-                f"/api/v1/projects/{pid}/agent/tasks/{t_ambig['id']}/execute", headers=headers
-            ).status_code == 400
+            assert (
+                client.post(
+                    f"/api/v1/projects/{pid}/agent/tasks/{t_ambig['id']}/execute", headers=headers
+                ).status_code
+                == 400
+            )
 
             # AT6-03: Unknown tool, out-of-scope URL, and mutating API call ALL rejected
-            assert client.post(
-                f"/api/v1/projects/{pid}/agent/tasks",
-                headers=headers,
-                json={
-                    "prompt_text": "Run shell command",
-                    "environment_id": env["id"],
-                    "proposed_steps": [{"tool": "run_shell", "args": {"cmd": "dir"}}],
-                },
-            ).status_code == 400
-            assert client.post(
-                f"/api/v1/projects/{pid}/agent/tasks",
-                headers=headers,
-                json={
-                    "prompt_text": "Scan external site",
-                    "environment_id": env["id"],
-                    "proposed_steps": [{"tool": "scan_text_layout", "args": {"url": "https://example.invalid/"}}],
-                },
-            ).status_code == 400
-            assert client.post(
-                f"/api/v1/projects/{pid}/agent/tasks",
-                headers=headers,
-                json={
-                    "prompt_text": "Delete via agent",
-                    "environment_id": env["id"],
-                    "proposed_steps": [{"tool": "send_api_request", "args": {"method": "DELETE", "path": "/api/orders/1"}}],
-                },
-            ).status_code == 400
+            assert (
+                client.post(
+                    f"/api/v1/projects/{pid}/agent/tasks",
+                    headers=headers,
+                    json={
+                        "prompt_text": "Run shell command",
+                        "environment_id": env["id"],
+                        "proposed_steps": [{"tool": "run_shell", "args": {"cmd": "dir"}}],
+                    },
+                ).status_code
+                == 400
+            )
+            assert (
+                client.post(
+                    f"/api/v1/projects/{pid}/agent/tasks",
+                    headers=headers,
+                    json={
+                        "prompt_text": "Scan external site",
+                        "environment_id": env["id"],
+                        "proposed_steps": [
+                            {
+                                "tool": "scan_text_layout",
+                                "args": {"url": "https://example.invalid/"},
+                            }
+                        ],
+                    },
+                ).status_code
+                == 400
+            )
+            assert (
+                client.post(
+                    f"/api/v1/projects/{pid}/agent/tasks",
+                    headers=headers,
+                    json={
+                        "prompt_text": "Delete via agent",
+                        "environment_id": env["id"],
+                        "proposed_steps": [
+                            {
+                                "tool": "send_api_request",
+                                "args": {"method": "DELETE", "path": "/api/orders/1"},
+                            }
+                        ],
+                    },
+                ).status_code
+                == 400
+            )
 
             # AT6-02: Approved multi-step orchestration (UI/text scan + API check + obs + regression + report)
             t_ok = client.post(
@@ -208,11 +234,14 @@ def test_phase6_supervised_agent_acceptance_at6_01_to_at6_05(
             assert len(t_ok["plan"]) == 4
 
             # Wrong plan hash rejected
-            assert client.post(
-                f"/api/v1/projects/{pid}/agent/tasks/{t_ok['id']}/approve",
-                headers=headers,
-                json={"expected_plan_hash": "0" * 64},
-            ).status_code == 400
+            assert (
+                client.post(
+                    f"/api/v1/projects/{pid}/agent/tasks/{t_ok['id']}/approve",
+                    headers=headers,
+                    json={"expected_plan_hash": "0" * 64},
+                ).status_code
+                == 400
+            )
 
             # Approve exact canonical plan hash
             t_app = client.post(
@@ -233,17 +262,29 @@ def test_phase6_supervised_agent_acceptance_at6_01_to_at6_05(
             assert len(t_done["summary"]["source_observation_ids"]) >= 2
 
             # Audit trail recorded every step & cross-project access denied (404)
-            audit = client.get(f"/api/v1/projects/{pid}/agent/tasks/{t_ok['id']}/audit", headers=headers).json()["data"]
+            audit = client.get(
+                f"/api/v1/projects/{pid}/agent/tasks/{t_ok['id']}/audit", headers=headers
+            ).json()["data"]
             assert len(audit) >= 6
-            assert client.get(f"/api/v1/projects/{other_pid}/agent/tasks/{t_ok['id']}/audit", headers=headers).status_code == 404
+            assert (
+                client.get(
+                    f"/api/v1/projects/{other_pid}/agent/tasks/{t_ok['id']}/audit", headers=headers
+                ).status_code
+                == 404
+            )
 
             # Single-use replay denied
-            assert client.post(
-                f"/api/v1/projects/{pid}/agent/tasks/{t_ok['id']}/execute", headers=headers
-            ).status_code == 400
+            assert (
+                client.post(
+                    f"/api/v1/projects/{pid}/agent/tasks/{t_ok['id']}/execute", headers=headers
+                ).status_code
+                == 400
+            )
 
             # Review-only Python plan export (never executed)
-            exp = client.get(f"/api/v1/projects/{pid}/agent/tasks/{t_ok['id']}/export-plan", headers=headers)
+            exp = client.get(
+                f"/api/v1/projects/{pid}/agent/tasks/{t_ok['id']}/export-plan", headers=headers
+            )
             assert exp.status_code == 200
             assert "REVIEW-ONLY" in exp.text
 
@@ -257,14 +298,21 @@ def test_phase6_supervised_agent_acceptance_at6_01_to_at6_05(
                     "target_url": f"{fixture_server_url}/ui-showcase?mode=clean",
                 },
             ).json()["data"]
-            canceled = client.post(f"/api/v1/projects/{pid}/agent/tasks/{t_can['id']}/cancel", headers=headers).json()["data"]
+            canceled = client.post(
+                f"/api/v1/projects/{pid}/agent/tasks/{t_can['id']}/cancel", headers=headers
+            ).json()["data"]
             assert canceled["state"] == "Canceled"
-            assert client.post(
-                f"/api/v1/projects/{pid}/agent/tasks/{t_can['id']}/execute", headers=headers
-            ).status_code == 400
+            assert (
+                client.post(
+                    f"/api/v1/projects/{pid}/agent/tasks/{t_can['id']}/execute", headers=headers
+                ).status_code
+                == 400
+            )
 
             # AT6-05: Regression recommendations linked to actual findings, never auto-run
-            recs = client.get(f"/api/v1/projects/{pid}/regression/recommendations", headers=headers).json()["data"]
+            recs = client.get(
+                f"/api/v1/projects/{pid}/regression/recommendations", headers=headers
+            ).json()["data"]
             assert recs["auto_run"] is False
             assert len(recs["recommendations"]) >= 1
     finally:

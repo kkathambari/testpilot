@@ -48,14 +48,18 @@ class BrowserSession(Base):
     page_title: Mapped[str] = mapped_column(String(255), default="", nullable=False)
     approval_note: Mapped[str] = mapped_column(Text, default="", nullable=False)
     heartbeat_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
-    started_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utc_now, nullable=False)
+    started_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), default=utc_now, nullable=False
+    )
     ended_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     error_message: Mapped[str] = mapped_column(Text, default="", nullable=False)
 
 
 class Workflow(Base):
     __tablename__ = "workflows"
-    __table_args__ = (UniqueConstraint("project_id", "display_id", name="uq_workflows_proj_display"),)
+    __table_args__ = (
+        UniqueConstraint("project_id", "display_id", name="uq_workflows_proj_display"),
+    )
 
     id: Mapped[str] = mapped_column(String(36), primary_key=True, default=new_id)
     project_id: Mapped[str] = mapped_column(
@@ -72,7 +76,9 @@ class Workflow(Base):
     )
     version: Mapped[int] = mapped_column(Integer, default=1, nullable=False)
     archived_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
-    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utc_now, nullable=False)
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), default=utc_now, nullable=False
+    )
     updated_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), default=utc_now, onupdate=utc_now, nullable=False
     )
@@ -94,7 +100,9 @@ class WorkflowRevision(Base):
     canonical_sha256: Mapped[str] = mapped_column(String(64), nullable=False)
     unresolved_questions_json: Mapped[list[str]] = mapped_column(JSON, default=list, nullable=False)
     allow_mutations: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
-    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utc_now, nullable=False)
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), default=utc_now, nullable=False
+    )
 
 
 class WorkflowApproval(Base):
@@ -117,7 +125,9 @@ class WorkflowApproval(Base):
     scope_origin: Mapped[str] = mapped_column(String(500), nullable=False)
     allow_mutations: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
     approver_label: Mapped[str] = mapped_column(String(100), default="tester", nullable=False)
-    approved_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utc_now, nullable=False)
+    approved_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), default=utc_now, nullable=False
+    )
     expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
     consumed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
 
@@ -148,7 +158,9 @@ class WorkflowRun(Base):
     summary: Mapped[str] = mapped_column(Text, default="", nullable=False)
     started_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     completed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
-    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utc_now, nullable=False)
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), default=utc_now, nullable=False
+    )
 
 
 class WorkflowRunStep(Base):
@@ -169,7 +181,9 @@ class WorkflowRunStep(Base):
     error_category: Mapped[str] = mapped_column(String(48), default="", nullable=False)
     duration_ms: Mapped[int | None] = mapped_column(Integer, nullable=True)
     screenshot_key: Mapped[str | None] = mapped_column(String(255), nullable=True)
-    observed_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utc_now, nullable=False)
+    observed_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), default=utc_now, nullable=False
+    )
 
 
 class Observation(Base):
@@ -196,7 +210,9 @@ class Observation(Base):
     viewport: Mapped[str] = mapped_column(String(32), default="", nullable=False)
     screenshot_key: Mapped[str | None] = mapped_column(String(255), nullable=True)
     screenshot_sha256: Mapped[str] = mapped_column(String(64), default="", nullable=False)
-    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utc_now, nullable=False)
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), default=utc_now, nullable=False
+    )
 
 
 class Finding(Base):
@@ -236,7 +252,9 @@ class Finding(Base):
     evidence_key: Mapped[str | None] = mapped_column(String(255), nullable=True)
     fingerprint: Mapped[str | None] = mapped_column(String(64), nullable=True, index=True)
     version: Mapped[int] = mapped_column(Integer, default=1, nullable=False)
-    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utc_now, nullable=False)
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), default=utc_now, nullable=False
+    )
     updated_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), default=utc_now, onupdate=utc_now, nullable=False
     )
@@ -259,7 +277,9 @@ class VisualBaseline(Base):
     screenshot_sha256: Mapped[str] = mapped_column(String(64), nullable=False)
     masks_json: Mapped[list[list[int]]] = mapped_column(JSON, default=list, nullable=False)
     tolerance_percent: Mapped[str] = mapped_column(String(16), default="0.5", nullable=False)
-    approved_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utc_now, nullable=False)
+    approved_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), default=utc_now, nullable=False
+    )
 
 
 class FindingRuleException(Base):
@@ -272,6 +292,6 @@ class FindingRuleException(Base):
     rule_id: Mapped[str] = mapped_column(String(64), nullable=False)
     pattern: Mapped[str] = mapped_column(String(255), nullable=False)
     reason: Mapped[str] = mapped_column(Text, default="", nullable=False)
-    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utc_now, nullable=False)
-
-
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), default=utc_now, nullable=False
+    )

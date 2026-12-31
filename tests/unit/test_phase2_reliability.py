@@ -38,12 +38,28 @@ def test_standardized_outcome_semantics() -> None:
 
     # Only FAIL is a product defect; infra/scope/observed are NEVER defects
     assert is_product_defect_outcome("fail") is True
-    for non_defect in ("pass", "blocked", "error", "skipped", "inconclusive", "observed", "cancelled"):
+    for non_defect in (
+        "pass",
+        "blocked",
+        "error",
+        "skipped",
+        "inconclusive",
+        "observed",
+        "cancelled",
+    ):
         assert is_product_defect_outcome(non_defect) is False
 
     # Only PASS counts as success; observed/inconclusive NEVER count as pass
     assert is_successful_outcome("pass") is True
-    for non_pass in ("fail", "blocked", "error", "skipped", "inconclusive", "observed", "cancelled"):
+    for non_pass in (
+        "fail",
+        "blocked",
+        "error",
+        "skipped",
+        "inconclusive",
+        "observed",
+        "cancelled",
+    ):
         assert is_successful_outcome(non_pass) is False
 
     assert classify_error_category("assertion") == StandardizedOutcome.FAIL
@@ -106,8 +122,12 @@ def test_bounded_job_retries_and_db_integrity(
     with sf() as db:
         assert check_db_integrity(db) is True
         # Idempotent enqueue returns same row
-        j1 = enqueue_job(db, project_id=None, kind="analyze", input_ref={"x": 1}, idempotency_key="idem-k1")
-        j2 = enqueue_job(db, project_id=None, kind="analyze", input_ref={"x": 1}, idempotency_key="idem-k1")
+        j1 = enqueue_job(
+            db, project_id=None, kind="analyze", input_ref={"x": 1}, idempotency_key="idem-k1"
+        )
+        j2 = enqueue_job(
+            db, project_id=None, kind="analyze", input_ref={"x": 1}, idempotency_key="idem-k1"
+        )
         assert j1.id == j2.id
 
         # Bounded retries: max_retries=2

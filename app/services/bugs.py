@@ -121,7 +121,9 @@ def create_bug(
     clean_pre = redact_text(preconditions.strip())
     clean_steps = [redact_text(s.strip()) for s in (steps or []) if s.strip()]
     clean_exp = redact_text(expected.strip())
-    clean_actual = redact_text(actual.strip()) if actual.strip() else "Unknown (not provided by tester)"
+    clean_actual = (
+        redact_text(actual.strip()) if actual.strip() else "Unknown (not provided by tester)"
+    )
     clean_sev_rat = redact_text(severity_rationale.strip())
     clean_pri_rat = redact_text(priority_rationale.strip())
     clean_cause = redact_text(suspected_cause.strip())

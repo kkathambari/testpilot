@@ -327,5 +327,3 @@ def api_create_build(
         },
         request,
     )
-
-

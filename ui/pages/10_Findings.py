@@ -21,7 +21,9 @@ except ApiClientError as exc:
     st.stop()
 
 if not cap.get("enabled"):
-    st.warning("Phase 2 is disabled. Set `ENABLE_BROWSER=true` in `.env` to review browser findings.")
+    st.warning(
+        "Phase 2 is disabled. Set `ENABLE_BROWSER=true` in `.env` to review browser findings."
+    )
     st.stop()
 if active_project is None:
     st.info("Create or select a project first in Project Settings.")
@@ -30,7 +32,16 @@ if active_project is None:
 pid = active_project["id"]
 status_pick = st.selectbox(
     "Filter Status",
-    ["ALL", "NEW", "CONFIRMED", "FALSE_POSITIVE", "NEEDS_CLARIFICATION", "NEEDS_REVIEW", "REJECTED", "DUPLICATE"],
+    [
+        "ALL",
+        "NEW",
+        "CONFIRMED",
+        "FALSE_POSITIVE",
+        "NEEDS_CLARIFICATION",
+        "NEEDS_REVIEW",
+        "REJECTED",
+        "DUPLICATE",
+    ],
 )
 params = {} if status_pick == "ALL" else {"status_filter": status_pick}
 
@@ -45,8 +56,12 @@ if not findings:
     st.stop()
 
 for f in findings:
-    with st.expander(f"[{f['status']}] {f['display_id']} — {f['title']} ({f['category']} · {f['confidence_label']})"):
-        st.write(f"**Rule:** `{f['rule_id']}` · **Severity (suspected):** {f['suspected_severity']} · **Confidence:** `{f['confidence_label']}`")
+    with st.expander(
+        f"[{f['status']}] {f['display_id']} — {f['title']} ({f['category']} · {f['confidence_label']})"
+    ):
+        st.write(
+            f"**Rule:** `{f['rule_id']}` · **Severity (suspected):** {f['suspected_severity']} · **Confidence:** `{f['confidence_label']}`"
+        )
         if f.get("element_selector"):
             st.write(f"**Element Selector:** `{f['element_selector']}`")
         st.write(f"**Actual:** {f['actual']}")
@@ -68,7 +83,15 @@ for f in findings:
         with st.form(f"rev_fnd_{f['id']}"):
             new_status = st.selectbox(
                 "Review Status",
-                ["NEW", "CONFIRMED", "FALSE_POSITIVE", "NEEDS_CLARIFICATION", "NEEDS_REVIEW", "REJECTED", "DUPLICATE"],
+                [
+                    "NEW",
+                    "CONFIRMED",
+                    "FALSE_POSITIVE",
+                    "NEEDS_CLARIFICATION",
+                    "NEEDS_REVIEW",
+                    "REJECTED",
+                    "DUPLICATE",
+                ],
             )
             note = st.text_input("Review Note", value=f.get("review_note", ""))
             if st.form_submit_button("Save Review"):

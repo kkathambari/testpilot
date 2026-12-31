@@ -51,7 +51,9 @@ def test_blocks_password_boundary_and_token_contradictions() -> None:
         "steps": [{"action": "Submit 7-char password", "expected": "Successfully log in."}],
         "expected_summary": "Login succeeds with 7-char password.",
     }
-    pw_report = check_case_consistency(pw_case, requirement_id="REQ-001", requirement_text=LOGIN_REQ)
+    pw_report = check_case_consistency(
+        pw_case, requirement_id="REQ-001", requirement_text=LOGIN_REQ
+    )
     assert pw_report.status == "BLOCKED"
     assert any(i.code == "password_boundary_contradiction" for i in pw_report.issues)
 
@@ -60,7 +62,9 @@ def test_blocks_password_boundary_and_token_contradictions() -> None:
         "steps": [{"action": "Reuse token a second time", "expected": "Password changed twice."}],
         "expected_summary": "Second reset succeeds.",
     }
-    tok_report = check_case_consistency(tok_case, requirement_id="REQ-003", requirement_text=RESET_REQ)
+    tok_report = check_case_consistency(
+        tok_case, requirement_id="REQ-003", requirement_text=RESET_REQ
+    )
     assert tok_report.status == "BLOCKED"
     assert any(i.code == "single_use_token_contradiction" for i in tok_report.issues)
 
@@ -69,7 +73,9 @@ def test_blocks_password_boundary_and_token_contradictions() -> None:
         "steps": [{"action": "Wait 16 minutes and submit token", "expected": "Reset succeeds."}],
         "expected_summary": "Password is changed after 16 minutes.",
     }
-    exp_report = check_case_consistency(exp_case, requirement_id="REQ-003", requirement_text=RESET_REQ)
+    exp_report = check_case_consistency(
+        exp_case, requirement_id="REQ-003", requirement_text=RESET_REQ
+    )
     assert exp_report.status == "BLOCKED"
     assert any(i.code == "token_expiry_contradiction" for i in exp_report.issues)
 
@@ -80,7 +86,10 @@ def test_flags_promo_contradiction_step_order_and_clean_case() -> None:
         "title": "Promo discount > 20%",
         "steps": [
             {"action": "Click checkout button", "expected": "Checkout clicked"},
-            {"action": "Enter invalid promo code with 25% discount", "expected": "Discount applied as expected"},
+            {
+                "action": "Enter invalid promo code with 25% discount",
+                "expected": "Discount applied as expected",
+            },
         ],
         "expected_summary": "Redirected back with error message because discount exceeds 20%.",
     }
@@ -92,10 +101,14 @@ def test_flags_promo_contradiction_step_order_and_clean_case() -> None:
 
     clean_case = {
         "title": "Login rejects 7-char password",
-        "steps": [{"action": "Enter <valid_email> and <7_char_pw>", "expected": "Generic error shown."}],
+        "steps": [
+            {"action": "Enter <valid_email> and <7_char_pw>", "expected": "Generic error shown."}
+        ],
         "expected_summary": "7-character password fails login with a generic error.",
     }
-    clean_rep = check_case_consistency(clean_case, requirement_id="REQ-001", requirement_text=LOGIN_REQ)
+    clean_rep = check_case_consistency(
+        clean_case, requirement_id="REQ-001", requirement_text=LOGIN_REQ
+    )
     assert clean_rep.status == "OK"
     assert clean_rep.issues == []
 

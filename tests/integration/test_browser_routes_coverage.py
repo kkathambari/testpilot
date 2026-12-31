@@ -33,8 +33,13 @@ def test_browser_routes_disabled_gate_returns_503(tmp_path: Path) -> None:
     hdr = {"Authorization": f"Bearer {settings.get_or_create_token()}"}
     try:
         with TestClient(create_app(settings)) as client:
-            assert client.get("/api/v1/browser/capability", headers=hdr).json()["data"]["enabled"] is False
-            assert client.get("/api/v1/projects/p1/browser/sessions", headers=hdr).status_code == 503
+            assert (
+                client.get("/api/v1/browser/capability", headers=hdr).json()["data"]["enabled"]
+                is False
+            )
+            assert (
+                client.get("/api/v1/projects/p1/browser/sessions", headers=hdr).status_code == 503
+            )
             assert client.get("/api/v1/projects/p1/workflows", headers=hdr).status_code == 503
     finally:
         get_engine().dispose()
@@ -112,8 +117,12 @@ def test_browser_routes_workflows_observations_evidence_and_404s(tmp_path: Path)
             assert exp.status_code == 200 and "REVIEW-ONLY" in exp.text
 
             # List workflow runs, observations, findings
-            assert client.get(f"/api/v1/projects/{p1}/workflow-runs", headers=hdr).json()["data"] == []
-            assert client.get(f"/api/v1/projects/{p1}/observations", headers=hdr).json()["data"] == []
+            assert (
+                client.get(f"/api/v1/projects/{p1}/workflow-runs", headers=hdr).json()["data"] == []
+            )
+            assert (
+                client.get(f"/api/v1/projects/{p1}/observations", headers=hdr).json()["data"] == []
+            )
             assert (
                 client.get(
                     f"/api/v1/projects/{p1}/findings", headers=hdr, params={"status_filter": "NEW"}
@@ -123,11 +132,15 @@ def test_browser_routes_workflows_observations_evidence_and_404s(tmp_path: Path)
 
             # Evidence download guards: cross-project key, missing record, missing disk file
             assert (
-                client.get(f"/api/v1/projects/{p1}/evidence/{p2}/missing.png", headers=hdr).status_code
+                client.get(
+                    f"/api/v1/projects/{p1}/evidence/{p2}/missing.png", headers=hdr
+                ).status_code
                 == 404
             )
             assert (
-                client.get(f"/api/v1/projects/{p1}/evidence/{p1}/missing.png", headers=hdr).status_code
+                client.get(
+                    f"/api/v1/projects/{p1}/evidence/{p1}/missing.png", headers=hdr
+                ).status_code
                 == 404
             )
             sf = get_session_factory()
@@ -143,13 +156,17 @@ def test_browser_routes_workflows_observations_evidence_and_404s(tmp_path: Path)
                 )
                 db.commit()
             assert (
-                client.get(f"/api/v1/projects/{p1}/evidence/{p1}/ghost.png", headers=hdr).status_code
+                client.get(
+                    f"/api/v1/projects/{p1}/evidence/{p1}/ghost.png", headers=hdr
+                ).status_code
                 == 404
             )
 
             # Cross-project stop session denied
             assert (
-                client.post(f"/api/v1/projects/{p2}/browser/sessions/nonexistent/stop", headers=hdr).status_code
+                client.post(
+                    f"/api/v1/projects/{p2}/browser/sessions/nonexistent/stop", headers=hdr
+                ).status_code
                 == 404
             )
     finally:

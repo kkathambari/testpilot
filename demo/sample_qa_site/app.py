@@ -217,7 +217,9 @@ def create_fixture_app(default_mode: str = "clean") -> FastAPI:
         if not query_val:
             result_html = "<p>Enter a keyword to search the catalog.</p>"
         elif query_val.lower() in {"laptop", "sample"}:
-            result_html = f'<ul data-testid="search-results"><li>Sample Laptop Pro ({query_val})</li></ul>'
+            result_html = (
+                f'<ul data-testid="search-results"><li>Sample Laptop Pro ({query_val})</li></ul>'
+            )
         else:
             result_html = '<p data-testid="search-empty">No products found</p>'
         return _page(
@@ -237,7 +239,9 @@ def create_fixture_app(default_mode: str = "clean") -> FastAPI:
     def api_sample_order(mode: str | None = Query(default=None)) -> JSONResponse:
         if _mode(mode):
             return JSONResponse({"customer": "Sample Corp", "total": "149.50"}, status_code=200)
-        return JSONResponse({"id": "ORD-1001", "customer": "Sample Corp", "total": 149.5}, status_code=200)
+        return JSONResponse(
+            {"id": "ORD-1001", "customer": "Sample Corp", "total": 149.5}, status_code=200
+        )
 
     @fixture.get("/api/orders/invalid-json")
     def api_invalid_json() -> Response:

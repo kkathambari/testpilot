@@ -35,7 +35,9 @@ class ApiCollection(Base):
     source_format: Mapped[str] = mapped_column(String(32), default="manual", nullable=False)
     notes: Mapped[str] = mapped_column(Text, default="", nullable=False)
     imported_warnings_json: Mapped[list[str]] = mapped_column(JSON, default=list, nullable=False)
-    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utc_now, nullable=False)
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), default=utc_now, nullable=False
+    )
     updated_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), default=utc_now, onupdate=utc_now, nullable=False
     )
@@ -57,7 +59,9 @@ class ApiRequest(Base):
     current_revision_id: Mapped[str | None] = mapped_column(String(36), nullable=True)
     version: Mapped[int] = mapped_column(Integer, default=1, nullable=False)
     archived_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
-    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utc_now, nullable=False)
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), default=utc_now, nullable=False
+    )
     updated_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), default=utc_now, onupdate=utc_now, nullable=False
     )
@@ -81,13 +85,17 @@ class ApiRequestRevision(Base):
     headers_json: Mapped[dict[str, str]] = mapped_column(JSON, default=dict, nullable=False)
     body_json: Mapped[Any | None] = mapped_column(JSON, nullable=True)
     secret_refs_json: Mapped[list[str]] = mapped_column(JSON, default=list, nullable=False)
-    assertions_json: Mapped[list[dict[str, Any]]] = mapped_column(JSON, default=list, nullable=False)
+    assertions_json: Mapped[list[dict[str, Any]]] = mapped_column(
+        JSON, default=list, nullable=False
+    )
     allow_mutations: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
     canonical_sha256: Mapped[str] = mapped_column(String(64), nullable=False)
     source_observation_id: Mapped[str | None] = mapped_column(
         String(36), ForeignKey("observations.id", ondelete="SET NULL"), nullable=True
     )
-    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utc_now, nullable=False)
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), default=utc_now, nullable=False
+    )
 
 
 class ApiApproval(Base):
@@ -111,7 +119,9 @@ class ApiApproval(Base):
     allow_mutations: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
     secret_ref_names_json: Mapped[list[str]] = mapped_column(JSON, default=list, nullable=False)
     approver_label: Mapped[str] = mapped_column(String(100), default="tester", nullable=False)
-    approved_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utc_now, nullable=False)
+    approved_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), default=utc_now, nullable=False
+    )
     expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
     consumed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
 
@@ -136,7 +146,9 @@ class ApiRun(Base):
     state: Mapped[str] = mapped_column(String(32), default="completed", nullable=False)
     outcome: Mapped[str] = mapped_column(String(32), default="observed", nullable=False)
     summary: Mapped[str] = mapped_column(Text, default="", nullable=False)
-    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utc_now, nullable=False)
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), default=utc_now, nullable=False
+    )
     completed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
 
 
@@ -162,13 +174,19 @@ class ApiRunResult(Base):
     elapsed_ms: Mapped[int] = mapped_column(Integer, default=0, nullable=False)
     content_type: Mapped[str] = mapped_column(String(120), default="", nullable=False)
     content_length: Mapped[int] = mapped_column(Integer, default=0, nullable=False)
-    sanitized_headers_json: Mapped[dict[str, str]] = mapped_column(JSON, default=dict, nullable=False)
+    sanitized_headers_json: Mapped[dict[str, str]] = mapped_column(
+        JSON, default=dict, nullable=False
+    )
     sanitized_body_excerpt: Mapped[str] = mapped_column(Text, default="", nullable=False)
-    assertion_results_json: Mapped[list[dict[str, Any]]] = mapped_column(JSON, default=list, nullable=False)
+    assertion_results_json: Mapped[list[dict[str, Any]]] = mapped_column(
+        JSON, default=list, nullable=False
+    )
     outcome: Mapped[str] = mapped_column(String(32), default="observed", nullable=False)
     error_category: Mapped[str] = mapped_column(String(48), default="", nullable=False)
     error_message: Mapped[str] = mapped_column(Text, default="", nullable=False)
-    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utc_now, nullable=False)
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), default=utc_now, nullable=False
+    )
 
 
 # ---- Phase 6 (SRS v2.0): Supervised Intelligent Testing Agent ----
@@ -202,10 +220,14 @@ class AgentTask(Base):
     approval_expires_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     approval_consumed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     unresolved_questions_json: Mapped[list[str]] = mapped_column(JSON, default=list, nullable=False)
-    execution_log_json: Mapped[list[dict[str, Any]]] = mapped_column(JSON, default=list, nullable=False)
+    execution_log_json: Mapped[list[dict[str, Any]]] = mapped_column(
+        JSON, default=list, nullable=False
+    )
     summary_json: Mapped[dict[str, Any]] = mapped_column(JSON, default=dict, nullable=False)
     version: Mapped[int] = mapped_column(Integer, default=1, nullable=False)
-    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utc_now, nullable=False)
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), default=utc_now, nullable=False
+    )
     updated_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), default=utc_now, onupdate=utc_now, nullable=False
     )
@@ -225,7 +247,9 @@ class AgentAuditEvent(Base):
     tool_name: Mapped[str] = mapped_column(String(64), default="", nullable=False)
     status: Mapped[str] = mapped_column(String(32), default="ok", nullable=False)
     details_json: Mapped[dict[str, Any]] = mapped_column(JSON, default=dict, nullable=False)
-    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utc_now, nullable=False)
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), default=utc_now, nullable=False
+    )
 
 
 # ---- Pilot Comparison Tracking ----
@@ -245,4 +269,6 @@ class PilotComparisonEntry(Base):
     false_positives: Mapped[int] = mapped_column(Integer, default=0, nullable=False)
     defects_missed: Mapped[int] = mapped_column(Integer, default=0, nullable=False)
     notes: Mapped[str] = mapped_column(Text, default="", nullable=False)
-    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utc_now, nullable=False)
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), default=utc_now, nullable=False
+    )

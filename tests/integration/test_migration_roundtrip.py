@@ -66,7 +66,10 @@ def test_disposable_migration_upgrade_rollback_preserves_data(tmp_path: Path) ->
             f_cols = {c["name"] for c in insp.get_columns("findings")}
             assert not ({"rationale", "element_selector", "repro_steps_json"} & f_cols)
             # Existing project & finding data preserved across rollback!
-            assert conn.execute(sa.text("SELECT title FROM findings WHERE id = 'f1'")).scalar() == "Test Finding"
+            assert (
+                conn.execute(sa.text("SELECT title FROM findings WHERE id = 'f1'")).scalar()
+                == "Test Finding"
+            )
     finally:
         eng.dispose()
 
@@ -78,7 +81,9 @@ def test_disposable_migration_upgrade_rollback_preserves_data(tmp_path: Path) ->
             rev = conn.execute(sa.text("SELECT version_num FROM alembic_version")).scalar()
             assert rev == "ae347fb4fadc"
             row = conn.execute(
-                sa.text("SELECT title, rationale, element_selector, repro_steps_json FROM findings WHERE id = 'f1'")
+                sa.text(
+                    "SELECT title, rationale, element_selector, repro_steps_json FROM findings WHERE id = 'f1'"
+                )
             ).fetchone()
             assert row is not None
             assert row[0] == "Test Finding"

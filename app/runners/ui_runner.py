@@ -316,7 +316,9 @@ def run_field_validation_matrix(
 ) -> list[dict[str, Any]]:
     """Run benign field-validation inputs strictly without submitting unless opt-in is enabled."""
     if allow_submit:
-        raise ValueError("Form submission is disabled in default field-matrix mode; use explicit workflow approval.")
+        raise ValueError(
+            "Form submission is disabled in default field-matrix mode; use explicit workflow approval."
+        )
     if not is_url_in_scope(url, allowed_origins=allowed_origins, allowed_paths=allowed_paths):
         raise ValueError("Field test URL is outside the approved environment scope.")
 
@@ -343,7 +345,9 @@ def run_field_validation_matrix(
             page.goto(url, wait_until="load", timeout=timeout_ms)
             loc = page.locator(field_selector)
             if loc.count() != 1:
-                raise ValueError(f"Field selector '{field_selector}' matched {loc.count()} elements (expected 1).")
+                raise ValueError(
+                    f"Field selector '{field_selector}' matched {loc.count()} elements (expected 1)."
+                )
 
             for tc in cases:
                 loc.fill("", timeout=timeout_ms)
@@ -359,7 +363,9 @@ def run_field_validation_matrix(
                 )
                 actual_valid = bool(validity.get("valid"))
                 val_len = int(validity.get("valueLength") or 0)
-                max_attr = int(validity.get("maxLength") if validity.get("maxLength") is not None else -1)
+                max_attr = int(
+                    validity.get("maxLength") if validity.get("maxLength") is not None else -1
+                )
                 val_msg = str(validity.get("message") or "")
                 # HTML5 maxlength enforces the limit by truncating input rather than marking checkValidity() false.
                 if (

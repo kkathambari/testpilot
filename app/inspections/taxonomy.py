@@ -79,7 +79,9 @@ def classify_rule_to_category(rule_id: str) -> DefectCategory:
         return DefectCategory.ACCESSIBILITY_FINDING
     if rid.startswith("visual."):
         return DefectCategory.VISUAL_DEFECT
-    if rid.startswith(("layout.horizontal_overflow", "layout.control_off_viewport", "layout.responsive")):
+    if rid.startswith(
+        ("layout.horizontal_overflow", "layout.control_off_viewport", "layout.responsive")
+    ):
         return DefectCategory.RESPONSIVE_DEFECT
     if rid.startswith("layout."):
         return DefectCategory.VISUAL_DEFECT

@@ -93,7 +93,9 @@ def sec_fixture_url() -> Generator[str, None, None]:
 
 
 @pytest.mark.integration
-def test_persistent_live_session_and_subresource_isolation(tmp_path: Path, sec_fixture_url: str) -> None:
+def test_persistent_live_session_and_subresource_isolation(
+    tmp_path: Path, sec_fixture_url: str
+) -> None:
     data_dir = tmp_path / "live_sec"
     data_dir.mkdir(parents=True, exist_ok=True)
     db_path = data_dir / "testpilot.db"
@@ -114,36 +116,71 @@ def test_persistent_live_session_and_subresource_isolation(tmp_path: Path, sec_f
 
     try:
         with TestClient(create_app(settings)) as client:
-            pid = client.post("/api/v1/projects", headers=hdr, json={"name": "Live", "key": "LIVE", "scope_acknowledged": True}).json()["data"]["id"]
-            other = client.post("/api/v1/projects", headers=hdr, json={"name": "Other", "key": "OTHR", "scope_acknowledged": True}).json()["data"]["id"]
+            pid = client.post(
+                "/api/v1/projects",
+                headers=hdr,
+                json={"name": "Live", "key": "LIVE", "scope_acknowledged": True},
+            ).json()["data"]["id"]
+            other = client.post(
+                "/api/v1/projects",
+                headers=hdr,
+                json={"name": "Other", "key": "OTHR", "scope_acknowledged": True},
+            ).json()["data"]["id"]
             env_id = client.post(
                 f"/api/v1/projects/{pid}/environments",
                 headers=hdr,
-                json={"name": "Local", "kind": "local", "base_url": sec_fixture_url, "allow_mutations": False, "authorization_note": "Security test"},
+                json={
+                    "name": "Local",
+                    "kind": "local",
+                    "base_url": sec_fixture_url,
+                    "allow_mutations": False,
+                    "authorization_note": "Security test",
+                },
             ).json()["data"]["id"]
 
             # Launch persistent session
             sess = client.post(
                 f"/api/v1/projects/{pid}/browser/sessions",
                 headers=hdr,
-                json={"environment_id": env_id, "scope_confirmed": True, "launch_live": True, "headless": True, "start_url": f"{sec_fixture_url}/login-sim"},
+                json={
+                    "environment_id": env_id,
+                    "scope_confirmed": True,
+                    "launch_live": True,
+                    "headless": True,
+                    "start_url": f"{sec_fixture_url}/login-sim",
+                },
             ).json()["data"]
             sid = sess["id"]
 
             # Status + cross-project denial
-            st = client.get(f"/api/v1/projects/{pid}/browser/sessions/{sid}/status", headers=hdr).json()["data"]
+            st = client.get(
+                f"/api/v1/projects/{pid}/browser/sessions/{sid}/status", headers=hdr
+            ).json()["data"]
             assert st["live"] is True
-            assert client.get(f"/api/v1/projects/{other}/browser/sessions/{sid}/status", headers=hdr).status_code == 404
+            assert (
+                client.get(
+                    f"/api/v1/projects/{other}/browser/sessions/{sid}/status", headers=hdr
+                ).status_code
+                == 404
+            )
 
             # Capture current page -> external img/fetch subresources MUST be blocked
-            cap = client.post(f"/api/v1/projects/{pid}/browser/sessions/{sid}/capture-current", headers=hdr).json()["data"]
+            cap = client.post(
+                f"/api/v1/projects/{pid}/browser/sessions/{sid}/capture-current", headers=hdr
+            ).json()["data"]
             assert any(e["kind"] == "scope_blocked" for e in cap["events"])
 
             # Non-submitting field check on live page WITHOUT reloading
             fc = client.post(
                 f"/api/v1/projects/{pid}/browser/sessions/{sid}/field-check",
                 headers=hdr,
-                json={"field_selector": "#u", "field_name": "user", "input_type": "text", "required": True, "max_length": 20},
+                json={
+                    "field_selector": "#u",
+                    "field_name": "user",
+                    "input_type": "text",
+                    "required": True,
+                    "max_length": 20,
+                },
             ).json()["data"]
             assert fc["counts"]["fail"] == 0
 
@@ -162,20 +199,26 @@ def test_persistent_live_session_and_subresource_isolation(tmp_path: Path, sec_f
                 json={"url": f"{sec_fixture_url}/after-login"},
             ).json()["data"]
             assert "/after-login" in nav["route"]
-            scan = client.post(f"/api/v1/projects/{pid}/browser/sessions/{sid}/scan-current", headers=hdr).json()["data"]
+            scan = client.post(
+                f"/api/v1/projects/{pid}/browser/sessions/{sid}/scan-current", headers=hdr
+            ).json()["data"]
             assert scan["text_findings_count"] >= 1
             assert scan["layout_findings_count"] >= 1
 
             # Explicit stop releases session cleanly
             client.post(f"/api/v1/projects/{pid}/browser/sessions/{sid}/stop", headers=hdr)
-            st_after = client.get(f"/api/v1/projects/{pid}/browser/sessions/{sid}/status", headers=hdr).json()["data"]
+            st_after = client.get(
+                f"/api/v1/projects/{pid}/browser/sessions/{sid}/status", headers=hdr
+            ).json()["data"]
             assert st_after["live"] is False
     finally:
         get_engine().dispose()
 
 
 @pytest.mark.integration
-def test_atomic_single_use_api_approval_under_concurrency(tmp_path: Path, sec_fixture_url: str) -> None:
+def test_atomic_single_use_api_approval_under_concurrency(
+    tmp_path: Path, sec_fixture_url: str
+) -> None:
     data_dir = tmp_path / "conc_sec"
     data_dir.mkdir(parents=True, exist_ok=True)
     db_path = data_dir / "testpilot.db"
@@ -195,16 +238,32 @@ def test_atomic_single_use_api_approval_under_concurrency(tmp_path: Path, sec_fi
     secret_val = "CONCURRENCY_SECRET_TOKEN_XYZ_777"
     try:
         with TestClient(create_app(settings)) as client:
-            pid = client.post("/api/v1/projects", headers=hdr, json={"name": "Conc", "key": "CONC", "scope_acknowledged": True}).json()["data"]["id"]
+            pid = client.post(
+                "/api/v1/projects",
+                headers=hdr,
+                json={"name": "Conc", "key": "CONC", "scope_acknowledged": True},
+            ).json()["data"]["id"]
             env_id = client.post(
                 f"/api/v1/projects/{pid}/environments",
                 headers=hdr,
-                json={"name": "Local", "kind": "local", "base_url": sec_fixture_url, "allow_mutations": False, "authorization_note": "Concurrency test"},
+                json={
+                    "name": "Local",
+                    "kind": "local",
+                    "base_url": sec_fixture_url,
+                    "allow_mutations": False,
+                    "authorization_note": "Concurrency test",
+                },
             ).json()["data"]["id"]
             req = client.post(
                 f"/api/v1/projects/{pid}/api-requests",
                 headers=hdr,
-                json={"name": "Protected", "method": "GET", "path": "/api/protected", "secret_refs": ["auth_bearer"], "assertions": [{"operator": "status_eq", "expected": 200}]},
+                json={
+                    "name": "Protected",
+                    "method": "GET",
+                    "path": "/api/protected",
+                    "secret_refs": ["auth_bearer"],
+                    "assertions": [{"operator": "status_eq", "expected": 200}],
+                },
             ).json()["data"]
             app_id = client.post(
                 f"/api/v1/projects/{pid}/api-requests/{req['id']}/approve",

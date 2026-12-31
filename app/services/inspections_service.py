@@ -180,9 +180,7 @@ def _validate_scope(
 ) -> tuple[Environment, list[str], list[str] | None]:
     env = get_scoped_or_404(session, Environment, project_id, environment_id, "Environment")
     origin = validate_browser_environment(env.kind, env.base_url, env.allowed_paths_json or None)
-    allowed_origins = list(
-        {origin, *[extract_origin(o) for o in (env.allowed_origins_json or [])]}
-    )
+    allowed_origins = list({origin, *[extract_origin(o) for o in (env.allowed_origins_json or [])]})
     allowed_paths = list(env.allowed_paths_json) if env.allowed_paths_json else None
     if not is_url_in_scope(url, allowed_origins=allowed_origins, allowed_paths=allowed_paths):
         raise PolicyDeniedError(
@@ -280,7 +278,9 @@ def run_project_ui_scan(
         layout_cands = [
             lc
             for lc in run_layout_rules(layout_data, route=route)
-            if not _is_suppressed_by_exceptions(db_exceptions, lc.rule_id, f"{lc.title} {lc.actual}")
+            if not _is_suppressed_by_exceptions(
+                db_exceptions, lc.rule_id, f"{lc.title} {lc.actual}"
+            )
         ]
 
         obs = Observation(

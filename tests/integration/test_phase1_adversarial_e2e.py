@@ -93,9 +93,7 @@ def adversarial_server() -> Generator[tuple[str, list[dict[str, Any]]], None, No
                         break
                 return
             body = (
-                "<html><body><h2>Sub OK</h2></body></html>"
-                if self.path == "/sub"
-                else html
+                "<html><body><h2>Sub OK</h2></body></html>" if self.path == "/sub" else html
             ).encode()
             self.send_response(200)
             self.send_header("Content-Type", "text/html; charset=utf-8")
@@ -147,11 +145,24 @@ def test_readonly_crawler_blocks_all_js_mutations_before_server(
     mutating_hits = [r for r in received if r["method"] not in {"GET", "HEAD", "OPTIONS"}]
     assert mutating_hits == [], f"Prohibited mutating requests reached server: {mutating_hits}"
     blocked_paths = [
-        r for r in received if r["path"] in {"/api/beacon", "/form-submit", "/ws", "/graphql", "/api/mutate-post", "/api/mutate-put", "/api/mutate-del"}
+        r
+        for r in received
+        if r["path"]
+        in {
+            "/api/beacon",
+            "/form-submit",
+            "/ws",
+            "/graphql",
+            "/api/mutate-post",
+            "/api/mutate-put",
+            "/api/mutate-del",
+        }
     ]
     assert blocked_paths == [], f"Prohibited endpoint reached server: {blocked_paths}"
     assert len(out["blocked_operations"]) >= 1
-    assert all(ev["kind"] in {"policy_blocked", "scope_blocked"} for ev in out["blocked_operations"])
+    assert all(
+        ev["kind"] in {"policy_blocked", "scope_blocked"} for ev in out["blocked_operations"]
+    )
 
 
 @pytest.mark.integration
@@ -260,8 +271,12 @@ def test_canary_secret_absent_from_exports_and_logs(
 
     sf = get_session_factory()
     with sf() as db:
-        csv_rec = generate_export(db, temp_settings, pid, export_type="bugs", fmt="csv", scope="all")
-        xlsx_rec = generate_export(db, temp_settings, pid, export_type="bugs", fmt="xlsx", scope="all")
+        csv_rec = generate_export(
+            db, temp_settings, pid, export_type="bugs", fmt="csv", scope="all"
+        )
+        xlsx_rec = generate_export(
+            db, temp_settings, pid, export_type="bugs", fmt="xlsx", scope="all"
+        )
 
     csv_bytes = (temp_settings.exports_dir / csv_rec.storage_key).read_bytes()
     assert canary.encode() not in csv_bytes

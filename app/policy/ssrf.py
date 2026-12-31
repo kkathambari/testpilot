@@ -147,17 +147,13 @@ def _check_ip_allowed(
             False, "Cloud metadata endpoints are unconditionally blocked.", "ssrf_metadata"
         )
     if ip.is_link_local:
-        return UrlSafetyResult(
-            False, "Link-local IP addresses are blocked.", "ssrf_link_local"
-        )
+        return UrlSafetyResult(False, "Link-local IP addresses are blocked.", "ssrf_link_local")
     if ip.is_unspecified:
         return UrlSafetyResult(
             False, "Unspecified IP address (0.0.0.0 / ::) is blocked.", "ssrf_unspecified"
         )
     if ip.is_multicast:
-        return UrlSafetyResult(
-            False, "Multicast IP addresses are blocked.", "ssrf_multicast"
-        )
+        return UrlSafetyResult(False, "Multicast IP addresses are blocked.", "ssrf_multicast")
     if ip.is_loopback and not allow_loopback:
         return UrlSafetyResult(
             False,
@@ -171,9 +167,7 @@ def _check_ip_allowed(
             "ssrf_private_network",
         )
     if ip.is_reserved and not ip.is_loopback and not ip.is_private:
-        return UrlSafetyResult(
-            False, "Reserved IP range is blocked.", "ssrf_reserved"
-        )
+        return UrlSafetyResult(False, "Reserved IP range is blocked.", "ssrf_reserved")
     return None
 
 
@@ -216,9 +210,7 @@ def validate_url_safety(
         )
 
     if check_traversal and has_path_traversal(parsed.path or ""):
-        return UrlSafetyResult(
-            False, "URL path contains traversal sequence.", "path_traversal"
-        )
+        return UrlSafetyResult(False, "URL path contains traversal sequence.", "path_traversal")
 
     # Check port validity
     try:

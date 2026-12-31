@@ -22,7 +22,9 @@ except ApiClientError as exc:
     st.stop()
 
 if not cap.get("enabled"):
-    st.warning("Phase 3 checks are disabled. Set `ENABLE_UI_CHECKS=true` in `.env` and restart the API.")
+    st.warning(
+        "Phase 3 checks are disabled. Set `ENABLE_UI_CHECKS=true` in `.env` and restart the API."
+    )
     st.stop()
 
 if active_project is None:
@@ -41,7 +43,9 @@ with st.form("field_matrix_form"):
     field_name = c1.text_input("Field Name", value="customer_name")
     input_type = c2.selectbox("Input Type", options=["text", "textarea", "number", "email"])
     c3, c4, c5 = st.columns(3)
-    req_choice = c3.selectbox("Required Constraint", options=["Unspecified", "Required (true)", "Optional (false)"])
+    req_choice = c3.selectbox(
+        "Required Constraint", options=["Unspecified", "Required (true)", "Optional (false)"]
+    )
     min_len = c4.number_input("minlength (0 = unspecified)", min_value=0, max_value=5000, value=0)
     max_len = c5.number_input("maxlength (0 = unspecified)", min_value=0, max_value=5000, value=100)
     c6, c7, c8 = st.columns(3)
@@ -54,7 +58,9 @@ with st.form("field_matrix_form"):
     st.divider()
     env_label = ""
     target_url = ""
-    field_selector = st.text_input("CSS Selector (for live non-submitting run)", value="#customer_name")
+    field_selector = st.text_input(
+        "CSS Selector (for live non-submitting run)", value="#customer_name"
+    )
     if envs:
         env_map = {f"{e['name']} ({e['kind']} · {e['base_url']})": e for e in envs}
         env_label = st.selectbox("Authorized Environment", options=list(env_map.keys()))
@@ -87,7 +93,11 @@ payload = {
 
 if do_preview:
     try:
-        cases = client.post(f"/projects/{pid}/fields/matrix", json_body=payload).get("data", {}).get("cases", [])
+        cases = (
+            client.post(f"/projects/{pid}/fields/matrix", json_body=payload)
+            .get("data", {})
+            .get("cases", [])
+        )
         st.session_state["last_matrix_preview"] = cases
         st.success(f"Generated {len(cases)} deterministic input cases.")
     except ApiClientError as exc:

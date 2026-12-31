@@ -148,5 +148,3 @@ def update_preferences(
         session.add(row)
     session.commit()
     return get_preferences(request, session, settings)
-
-

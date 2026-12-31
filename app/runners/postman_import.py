@@ -40,7 +40,9 @@ class PostmanImportResult:
     variables_found: list[str]
 
 
-def _extract_relative_path(url_obj: Any, warnings: list[str], req_name: str) -> tuple[str, dict[str, str], list[str]]:
+def _extract_relative_path(
+    url_obj: Any, warnings: list[str], req_name: str
+) -> tuple[str, dict[str, str], list[str]]:
     raw_url = ""
     query: dict[str, str] = {}
     unresolved: list[str] = []
@@ -92,7 +94,9 @@ def _walk_items(
 ) -> None:
     for entry in items:
         if len(drafts) >= MAX_IMPORTED_REQUESTS:
-            warnings.append(f"Reached import cap of {MAX_IMPORTED_REQUESTS} requests; remaining skipped.")
+            warnings.append(
+                f"Reached import cap of {MAX_IMPORTED_REQUESTS} requests; remaining skipped."
+            )
             return
         if not isinstance(entry, dict):
             continue
@@ -102,7 +106,9 @@ def _walk_items(
         # Flag folder or request scripts (NEVER executed!)
         events = entry.get("event") or []
         if events:
-            script_kinds = sorted({str(e.get("listen") or "script") for e in events if isinstance(e, dict)})
+            script_kinds = sorted(
+                {str(e.get("listen") or "script") for e in events if isinstance(e, dict)}
+            )
             warnings.append(
                 f"[{full_name}] Skipped unsupported Postman script(s): {', '.join(script_kinds)} (not executed)."
             )
@@ -178,7 +184,9 @@ def _walk_items(
                             f"[{full_name}] Non-JSON raw body NOT imported; enter body manually."
                         )
             elif mode:
-                warnings.append(f"[{full_name}] Body mode '{mode}' not imported (only raw JSON supported).")
+                warnings.append(
+                    f"[{full_name}] Body mode '{mode}' not imported (only raw JSON supported)."
+                )
 
         drafts.append(
             ImportedApiDraft(
@@ -198,14 +206,18 @@ def _walk_items(
 def parse_postman_collection(raw_bytes: bytes) -> PostmanImportResult:
     """Statically parse a Postman v2.1 JSON collection without executing anything."""
     if len(raw_bytes) > MAX_COLLECTION_BYTES:
-        raise ValueError(f"Collection file exceeds {MAX_COLLECTION_BYTES // (1024 * 1024)} MB safety limit.")
+        raise ValueError(
+            f"Collection file exceeds {MAX_COLLECTION_BYTES // (1024 * 1024)} MB safety limit."
+        )
     try:
         data = json.loads(raw_bytes.decode("utf-8"))
     except (UnicodeDecodeError, json.JSONDecodeError) as exc:
         raise ValueError("Collection file is not valid UTF-8 JSON.") from exc
 
     if not isinstance(data, dict) or not isinstance(data.get("item"), list):
-        raise ValueError("Unsupported format: expected a Postman v2.1 JSON object with an 'item' array.")
+        raise ValueError(
+            "Unsupported format: expected a Postman v2.1 JSON object with an 'item' array."
+        )
 
     raw_info = data.get("info")
     info: dict[str, Any] = raw_info if isinstance(raw_info, dict) else {}

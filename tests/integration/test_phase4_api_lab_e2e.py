@@ -71,7 +71,10 @@ def test_phase4_routes_return_503_when_disabled(tmp_path: Path) -> None:
         with TestClient(create_app(settings)) as client:
             cap = client.get("/api/v1/api-lab/capability", headers=headers).json()["data"]
             assert cap["enabled"] is False
-            assert client.get("/api/v1/projects/dummy/api-requests", headers=headers).status_code == 503
+            assert (
+                client.get("/api/v1/projects/dummy/api-requests", headers=headers).status_code
+                == 503
+            )
     finally:
         get_engine().dispose()
 
@@ -146,12 +149,21 @@ def test_phase4_api_lab_acceptance_at4_01_to_at4_05(
                 "item": [
                     {
                         "name": "Get Order",
-                        "event": [{"listen": "test", "script": {"exec": ["pm.response.to.have.status(200)"]}}],
+                        "event": [
+                            {
+                                "listen": "test",
+                                "script": {"exec": ["pm.response.to.have.status(200)"]},
+                            }
+                        ],
                         "request": {"method": "GET", "url": "{{baseUrl}}/api/orders/sample"},
                     },
                     {
                         "name": "Auth Check",
-                        "request": {"method": "GET", "url": "{{baseUrl}}/api/auth-echo", "auth": {"type": "bearer"}},
+                        "request": {
+                            "method": "GET",
+                            "url": "{{baseUrl}}/api/auth-echo",
+                            "auth": {"type": "bearer"},
+                        },
                     },
                 ],
             }
@@ -283,7 +295,11 @@ def test_phase4_api_lab_acceptance_at4_01_to_at4_05(
             req_redir = client.post(
                 f"/api/v1/projects/{pid}/api-requests",
                 headers=headers,
-                json={"name": "Redirect check", "method": "GET", "path": "/api/orders/redirect-outside"},
+                json={
+                    "name": "Redirect check",
+                    "method": "GET",
+                    "path": "/api/orders/redirect-outside",
+                },
             ).json()["data"]
             app_rd = client.post(
                 f"/api/v1/projects/{pid}/api-requests/{req_redir['id']}/approve",
@@ -308,7 +324,10 @@ def test_phase4_api_lab_acceptance_at4_01_to_at4_05(
                     "method": "GET",
                     "path": "/api/auth-echo",
                     "secret_refs": ["auth_bearer"],
-                    "assertions": [{"operator": "status_eq", "expected": 200}, {"operator": "json_eq", "path": "auth_present", "expected": True}],
+                    "assertions": [
+                        {"operator": "status_eq", "expected": 200},
+                        {"operator": "json_eq", "path": "auth_present", "expected": True},
+                    ],
                 },
             ).json()["data"]
             app_auth_miss = client.post(
@@ -332,7 +351,10 @@ def test_phase4_api_lab_acceptance_at4_01_to_at4_05(
             run_auth = client.post(
                 f"/api/v1/projects/{pid}/api-requests/{req_auth['id']}/run",
                 headers=headers,
-                json={"approval_id": app_auth["approval_id"], "secrets": {"auth_bearer": secret_tok}},
+                json={
+                    "approval_id": app_auth["approval_id"],
+                    "secrets": {"auth_bearer": secret_tok},
+                },
             ).json()["data"]
             assert run_auth["outcome"] == "pass"
             assert secret_tok not in str(run_auth)
@@ -346,14 +368,20 @@ def test_phase4_api_lab_acceptance_at4_01_to_at4_05(
                     "method": "POST",
                     "path": "/api/orders/create",
                     "body": {"customer_name": "Acme", "quantity": 2},
-                    "assertions": [{"operator": "status_eq", "expected": 201}, {"operator": "json_eq", "path": "status", "expected": "created"}],
+                    "assertions": [
+                        {"operator": "status_eq", "expected": 201},
+                        {"operator": "json_eq", "path": "status", "expected": "created"},
+                    ],
                 },
             ).json()["data"]
-            assert client.post(
-                f"/api/v1/projects/{pid}/api-requests/{req_post['id']}/approve",
-                headers=headers,
-                json={"environment_id": env_ro["id"], "allow_mutations": True},
-            ).status_code == 400
+            assert (
+                client.post(
+                    f"/api/v1/projects/{pid}/api-requests/{req_post['id']}/approve",
+                    headers=headers,
+                    json={"environment_id": env_ro["id"], "allow_mutations": True},
+                ).status_code
+                == 400
+            )
             app_rw = client.post(
                 f"/api/v1/projects/{pid}/api-requests/{req_post['id']}/approve",
                 headers=headers,
@@ -407,12 +435,20 @@ def test_phase4_api_lab_acceptance_at4_01_to_at4_05(
             ).json()["data"]
             assert any(d["changed"] for d in cmp_res["diffs"])
 
-            csv_resp = client.get(f"/api/v1/projects/{pid}/api-runs/{run_ok['run_id']}/export", headers=headers)
+            csv_resp = client.get(
+                f"/api/v1/projects/{pid}/api-runs/{run_ok['run_id']}/export", headers=headers
+            )
             assert csv_resp.status_code == 200
             assert "/api/orders/sample" in csv_resp.text
             assert secret_tok not in csv_resp.text
 
             # Cross-project access denied (404)
-            assert client.get(f"/api/v1/projects/{other_pid}/api-runs/{run_ok['run_id']}/export", headers=headers).status_code == 404
+            assert (
+                client.get(
+                    f"/api/v1/projects/{other_pid}/api-runs/{run_ok['run_id']}/export",
+                    headers=headers,
+                ).status_code
+                == 404
+            )
     finally:
         get_engine().dispose()

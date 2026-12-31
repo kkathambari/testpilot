@@ -15,7 +15,10 @@ SAMPLE_PLAN = {
     "steps": [
         {"action": "navigate", "path": "/orders"},
         {"action": "click", "locator": {"by": "role", "role": "link", "value": "Sample order"}},
-        {"action": "assert_visible", "locator": {"by": "role", "role": "heading", "value": "Order details"}},
+        {
+            "action": "assert_visible",
+            "locator": {"by": "role", "role": "heading", "value": "Order details"},
+        },
     ],
 }
 
@@ -49,7 +52,9 @@ except ApiClientError as exc:
 with st.expander("Create Typed Workflow"):
     with st.form("create_wf_form"):
         wf_title = st.text_input("Workflow Title", value="View order details")
-        wf_json = st.text_area("Typed Action Plan JSON", value=json.dumps(SAMPLE_PLAN, indent=2), height=220)
+        wf_json = st.text_area(
+            "Typed Action Plan JSON", value=json.dumps(SAMPLE_PLAN, indent=2), height=220
+        )
         if st.form_submit_button("Save Workflow"):
             try:
                 parsed = json.loads(wf_json)
@@ -57,7 +62,9 @@ with st.expander("Create Typed Workflow"):
                     f"/projects/{pid}/workflows",
                     json_body={"title": wf_title, "plan": parsed},
                 ).get("data", {})
-                st.success(f"Saved workflow {created['display_id']} (rev {created['revision_no']}).")
+                st.success(
+                    f"Saved workflow {created['display_id']} (rev {created['revision_no']})."
+                )
                 st.rerun()
             except (ValueError, ApiClientError) as exc:
                 st.error(getattr(exc, "message", str(exc)))
@@ -70,8 +77,12 @@ for wf in workflows:
     with st.expander(f"{wf['display_id']} (rev {wf['revision_no']}) — {wf['title']}"):
         st.json({"steps": wf["steps"], "allow_mutations": wf["allow_mutations"]})
         if env_map:
-            chosen_env = st.selectbox("Target Environment", list(env_map.keys()), key=f"wf_env_{wf['id']}")
-            allow_mut = st.checkbox("Allow mutating actions (fill/select/check)", key=f"wf_mut_{wf['id']}")
+            chosen_env = st.selectbox(
+                "Target Environment", list(env_map.keys()), key=f"wf_env_{wf['id']}"
+            )
+            allow_mut = st.checkbox(
+                "Allow mutating actions (fill/select/check)", key=f"wf_mut_{wf['id']}"
+            )
             wf_reuse = st.checkbox(
                 "Reuse saved staging login state (in-memory only, non-production)",
                 value=False,
@@ -82,10 +93,15 @@ for wf in workflows:
                 try:
                     app_rec = client.post(
                         f"/projects/{pid}/workflows/{wf['id']}/approve",
-                        json_body={"environment_id": env_map[chosen_env], "allow_mutations": allow_mut},
+                        json_body={
+                            "environment_id": env_map[chosen_env],
+                            "allow_mutations": allow_mut,
+                        },
                     ).get("data", {})
                     st.session_state[f"approval_{wf['id']}"] = app_rec["approval_id"]
-                    st.success(f"Approved hash `{app_rec['plan_hash'][:12]}...` (expires {app_rec['expires_at'][:19]}Z)")
+                    st.success(
+                        f"Approved hash `{app_rec['plan_hash'][:12]}...` (expires {app_rec['expires_at'][:19]}Z)"
+                    )
                 except ApiClientError as exc:
                     st.error(exc.message)
             app_id = st.session_state.get(f"approval_{wf['id']}")
@@ -101,13 +117,17 @@ for wf in workflows:
                         timeout=120.0,
                     ).get("data", {})
                     st.session_state.pop(f"approval_{wf['id']}", None)
-                    st.info(f"Run `{run_out['run_id'][:8]}` outcome: **{run_out['outcome'].upper()}** — {run_out['summary']}")
+                    st.info(
+                        f"Run `{run_out['run_id'][:8]}` outcome: **{run_out['outcome'].upper()}** — {run_out['summary']}"
+                    )
                     st.rerun()
                 except ApiClientError as exc:
                     st.error(exc.message)
             if c3.button("Export Python (Review-Only)", key=f"wf_exp_{wf['id']}"):
                 try:
-                    py_code = client.download(f"/projects/{pid}/workflows/{wf['id']}/export-python").decode("utf-8")
+                    py_code = client.download(
+                        f"/projects/{pid}/workflows/{wf['id']}/export-python"
+                    ).decode("utf-8")
                     st.code(py_code, language="python")
                 except ApiClientError as exc:
                     st.error(exc.message)
@@ -115,12 +135,16 @@ for wf in workflows:
 st.divider()
 st.subheader("Recent Workflow Runs")
 for r in runs[:15]:
-    with st.expander(f"[{r['outcome'].upper()}] {r['id'][:8]} — {r['summary']} ({r['created_at'][:19]}Z)"):
+    with st.expander(
+        f"[{r['outcome'].upper()}] {r['id'][:8]} — {r['summary']} ({r['created_at'][:19]}Z)"
+    ):
         st.dataframe(r["steps"], use_container_width=True)
         for s in r["steps"]:
             if s.get("screenshot_key"):
                 try:
                     blob = client.download(f"/projects/{pid}/evidence/{s['screenshot_key']}")
-                    st.image(blob, caption=f"Step {s['step_index']} failure/blocked evidence", width=640)
+                    st.image(
+                        blob, caption=f"Step {s['step_index']} failure/blocked evidence", width=640
+                    )
                 except ApiClientError:
                     pass

@@ -42,7 +42,11 @@ DEFAULT_MASK_COLOR = "#1f2937"
 
 def resolve_sensitive_selectors(custom_selectors: Sequence[str] | None = None) -> list[str]:
     """Return deduplicated non-empty CSS selectors for screenshot masking."""
-    raw = list(custom_selectors) if custom_selectors is not None else list(DEFAULT_SENSITIVE_SELECTORS)
+    raw = (
+        list(custom_selectors)
+        if custom_selectors is not None
+        else list(DEFAULT_SENSITIVE_SELECTORS)
+    )
     seen: set[str] = set()
     out: list[str] = []
     for item in raw:
@@ -53,7 +57,9 @@ def resolve_sensitive_selectors(custom_selectors: Sequence[str] | None = None) -
     return out
 
 
-def collect_mask_locators(page: Any, selectors: Sequence[str] | None = None) -> tuple[list[Any], int]:
+def collect_mask_locators(
+    page: Any, selectors: Sequence[str] | None = None
+) -> tuple[list[Any], int]:
     """Collect Playwright Locators for visible elements matching sensitive selectors.
 
     Invalid CSS selectors are skipped safely so a misconfigured custom selector cannot

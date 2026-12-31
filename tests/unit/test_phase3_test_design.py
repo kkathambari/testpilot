@@ -52,7 +52,9 @@ def test_state_transitions_decision_table_and_pairwise() -> None:
     assert any("Placed -> Paid" in c.title and c.polarity == "positive" for c in st)
     assert any(c.polarity == "negative" and c.unanswered_questions for c in st)
 
-    dt = generate_decision_table("REQ-21", "Checkout", ["Cart non-empty", "Address valid", "Stock available"])
+    dt = generate_decision_table(
+        "REQ-21", "Checkout", ["Cart non-empty", "Address valid", "Stock available"]
+    )
     assert len(dt) == 8
     assert dt[0]["expected_outcome"] == "allow_candidate"
     assert dt[-1]["needs_human_confirmation"] is True

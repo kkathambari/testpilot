@@ -114,7 +114,12 @@ def _validate_request_spec(
     if norm_method not in ALL_ALLOWED_METHODS:
         raise ValidationError(f"Unsupported HTTP method '{method}'.")
     norm_path = path.strip()
-    if not norm_path.startswith("/") or norm_path.startswith("//") or "://" in norm_path or ".." in norm_path:
+    if (
+        not norm_path.startswith("/")
+        or norm_path.startswith("//")
+        or "://" in norm_path
+        or ".." in norm_path
+    ):
         raise ValidationError("API request path must be a relative path starting with '/'.")
     return norm_method, norm_path, _validate_assertions_schema(assertions)
 
@@ -491,7 +496,9 @@ def fetch_openapi_spec_from_env(
 
     target_raw = spec_path_or_url.strip()
     if ".." in target_raw or "\\" in target_raw:
-        raise PolicyDeniedError("Spec path cannot contain traversal sequences.", code="out_of_scope_url")
+        raise PolicyDeniedError(
+            "Spec path cannot contain traversal sequences.", code="out_of_scope_url"
+        )
     target_url = (
         target_raw
         if "://" in target_raw
@@ -518,9 +525,7 @@ def fetch_openapi_spec_from_env(
                         code="out_of_scope_redirect",
                     )
                 if resp.status_code != 200:
-                    raise ValidationError(
-                        f"Failed to fetch OpenAPI spec: HTTP {resp.status_code}."
-                    )
+                    raise ValidationError(f"Failed to fetch OpenAPI spec: HTTP {resp.status_code}.")
                 enc = str(resp.headers.get("content-encoding") or "").strip().lower()
                 if enc and enc not in {"identity", "none"}:
                     raise ValidationError(
@@ -539,7 +544,9 @@ def fetch_openapi_spec_from_env(
     except (PolicyDeniedError, ValidationError):
         raise
     except httpx.HTTPError as exc:
-        raise ValidationError(f"Network error fetching OpenAPI spec: {type(exc).__name__}.") from exc
+        raise ValidationError(
+            f"Network error fetching OpenAPI spec: {type(exc).__name__}."
+        ) from exc
 
     return import_openapi_spec_static(
         session,
@@ -587,7 +594,9 @@ def _insert_request_and_rev(
         "secret_refs": sorted(set(secret_refs)),
         "assertions": assertions,
     }
-    sha = hashlib.sha256(json.dumps(canonical, sort_keys=True, separators=(",", ":")).encode()).hexdigest()
+    sha = hashlib.sha256(
+        json.dumps(canonical, sort_keys=True, separators=(",", ":")).encode()
+    ).hexdigest()
     rev = ApiRequestRevision(
         project_id=project_id,
         request_id=req.id,
@@ -669,14 +678,18 @@ def revise_api_request(
 ) -> tuple[ApiRequest, ApiRequestRevision]:
     req = get_scoped_or_404(session, ApiRequest, project_id, request_id, "API request")
     if req.version != expected_version:
-        raise ConflictError(f"API request version conflict (expected {expected_version}, current {req.version}).")
+        raise ConflictError(
+            f"API request version conflict (expected {expected_version}, current {req.version})."
+        )
     norm_method, norm_path, clean_asserts = _validate_request_spec(
         method=method, path=path, assertions=assertions or []
     )
     if name is not None:
         req.name = name.strip() or req.name
     max_rev = session.execute(
-        select(func.max(ApiRequestRevision.revision_no)).where(ApiRequestRevision.request_id == req.id)
+        select(func.max(ApiRequestRevision.revision_no)).where(
+            ApiRequestRevision.request_id == req.id
+        )
     ).scalar_one_or_none()
     next_rev_no = int(max_rev or 0) + 1
     clean_query = dict(query or {})
@@ -691,7 +704,9 @@ def revise_api_request(
         "secret_refs": clean_secrets,
         "assertions": clean_asserts,
     }
-    sha = hashlib.sha256(json.dumps(canonical, sort_keys=True, separators=(",", ":")).encode()).hexdigest()
+    sha = hashlib.sha256(
+        json.dumps(canonical, sort_keys=True, separators=(",", ":")).encode()
+    ).hexdigest()
     rev = ApiRequestRevision(
         project_id=project_id,
         request_id=req.id,
@@ -730,7 +745,11 @@ def list_api_requests(session: Session, project_id: str) -> list[dict[str, Any]]
     )
     out: list[dict[str, Any]] = []
     for req in reqs:
-        rev = session.get(ApiRequestRevision, req.current_revision_id) if req.current_revision_id else None
+        rev = (
+            session.get(ApiRequestRevision, req.current_revision_id)
+            if req.current_revision_id
+            else None
+        )
         out.append(
             {
                 "id": req.id,
@@ -766,7 +785,11 @@ def approve_api_request(
     approver_label: str = "tester",
 ) -> ApiApproval:
     req = get_scoped_or_404(session, ApiRequest, project_id, request_id, "API request")
-    rev = session.get(ApiRequestRevision, req.current_revision_id) if req.current_revision_id else None
+    rev = (
+        session.get(ApiRequestRevision, req.current_revision_id)
+        if req.current_revision_id
+        else None
+    )
     if rev is None:
         raise ValidationError("API request has no revision to approve.")
     env = get_scoped_or_404(session, Environment, project_id, environment_id, "Environment")
@@ -804,7 +827,12 @@ def approve_api_request(
         event_type="api_request_approved",
         object_type="api_request",
         object_id=req.id,
-        details={"approval_id": approval.id, "method": rev.method, "path": rev.path, "origin": origin},
+        details={
+            "approval_id": approval.id,
+            "method": rev.method,
+            "path": rev.path,
+            "origin": origin,
+        },
     )
     session.commit()
     session.refresh(approval)
@@ -827,15 +855,21 @@ def execute_approved_api_request(
     if rev is None or rev.request_id != req.id:
         raise PolicyDeniedError("Approval does not match this API request.")
     if approval.consumed_at is not None:
-        raise PolicyDeniedError("Single-use approval has already been consumed.", code="approval_consumed")
+        raise PolicyDeniedError(
+            "Single-use approval has already been consumed.", code="approval_consumed"
+        )
     now = utc_now()
     exp = approval.expires_at
     if exp.tzinfo is None:
         exp = exp.replace(tzinfo=now.tzinfo)
     if now > exp:
-        raise PolicyDeniedError("Approval has expired. Re-approve before sending.", code="approval_expired")
+        raise PolicyDeniedError(
+            "Approval has expired. Re-approve before sending.", code="approval_expired"
+        )
 
-    env = get_scoped_or_404(session, Environment, project_id, approval.environment_id, "Environment")
+    env = get_scoped_or_404(
+        session, Environment, project_id, approval.environment_id, "Environment"
+    )
     origin = validate_browser_environment(env.kind, env.base_url, env.allowed_paths_json or None)
     expected_hash = compute_api_plan_hash(
         rev, env_id=env.id, scope_origin=origin, allow_mutations=approval.allow_mutations
@@ -941,7 +975,9 @@ def execute_approved_api_request(
             project_id,
             observation_id=obs.id,
             build_id=approval.build_id,
-            rule_id="api.assertion_failed" if res.outcome == "fail" else f"api.{res.error_category}",
+            rule_id="api.assertion_failed"
+            if res.outcome == "fail"
+            else f"api.{res.error_category}",
             category="assertion_failure" if res.outcome == "fail" else "runner_or_scope",
             title=f"{req.display_id} ({res.method} {res.resolved_path}): {res.outcome.upper()}",
             actual=summary_msg or f"Status {res.status_code}, {res.elapsed_ms}ms",
@@ -1057,7 +1093,9 @@ def list_api_runs(session: Session, project_id: str) -> list[dict[str, Any]]:
     for run in runs:
         results = list(
             session.execute(
-                select(ApiRunResult).where(ApiRunResult.run_id == run.id).order_by(ApiRunResult.created_at.asc())
+                select(ApiRunResult)
+                .where(ApiRunResult.run_id == run.id)
+                .order_by(ApiRunResult.created_at.asc())
             )
             .scalars()
             .all()
@@ -1106,11 +1144,15 @@ def compare_api_runs(
 
     base_res = {
         f"{r.method} {r.resolved_path}": r
-        for r in session.execute(select(ApiRunResult).where(ApiRunResult.run_id == base_run.id)).scalars().all()
+        for r in session.execute(select(ApiRunResult).where(ApiRunResult.run_id == base_run.id))
+        .scalars()
+        .all()
     }
     curr_res = {
         f"{r.method} {r.resolved_path}": r
-        for r in session.execute(select(ApiRunResult).where(ApiRunResult.run_id == curr_run.id)).scalars().all()
+        for r in session.execute(select(ApiRunResult).where(ApiRunResult.run_id == curr_run.id))
+        .scalars()
+        .all()
     }
 
     diffs: list[dict[str, Any]] = []
@@ -1126,7 +1168,8 @@ def compare_api_runs(
                 "baseline_status": b.status_code if b else None,
                 "current_outcome": c_out,
                 "current_status": c.status_code if c else None,
-                "changed": b_out != c_out or (b.status_code if b else None) != (c.status_code if c else None),
+                "changed": b_out != c_out
+                or (b.status_code if b else None) != (c.status_code if c else None),
             }
         )
     return {
@@ -1141,7 +1184,9 @@ def export_api_run_csv(session: Session, project_id: str, run_id: str) -> bytes:
     run = get_scoped_or_404(session, ApiRun, project_id, run_id, "API run")
     results = list(
         session.execute(
-            select(ApiRunResult).where(ApiRunResult.run_id == run.id).order_by(ApiRunResult.created_at.asc())
+            select(ApiRunResult)
+            .where(ApiRunResult.run_id == run.id)
+            .order_by(ApiRunResult.created_at.asc())
         )
         .scalars()
         .all()
@@ -1149,7 +1194,16 @@ def export_api_run_csv(session: Session, project_id: str, run_id: str) -> bytes:
     buf = io.StringIO()
     writer = csv.writer(buf)
     writer.writerow(
-        ["run_id", "method", "path", "status_code", "elapsed_ms", "outcome", "error_category", "assertions_failed"]
+        [
+            "run_id",
+            "method",
+            "path",
+            "status_code",
+            "elapsed_ms",
+            "outcome",
+            "error_category",
+            "assertions_failed",
+        ]
     )
     for r in results:
         failed = sum(1 for a in (r.assertion_results_json or []) if not a.get("passed"))

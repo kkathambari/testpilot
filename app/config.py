@@ -94,7 +94,9 @@ class Settings(BaseSettings):
     # Worker, memory safeguard & automation limits (NFR-03, NFR-05; 8 GB Windows baseline)
     max_active_jobs: int = Field(default=1, ge=1, le=1)
     environment_mode: Literal["production", "development", "test"] = Field(default="production")
-    memory_profile: Literal["standard", "low_memory", "ultra_low", "custom"] = Field(default="standard")
+    memory_profile: Literal["standard", "low_memory", "ultra_low", "custom"] = Field(
+        default="standard"
+    )
     memory_safeguards_enabled: bool = Field(default=True)
     memory_warn_pct: int = Field(default=85, ge=50, le=99)
     memory_suspend_pct: int = Field(default=90, ge=55, le=99)
@@ -182,9 +184,7 @@ class Settings(BaseSettings):
     @classmethod
     def enforce_emergency_cleanup_true(cls, v: bool) -> bool:
         if not v:
-            raise ValueError(
-                "Emergency browser cleanup cannot be disabled in production."
-            )
+            raise ValueError("Emergency browser cleanup cannot be disabled in production.")
         return True
 
     def effective_memory_thresholds(self) -> tuple[int, int, int]:

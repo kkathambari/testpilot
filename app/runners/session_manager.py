@@ -58,7 +58,9 @@ class PersistentBrowserSession:
         idle_timeout_seconds: int = 900,
         storage_state: dict[str, Any] | None = None,
     ) -> None:
-        if not is_url_in_scope(start_url, allowed_origins=allowed_origins, allowed_paths=allowed_paths):
+        if not is_url_in_scope(
+            start_url, allowed_origins=allowed_origins, allowed_paths=allowed_paths
+        ):
             raise ValueError("Start URL is outside the approved environment scope.")
 
         self.session_id = session_id
@@ -82,7 +84,9 @@ class PersistentBrowserSession:
         self.page_title = ""
         self.events: list[ConsoleOrNetworkEvent] = []
 
-        self._thread = threading.Thread(target=self._run_loop, name=f"pw-sess-{session_id[:8]}", daemon=True)
+        self._thread = threading.Thread(
+            target=self._run_loop, name=f"pw-sess-{session_id[:8]}", daemon=True
+        )
         self._thread.start()
         if not self._ready.wait(timeout=30.0):
             self.stop()
@@ -170,13 +174,19 @@ class PersistentBrowserSession:
                     elif cmd.action == "navigate":
                         target = str(cmd.payload["url"])
                         if not is_url_in_scope(
-                            target, allowed_origins=self.allowed_origins, allowed_paths=self.allowed_paths
+                            target,
+                            allowed_origins=self.allowed_origins,
+                            allowed_paths=self.allowed_paths,
                         ):
-                            raise ValueError("Navigation target is outside the approved environment scope.")
+                            raise ValueError(
+                                "Navigation target is outside the approved environment scope."
+                            )
                         try:
                             page.goto(target, wait_until="load", timeout=30_000)
                         except Exception as nav_exc:
-                            if "chrome-error://" in str(nav_exc) or "interrupted by another navigation" in str(nav_exc):
+                            if "chrome-error://" in str(
+                                nav_exc
+                            ) or "interrupted by another navigation" in str(nav_exc):
                                 page.wait_for_timeout(200)
                                 page.goto(target, wait_until="load", timeout=30_000)
                             else:
@@ -187,9 +197,13 @@ class PersistentBrowserSession:
                         cmd.reply.put((True, {"route": self.current_url, "title": self.page_title}))
                     elif cmd.action == "capture_current":
                         if not is_url_in_scope(
-                            page.url, allowed_origins=self.allowed_origins, allowed_paths=self.allowed_paths
+                            page.url,
+                            allowed_origins=self.allowed_origins,
+                            allowed_paths=self.allowed_paths,
                         ):
-                            raise ValueError("Current page is outside the approved environment scope.")
+                            raise ValueError(
+                                "Current page is outside the approved environment scope."
+                            )
                         raw_inv = page.evaluate(READ_ONLY_INSPECT_SCRIPT)
                         inv = summarize_inventory(raw_inv)
                         inv["sanitized_url"] = self.current_url
@@ -207,9 +221,13 @@ class PersistentBrowserSession:
                         cmd.reply.put((True, (inv, shot, ev_slice)))
                     elif cmd.action == "scan_current":
                         if not is_url_in_scope(
-                            page.url, allowed_origins=self.allowed_origins, allowed_paths=self.allowed_paths
+                            page.url,
+                            allowed_origins=self.allowed_origins,
+                            allowed_paths=self.allowed_paths,
                         ):
-                            raise ValueError("Current page is outside the approved environment scope.")
+                            raise ValueError(
+                                "Current page is outside the approved environment scope."
+                            )
                         raw_scan = page.evaluate(PHASE3_SCAN_SCRIPT)
                         shot, masked_count = capture_masked_screenshot(
                             page,
@@ -235,16 +253,24 @@ class PersistentBrowserSession:
                         )
                     elif cmd.action == "export_storage_state":
                         if not is_url_in_scope(
-                            page.url, allowed_origins=self.allowed_origins, allowed_paths=self.allowed_paths
+                            page.url,
+                            allowed_origins=self.allowed_origins,
+                            allowed_paths=self.allowed_paths,
                         ):
-                            raise ValueError("Current page is outside the approved environment scope.")
+                            raise ValueError(
+                                "Current page is outside the approved environment scope."
+                            )
                         state_snapshot = context.storage_state()
                         cmd.reply.put((True, state_snapshot))
                     elif cmd.action == "field_check":
                         if not is_url_in_scope(
-                            page.url, allowed_origins=self.allowed_origins, allowed_paths=self.allowed_paths
+                            page.url,
+                            allowed_origins=self.allowed_origins,
+                            allowed_paths=self.allowed_paths,
                         ):
-                            raise ValueError("Current page is outside the approved environment scope.")
+                            raise ValueError(
+                                "Current page is outside the approved environment scope."
+                            )
                         sel = str(cmd.payload["field_selector"])
                         cases: list[FieldTestCase] = cmd.payload["cases"]
                         loc = page.locator(sel)
@@ -267,7 +293,9 @@ class PersistentBrowserSession:
                             actual_valid = bool(validity.get("valid"))
                             val_len = int(validity.get("valueLength") or 0)
                             max_attr = int(
-                                validity.get("maxLength") if validity.get("maxLength") is not None else -1
+                                validity.get("maxLength")
+                                if validity.get("maxLength") is not None
+                                else -1
                             )
                             val_msg = str(validity.get("message") or "")
                             if (
@@ -321,7 +349,9 @@ class PersistentBrowserSession:
                 if pw is not None:
                     pw.stop()
 
-    def call(self, action: str, payload: dict[str, Any] | None = None, *, timeout: float = 45.0) -> Any:
+    def call(
+        self, action: str, payload: dict[str, Any] | None = None, *, timeout: float = 45.0
+    ) -> Any:
         if not self.is_alive:
             raise RuntimeError("Persistent browser session is no longer active.")
         reply: queue.Queue[tuple[bool, Any]] = queue.Queue(maxsize=1)

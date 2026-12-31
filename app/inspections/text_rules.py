@@ -27,9 +27,29 @@ _REPEATED_WORD_RE = re.compile(r"\b([A-Za-z]{2,})\s+\1\b", re.IGNORECASE)
 _ERRATIC_CASE_RE = re.compile(r"\b(?:[a-z][A-Z]{2,}|[a-z]{2,}[A-Z][a-z]+)\b")
 _ALLOWED_MIXED_CASE = frozenset(
     {
-        "javascript", "typescript", "postgresql", "mysql", "graphql", "github", "gitlab",
-        "paypal", "ebay", "ios", "macos", "ipad", "iphone", "linkedin", "youtube", "wordpress",
-        "oauth", "openapi", "fastapi", "sqlite", "playwright", "devops", "whatsapp",
+        "javascript",
+        "typescript",
+        "postgresql",
+        "mysql",
+        "graphql",
+        "github",
+        "gitlab",
+        "paypal",
+        "ebay",
+        "ios",
+        "macos",
+        "ipad",
+        "iphone",
+        "linkedin",
+        "youtube",
+        "wordpress",
+        "oauth",
+        "openapi",
+        "fastapi",
+        "sqlite",
+        "playwright",
+        "devops",
+        "whatsapp",
     }
 )
 # High-confidence common English UI typos / missing-character mistakes

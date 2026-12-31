@@ -155,9 +155,7 @@ def evaluate_browser_request(
             )
 
         # 2. Enforce strict HTTP(S) + origin/path allowlist + SSRF guard
-        if not is_url_in_scope(
-            url, allowed_origins=allowed_origins, allowed_paths=allowed_paths
-        ):
+        if not is_url_in_scope(url, allowed_origins=allowed_origins, allowed_paths=allowed_paths):
             return NetworkDecision(
                 False,
                 "Blocked out-of-scope or unsafe URL request",

@@ -36,7 +36,15 @@ def test_enforce_memory_safeguard_with_mocked_telemetry() -> None:
 
     # Healthy <85%
     ok_snap = enforce_memory_safeguard(
-        telemetry_override={"used_pct": 62, "total_gb": 8.0, "used_gb": 4.96, "avail_gb": 3.04, "python_rss_mb": 95.0, "chromium_rss_mb": 140.0, "chromium_procs": 4},
+        telemetry_override={
+            "used_pct": 62,
+            "total_gb": 8.0,
+            "used_gb": 4.96,
+            "avail_gb": 3.04,
+            "python_rss_mb": 95.0,
+            "chromium_rss_mb": 140.0,
+            "chromium_procs": 4,
+        },
         on_shutdown=_on_shutdown,
     )
     assert ok_snap.status == "ok"

@@ -44,7 +44,23 @@ def spec_fixture_url() -> Generator[str, None, None]:
                 "info": {"title": "Fixture Spec"},
                 "paths": {
                     "/api/ping": {"get": {"summary": "Ping"}},
-                    "/api/items": {"post": {"summary": "Create Item", "requestBody": {"content": {"application/json": {"schema": {"type": "object", "properties": {"name": {"type": "string", "example": "A"}}}}}}}},
+                    "/api/items": {
+                        "post": {
+                            "summary": "Create Item",
+                            "requestBody": {
+                                "content": {
+                                    "application/json": {
+                                        "schema": {
+                                            "type": "object",
+                                            "properties": {
+                                                "name": {"type": "string", "example": "A"}
+                                            },
+                                        }
+                                    }
+                                }
+                            },
+                        }
+                    },
                 },
             }
         )
@@ -95,11 +111,21 @@ def test_openapi_idempotent_sync_preserves_assertions_and_url_guard(
 
     try:
         with TestClient(create_app(settings)) as client:
-            pid = client.post("/api/v1/projects", headers=hdr, json={"name": "OAS", "key": "OASY", "scope_acknowledged": True}).json()["data"]["id"]
+            pid = client.post(
+                "/api/v1/projects",
+                headers=hdr,
+                json={"name": "OAS", "key": "OASY", "scope_acknowledged": True},
+            ).json()["data"]["id"]
             env_id = client.post(
                 f"/api/v1/projects/{pid}/environments",
                 headers=hdr,
-                json={"name": "Staging", "kind": "local", "base_url": spec_fixture_url, "allow_mutations": False, "authorization_note": "OpenAPI sync test"},
+                json={
+                    "name": "Staging",
+                    "kind": "local",
+                    "base_url": spec_fixture_url,
+                    "allow_mutations": False,
+                    "authorization_note": "OpenAPI sync test",
+                },
             ).json()["data"]["id"]
 
             # 1) Initial OpenAPI import (2 endpoints)
@@ -108,7 +134,23 @@ def test_openapi_idempotent_sync_preserves_assertions_and_url_guard(
                 "info": {"title": "Orders v1"},
                 "paths": {
                     "/api/ping": {"get": {"summary": "Ping"}},
-                    "/api/orders": {"post": {"summary": "Create Order", "requestBody": {"content": {"application/json": {"schema": {"type": "object", "properties": {"qty": {"type": "integer", "example": 1}}}}}}}},
+                    "/api/orders": {
+                        "post": {
+                            "summary": "Create Order",
+                            "requestBody": {
+                                "content": {
+                                    "application/json": {
+                                        "schema": {
+                                            "type": "object",
+                                            "properties": {
+                                                "qty": {"type": "integer", "example": 1}
+                                            },
+                                        }
+                                    }
+                                }
+                            },
+                        }
+                    },
                 },
             }
             imp1 = client.post(
@@ -144,7 +186,24 @@ def test_openapi_idempotent_sync_preserves_assertions_and_url_guard(
                 "info": {"title": "Orders v2"},
                 "paths": {
                     "/api/ping": {"get": {"summary": "Ping"}},
-                    "/api/orders": {"post": {"summary": "Create Order", "requestBody": {"content": {"application/json": {"schema": {"type": "object", "properties": {"qty": {"type": "integer", "example": 2}, "note": {"type": "string", "example": "rush"}}}}}}}},
+                    "/api/orders": {
+                        "post": {
+                            "summary": "Create Order",
+                            "requestBody": {
+                                "content": {
+                                    "application/json": {
+                                        "schema": {
+                                            "type": "object",
+                                            "properties": {
+                                                "qty": {"type": "integer", "example": 2},
+                                                "note": {"type": "string", "example": "rush"},
+                                            },
+                                        }
+                                    }
+                                }
+                            },
+                        }
+                    },
                     "/api/refunds": {"get": {"summary": "List Refunds"}},
                 },
             }
@@ -158,7 +217,9 @@ def test_openapi_idempotent_sync_preserves_assertions_and_url_guard(
             assert imp2["unchanged"] == 1
 
             # Verify tester's assertion AND custom header survived the re-sync!
-            reqs_after = client.get(f"/api/v1/projects/{pid}/api-requests", headers=hdr).json()["data"]
+            reqs_after = client.get(f"/api/v1/projects/{pid}/api-requests", headers=hdr).json()[
+                "data"
+            ]
             orders_after = next(r for r in reqs_after if r["path"] == "/api/orders")
             assert orders_after["assertions"] == [
                 {"operator": "status_eq", "path": "", "expected": 201}
@@ -171,7 +232,11 @@ def test_openapi_idempotent_sync_preserves_assertions_and_url_guard(
                 "info": {"name": "PM Test"},
                 "item": [{"name": "Health", "request": {"method": "GET", "url": "/api/pm-health"}}],
             }
-            pm1 = client.post(f"/api/v1/projects/{pid}/api-collections/import", headers=hdr, json={"collection": pm_col}).json()["data"]
+            pm1 = client.post(
+                f"/api/v1/projects/{pid}/api-collections/import",
+                headers=hdr,
+                json={"collection": pm_col},
+            ).json()["data"]
             assert pm1["added"] == 1
             pm2 = client.post(
                 f"/api/v1/projects/{pid}/api-collections/import",
@@ -194,11 +259,17 @@ def test_openapi_idempotent_sync_preserves_assertions_and_url_guard(
                 headers=hdr,
                 json={"environment_id": env_id, "spec_path_or_url": "/redir-spec"},
             )
-            assert r_redir.status_code == 400 and r_redir.json()["error"]["code"] == "out_of_scope_redirect"
+            assert (
+                r_redir.status_code == 400
+                and r_redir.json()["error"]["code"] == "out_of_scope_redirect"
+            )
             r_oos = client.post(
                 f"/api/v1/projects/{pid}/api-collections/sync-openapi-url",
                 headers=hdr,
-                json={"environment_id": env_id, "spec_path_or_url": "https://evil.example.com/openapi.json"},
+                json={
+                    "environment_id": env_id,
+                    "spec_path_or_url": "https://evil.example.com/openapi.json",
+                },
             )
             assert r_oos.status_code == 400 and r_oos.json()["error"]["code"] == "out_of_scope_url"
             r_trav = client.post(
@@ -206,7 +277,9 @@ def test_openapi_idempotent_sync_preserves_assertions_and_url_guard(
                 headers=hdr,
                 json={"environment_id": env_id, "spec_path_or_url": "/../etc/passwd"},
             )
-            assert r_trav.status_code == 400 and r_trav.json()["error"]["code"] == "out_of_scope_url"
+            assert (
+                r_trav.status_code == 400 and r_trav.json()["error"]["code"] == "out_of_scope_url"
+            )
             r_huge = client.post(
                 f"/api/v1/projects/{pid}/api-collections/sync-openapi-url",
                 headers=hdr,

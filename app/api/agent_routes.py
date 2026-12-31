@@ -97,9 +97,7 @@ def api_list_agent_tasks(
     return _env([_ser_task(t) for t in list_agent_tasks(session, project_id)], request)
 
 
-@agent_router.post(
-    "/projects/{project_id}/agent/tasks", status_code=status.HTTP_201_CREATED
-)
+@agent_router.post("/projects/{project_id}/agent/tasks", status_code=status.HTTP_201_CREATED)
 def api_create_agent_task(
     project_id: str,
     body: AgentTaskCreateBody,

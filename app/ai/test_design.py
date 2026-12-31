@@ -23,18 +23,22 @@ from typing import Any
 _LEN_RANGE_RE = re.compile(
     r"(?i)\b([a-z][a-z0-9 _-]{1,30}?)\s+(?:length\s+)?(?:must\s+be\s+)?(\d+)\s*(?:-|to|–)\s*(\d+)\s*(?:char(?:acter)?s?)\b"
 )
-_MIN_LEN_RE = re.compile(r"(?i)\b(?:at\s+least|min(?:imum)?(?:\s+length)?)\s+(\d+)\s*(?:char(?:acter)?s?)\b")
-_MAX_LEN_RE = re.compile(r"(?i)\b(?:at\s+most|max(?:imum)?(?:\s+length)?|up\s+to)\s+(\d+)\s*(?:char(?:acter)?s?)\b")
+_MIN_LEN_RE = re.compile(
+    r"(?i)\b(?:at\s+least|min(?:imum)?(?:\s+length)?)\s+(\d+)\s*(?:char(?:acter)?s?)\b"
+)
+_MAX_LEN_RE = re.compile(
+    r"(?i)\b(?:at\s+most|max(?:imum)?(?:\s+length)?|up\s+to)\s+(\d+)\s*(?:char(?:acter)?s?)\b"
+)
 _NUM_RANGE_RE = re.compile(
     r"(?i)\b([a-z][a-z0-9 _-]{1,25}?)\s+(?:between|from|must\s+be)\s+(\d+)\s*(?:and|to|-)\s*(\d+)\b(?!\s*char)"
 )
-_TRANSITION_CHAIN_RE = re.compile(
-    r"\b([A-Z][A-Za-z0-9_]+(?:\s*(?:->|→)\s*[A-Z][A-Za-z0-9_]+)+)\b"
-)
+_TRANSITION_CHAIN_RE = re.compile(r"\b([A-Z][A-Za-z0-9_]+(?:\s*(?:->|→)\s*[A-Z][A-Za-z0-9_]+)+)\b")
 _AMBIGUITY_RE = re.compile(
     r"(?i)\b(tbd|to\s+be\s+determined|unspecified|not\s+specified|if\s+applicable|appropriate|user-friendly|fast|reasonable|gracefully|etc\.?)\b"
 )
-_ROLE_RE = re.compile(r"(?i)\bas\s+(?:an?\s+)?([a-z][a-z0-9 _-]{1,30}?)(?:,|\s+i\s+|\s+can\s+|\s+must\s+|\s+should\s+)")
+_ROLE_RE = re.compile(
+    r"(?i)\bas\s+(?:an?\s+)?([a-z][a-z0-9 _-]{1,30}?)(?:,|\s+i\s+|\s+can\s+|\s+must\s+|\s+should\s+)"
+)
 
 
 @dataclass(frozen=True)
@@ -129,13 +133,17 @@ def parse_requirement_spec(req_id: str, title: str, text: str) -> ParsedRequirem
             mkey: tuple[str, str, int | None, int | None] = ("input", "length", lo, None)
             if mkey not in seen_bounds:
                 seen_bounds.add(mkey)
-                constraints.append(ParsedConstraint("input", "length", lo, None, m.group(0).strip()))
+                constraints.append(
+                    ParsedConstraint("input", "length", lo, None, m.group(0).strip())
+                )
         for m in _MAX_LEN_RE.finditer(clean_text):
             hi = int(m.group(1))
             xkey: tuple[str, str, int | None, int | None] = ("input", "length", None, hi)
             if xkey not in seen_bounds:
                 seen_bounds.add(xkey)
-                constraints.append(ParsedConstraint("input", "length", None, hi, m.group(0).strip()))
+                constraints.append(
+                    ParsedConstraint("input", "length", None, hi, m.group(0).strip())
+                )
 
     for m in _NUM_RANGE_RE.finditer(clean_text):
         fname = m.group(1).strip().split()[-1].lower()
@@ -155,8 +163,12 @@ def parse_requirement_spec(req_id: str, title: str, text: str) -> ParsedRequirem
                 seen_tr.add((src, dst))
                 transitions.append((src, dst))
     ambiguities = sorted({m.group(1).strip() for m in _AMBIGUITY_RE.finditer(clean_text)})
-    required_mentions = bool(re.search(r"(?i)\b(required|mandatory|must\s+provide|cannot\s+be\s+empty)\b", clean_text))
-    error_handling = bool(re.search(r"(?i)\b(error|reject|invalid|deny|4\d\d|5\d\d|fail)\b", clean_text))
+    required_mentions = bool(
+        re.search(r"(?i)\b(required|mandatory|must\s+provide|cannot\s+be\s+empty)\b", clean_text)
+    )
+    error_handling = bool(
+        re.search(r"(?i)\b(error|reject|invalid|deny|4\d\d|5\d\d|fail)\b", clean_text)
+    )
 
     return ParsedRequirement(
         req_id=req_id.strip(),
@@ -183,18 +195,64 @@ def generate_boundary_cases(
         if c.min_val is not None:
             if c.kind == "length":
                 if c.min_val > 0:
-                    points.append((f"{c.field_name} length {c.min_val - 1} (below min)", f"{c.min_val - 1} chars", False, "negative"))
-                points.append((f"{c.field_name} length {c.min_val} (at min)", f"{c.min_val} chars", True, "positive"))
+                    points.append(
+                        (
+                            f"{c.field_name} length {c.min_val - 1} (below min)",
+                            f"{c.min_val - 1} chars",
+                            False,
+                            "negative",
+                        )
+                    )
+                points.append(
+                    (
+                        f"{c.field_name} length {c.min_val} (at min)",
+                        f"{c.min_val} chars",
+                        True,
+                        "positive",
+                    )
+                )
             else:
-                points.append((f"{c.field_name} = {c.min_val - 1} (below min)", str(c.min_val - 1), False, "negative"))
-                points.append((f"{c.field_name} = {c.min_val} (at min)", str(c.min_val), True, "positive"))
+                points.append(
+                    (
+                        f"{c.field_name} = {c.min_val - 1} (below min)",
+                        str(c.min_val - 1),
+                        False,
+                        "negative",
+                    )
+                )
+                points.append(
+                    (f"{c.field_name} = {c.min_val} (at min)", str(c.min_val), True, "positive")
+                )
         if c.max_val is not None:
             if c.kind == "length":
-                points.append((f"{c.field_name} length {c.max_val} (at max)", f"{c.max_val} chars", True, "positive"))
-                points.append((f"{c.field_name} length {c.max_val + 1} (above max)", f"{c.max_val + 1} chars", False, "negative"))
+                points.append(
+                    (
+                        f"{c.field_name} length {c.max_val} (at max)",
+                        f"{c.max_val} chars",
+                        True,
+                        "positive",
+                    )
+                )
+                points.append(
+                    (
+                        f"{c.field_name} length {c.max_val + 1} (above max)",
+                        f"{c.max_val + 1} chars",
+                        False,
+                        "negative",
+                    )
+                )
             else:
-                points.append((f"{c.field_name} = {c.max_val} (at max)", str(c.max_val), True, "positive"))
-                points.append((f"{c.field_name} = {c.max_val + 1} (above max)", str(c.max_val + 1), False, "negative"))
+                points.append(
+                    (f"{c.field_name} = {c.max_val} (at max)", str(c.max_val), True, "positive")
+                )
+                points.append(
+                    (
+                        f"{c.field_name} = {c.max_val + 1} (above max)",
+                        str(c.max_val + 1),
+                        False,
+                        "negative",
+                    )
+                )
 
         for label, data_desc, should_accept, polarity in points:
             expected = (
@@ -222,8 +280,14 @@ def generate_boundary_cases(
                     preconditions=[f"Actor ({parsed.actors[0]}) has access to '{parsed.title}'."],
                     input_data=[f"{c.field_name}: {data_desc}"],
                     steps=[
-                        {"action": f"Open '{parsed.title}' screen or endpoint.", "expected": "Ready for input."},
-                        {"action": f"Submit {c.field_name} with {data_desc}.", "expected": expected},
+                        {
+                            "action": f"Open '{parsed.title}' screen or endpoint.",
+                            "expected": "Ready for input.",
+                        },
+                        {
+                            "action": f"Submit {c.field_name} with {data_desc}.",
+                            "expected": expected,
+                        },
                     ],
                     expected_summary=expected,
                     confirmed_facts=[f"Explicit constraint: {c.source_excerpt}"],
@@ -265,8 +329,14 @@ def generate_equivalence_partitions(
             preconditions=[f"Actor ({parsed.actors[0]}) is authenticated/authorized as required."],
             input_data=["Valid synthetic values matching documented rules"],
             steps=[
-                {"action": f"Navigate to '{parsed.title}' workflow.", "expected": "Workflow loads."},
-                {"action": "Provide valid inputs and execute primary action.", "expected": f"Requirement {parsed.req_id} behavior succeeds."},
+                {
+                    "action": f"Navigate to '{parsed.title}' workflow.",
+                    "expected": "Workflow loads.",
+                },
+                {
+                    "action": "Provide valid inputs and execute primary action.",
+                    "expected": f"Requirement {parsed.req_id} behavior succeeds.",
+                },
             ],
             expected_summary=f"Action succeeds according to {parsed.req_id} stated expectations.",
             confirmed_facts=[parsed.text[:240]],
@@ -294,12 +364,17 @@ def generate_equivalence_partitions(
                 preconditions=[f"Actor ({parsed.actors[0]}) has opened '{parsed.title}'."],
                 input_data=["Required input field left blank/omitted"],
                 steps=[
-                    {"action": "Leave required field(s) blank and submit.", "expected": "Submission is rejected; record is not created/changed."},
+                    {
+                        "action": "Leave required field(s) blank and submit.",
+                        "expected": "Submission is rejected; record is not created/changed.",
+                    },
                 ],
                 expected_summary="System rejects missing mandatory input without partial side effects.",
                 confirmed_facts=["Requirement specifies mandatory/required input."],
                 assumptions=[],
-                unanswered_questions=["Confirm exact validation error message and HTTP status/UI placement."],
+                unanswered_questions=[
+                    "Confirm exact validation error message and HTTP status/UI placement."
+                ],
                 confidence="needs_clarification",
             )
         )
@@ -321,7 +396,10 @@ def generate_equivalence_partitions(
             preconditions=[f"Actor ({parsed.actors[0]}) has opened '{parsed.title}'."],
             input_data=["Invalid synthetic value outside documented valid class"],
             steps=[
-                {"action": "Enter invalid data or trigger disallowed condition.", "expected": "Expected rejection/error handling occurs without crash."},
+                {
+                    "action": "Enter invalid data or trigger disallowed condition.",
+                    "expected": "Expected rejection/error handling occurs without crash.",
+                },
             ],
             expected_summary=(
                 "Invalid condition is rejected as documented."
@@ -331,9 +409,13 @@ def generate_equivalence_partitions(
             confirmed_facts=["Derived as standard negative equivalence partition."],
             assumptions=[],
             unanswered_questions=(
-                [] if parsed.error_handling_mentioned else ["Exact error behavior is not specified in requirement."]
+                []
+                if parsed.error_handling_mentioned
+                else ["Exact error behavior is not specified in requirement."]
             ),
-            confidence="needs_clarification" if not parsed.error_handling_mentioned else "deterministic_high",
+            confidence="needs_clarification"
+            if not parsed.error_handling_mentioned
+            else "deterministic_high",
         )
     )
     return cases
@@ -366,8 +448,14 @@ def generate_state_transitions(
                 preconditions=[f"Entity is currently in state '{src}'."],
                 input_data=[f"Transition trigger: {src} -> {dst}"],
                 steps=[
-                    {"action": f"Start in state '{src}'.", "expected": f"Current state displays '{src}'."},
-                    {"action": f"Execute action to transition to '{dst}'.", "expected": f"State updates to '{dst}'."},
+                    {
+                        "action": f"Start in state '{src}'.",
+                        "expected": f"Current state displays '{src}'.",
+                    },
+                    {
+                        "action": f"Execute action to transition to '{dst}'.",
+                        "expected": f"State updates to '{dst}'.",
+                    },
                 ],
                 expected_summary=f"Entity transitions cleanly from '{src}' to '{dst}'.",
                 confirmed_facts=[f"Documented transition: {src} -> {dst}"],
@@ -399,12 +487,17 @@ def generate_state_transitions(
                     preconditions=[f"Entity is currently in state '{s1}'."],
                     input_data=[f"Attempted transition: {s1} -> {s2}"],
                     steps=[
-                        {"action": f"From state '{s1}', attempt transition to '{s2}'.", "expected": "Undocumented transition is prevented or confirmed intentionally allowed."},
+                        {
+                            "action": f"From state '{s1}', attempt transition to '{s2}'.",
+                            "expected": "Undocumented transition is prevented or confirmed intentionally allowed.",
+                        },
                     ],
                     expected_summary=f"Transition '{s1} -> {s2}' is not documented; confirm whether it must be blocked.",
                     confirmed_facts=[f"Only {len(valid_pairs)} explicit transition(s) documented."],
                     assumptions=[],
-                    unanswered_questions=[f"Confirm whether '{s1} -> {s2}' should be explicitly prohibited."],
+                    unanswered_questions=[
+                        f"Confirm whether '{s1} -> {s2}' should be explicitly prohibited."
+                    ],
                     confidence="needs_clarification",
                 )
             )
@@ -466,7 +559,10 @@ def generate_pairwise_matrix(dimensions: dict[str, list[str]]) -> list[dict[str,
         best_covered = 0
         # Seed row deterministically from first remaining uncovered pair
         seed_pair = sorted(uncovered)[0]
-        candidate: dict[str, str] = {seed_pair[0][0]: seed_pair[0][1], seed_pair[1][0]: seed_pair[1][1]}
+        candidate: dict[str, str] = {
+            seed_pair[0][0]: seed_pair[0][1],
+            seed_pair[1][0]: seed_pair[1][1],
+        }
         for k in keys:
             if k in candidate:
                 continue
@@ -476,10 +572,7 @@ def generate_pairwise_matrix(dimensions: dict[str, list[str]]) -> list[dict[str,
                 gain = sum(
                     1
                     for ek, ev in candidate.items()
-                    if (
-                        ((ek, ev), (k, v)) in uncovered
-                        or ((k, v), (ek, ev)) in uncovered
-                    )
+                    if (((ek, ev), (k, v)) in uncovered or ((k, v), (ek, ev)) in uncovered)
                 )
                 if gain > best_gain:
                     best_gain = gain

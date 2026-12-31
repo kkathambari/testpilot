@@ -13,7 +13,9 @@ from dataclasses import dataclass, field
 from typing import Any
 
 _PW_RANGE_RE = re.compile(r"password[^.;\n]{0,40}?(\d+)\s*(?:-|to)\s*(\d+)\s*char", re.IGNORECASE)
-_CAP_PCT_RE = re.compile(r"(?:capped\s+at|max(?:imum)?\s+(?:promo\s+)?discount[^.\n]{0,20})\s*(\d+)\s*%", re.IGNORECASE)
+_CAP_PCT_RE = re.compile(
+    r"(?:capped\s+at|max(?:imum)?\s+(?:promo\s+)?discount[^.\n]{0,20})\s*(\d+)\s*%", re.IGNORECASE
+)
 _EXPIRY_MIN_RE = re.compile(r"expir\w*[^.;\n]{0,25}?(\d+)\s*min", re.IGNORECASE)
 _CHAR_LEN_RE = re.compile(r"\b(\d+)\s*(?:-|\s)?char", re.IGNORECASE)
 _MIN_WAIT_RE = re.compile(r"(?:wait|after)\s+(\d+)\s*min", re.IGNORECASE)
@@ -77,9 +79,10 @@ def check_case_consistency(
     issues: list[ConsistencyIssue] = []
 
     # 1) Account lockout hallucination when no lockout rule is specified
-    lockout_unspecified = (
-        ("lockout" not in req_low and "locked out" not in req_low)
-        or bool(re.search(r"lockout[^.\n]{0,45}\bnot\s+specified\b|\bunspecified\b[^.\n]{0,30}lockout", req_low))
+    lockout_unspecified = ("lockout" not in req_low and "locked out" not in req_low) or bool(
+        re.search(
+            r"lockout[^.\n]{0,45}\bnot\s+specified\b|\bunspecified\b[^.\n]{0,30}lockout", req_low
+        )
     )
     if lockout_unspecified and re.search(
         r"\b(account\s+lockout|account\s+is\s+locked|locked\s+out|lock\s+the\s+account)\b", exp_low
@@ -123,7 +126,9 @@ def check_case_consistency(
     pw_match = _PW_RANGE_RE.search(requirement_text)
     if pw_match:
         pw_min, pw_max = int(pw_match.group(1)), int(pw_match.group(2))
-        other_field_re = re.compile(r"\b(username|user\s+name|title|name|note|comment|email|bio|slug|code)\b", re.IGNORECASE)
+        other_field_re = re.compile(
+            r"\b(username|user\s+name|title|name|note|comment|email|bio|slug|code)\b", re.IGNORECASE
+        )
         for len_match in _CHAR_LEN_RE.finditer(full_text):
             ctx_before = full_text[max(0, len_match.start() - 32) : len_match.start()].lower()
             if other_field_re.search(ctx_before) and "password" not in ctx_before:
@@ -131,9 +136,10 @@ def check_case_consistency(
             val = int(len_match.group(1))
             if val < pw_min or val > pw_max:
                 # Out-of-range length expecting success is a contradiction
-                if re.search(r"\b(successfully\s+log|login\s+succeeds|registered\s+successfully|accepted)\b", exp_low) and not re.search(
-                    r"\b(error|reject|fail|invalid|denied)\b", exp_low
-                ):
+                if re.search(
+                    r"\b(successfully\s+log|login\s+succeeds|registered\s+successfully|accepted)\b",
+                    exp_low,
+                ) and not re.search(r"\b(error|reject|fail|invalid|denied)\b", exp_low):
                     issues.append(
                         ConsistencyIssue(
                             code="password_boundary_contradiction",
@@ -146,7 +152,9 @@ def check_case_consistency(
                     )
                     break
             # Mislabeling >pw_max (e.g. 65) as "maximum length"
-            if val == pw_max + 1 and re.search(rf"{val}\s*characters?[^.\n]{{0,25}}maximum\s+length", full_text.lower()):
+            if val == pw_max + 1 and re.search(
+                rf"{val}\s*characters?[^.\n]{{0,25}}maximum\s+length", full_text.lower()
+            ):
                 issues.append(
                     ConsistencyIssue(
                         code="password_boundary_mislabel",
@@ -209,9 +217,9 @@ def check_case_consistency(
                 )
             )
     if "single-use" in req_low and re.search(r"\breuse[sd]?\b|\bsecond\s+time\b", act_low):
-        if re.search(r"\b(succeeds|password\s+changed\s+twice|accepted)\b", exp_low) and not re.search(
-            r"\b(reject|error|invalid|expired|fail)\b", exp_low
-        ):
+        if re.search(
+            r"\b(succeeds|password\s+changed\s+twice|accepted)\b", exp_low
+        ) and not re.search(r"\b(reject|error|invalid|expired|fail)\b", exp_low):
             issues.append(
                 ConsistencyIssue(
                     code="single_use_token_contradiction",
@@ -224,7 +232,9 @@ def check_case_consistency(
             )
 
     # 6) Invented navigation or specificity copied from another module
-    if "redirect" not in req_low and re.search(r"redirected\s+back\s+to\s+the\s+login\s+page", exp_low):
+    if "redirect" not in req_low and re.search(
+        r"redirected\s+back\s+to\s+the\s+login\s+page", exp_low
+    ):
         issues.append(
             ConsistencyIssue(
                 code="invented_navigation",

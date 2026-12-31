@@ -80,9 +80,12 @@ def test_ssrf_allows_explicit_local_and_rejects_unapproved_private() -> None:
     assert ok_local.normalized_origin == "http://127.0.0.1:9001"
 
     # Cloud metadata ALWAYS blocked even when loopback+private are allowed
-    assert validate_url_safety(
-        "http://169.254.169.254/latest/meta-data/", allow_loopback=True, allow_private=True
-    ).safe is False
+    assert (
+        validate_url_safety(
+            "http://169.254.169.254/latest/meta-data/", allow_loopback=True, allow_private=True
+        ).safe
+        is False
+    )
 
     # Policy adapter allows only exact allowlisted loopback origin
     assert is_url_in_scope(
@@ -222,15 +225,15 @@ def test_centralized_redaction_and_log_filter() -> None:
         configure_custom_redaction_patterns([])
 
     # URL query redaction
-    q_clean = redact_url_query(
-        "https://staging.example/cb?token=secret123&page=2&api_key=abc999"
-    )
+    q_clean = redact_url_query("https://staging.example/cb?token=secret123&page=2&api_key=abc999")
     assert "secret123" not in q_clean
     assert "abc999" not in q_clean
     assert "page=2" in q_clean
 
     # Headers & HTML redaction
-    hdr = redact_headers({"Authorization": f"Bearer {canary}", "X-Custom": f"ok {canary}"}, secret_values=[canary])
+    hdr = redact_headers(
+        {"Authorization": f"Bearer {canary}", "X-Custom": f"ok {canary}"}, secret_values=[canary]
+    )
     assert hdr["Authorization"] == "[REDACTED]"
     assert canary not in hdr["X-Custom"]
 
@@ -240,7 +243,10 @@ def test_centralized_redaction_and_log_filter() -> None:
     assert "tok_xyz99" not in html_clean
 
     # Nested mapping
-    mapped = redact_mapping({"user": "qa", "nested": {"cookie": "sid=abc", "note": f"leaked {canary}"}}, secret_values=[canary])
+    mapped = redact_mapping(
+        {"user": "qa", "nested": {"cookie": "sid=abc", "note": f"leaked {canary}"}},
+        secret_values=[canary],
+    )
     assert mapped["nested"]["cookie"] == "[REDACTED]"
     assert canary not in mapped["nested"]["note"]
 

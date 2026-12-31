@@ -73,7 +73,17 @@ class WebActionStep(BaseModel):
         elif self.action == "assert_url":
             if not self.expected and not self.path:
                 raise ValueError("assert_url requires 'expected' substring or 'path'.")
-        elif self.action in {"click", "fill", "select", "check", "wait_for", "assert_visible", "assert_text", "assert_count", "assert_value"}:
+        elif self.action in {
+            "click",
+            "fill",
+            "select",
+            "check",
+            "wait_for",
+            "assert_visible",
+            "assert_text",
+            "assert_count",
+            "assert_value",
+        }:
             if self.locator is None:
                 raise ValueError(f"'{self.action}' action requires a typed locator.")
         if self.action == "fill" and self.value is None and not self.secret_ref:
@@ -155,16 +165,18 @@ def export_playwright_python(plan: ActionPlan, *, base_url_placeholder: str = "<
     ]
     for step in plan.steps:
         if step.action == "navigate":
-            lines.append(f'        page.goto(BASE_URL + {step.path!r})')
+            lines.append(f"        page.goto(BASE_URL + {step.path!r})")
         elif step.action == "click" and step.locator:
             lines.append(f"        {_render_locator_py(step.locator)}.click()")
         elif step.action == "fill" and step.locator:
             val_expr = (
-                f'os.environ[{step.secret_ref!r}]' if step.secret_ref else repr(step.value or "")
+                f"os.environ[{step.secret_ref!r}]" if step.secret_ref else repr(step.value or "")
             )
             lines.append(f"        {_render_locator_py(step.locator)}.fill({val_expr})")
         elif step.action == "select" and step.locator:
-            lines.append(f"        {_render_locator_py(step.locator)}.select_option({step.value!r})")
+            lines.append(
+                f"        {_render_locator_py(step.locator)}.select_option({step.value!r})"
+            )
         elif step.action == "check" and step.locator:
             lines.append(f"        {_render_locator_py(step.locator)}.check()")
         elif step.action == "wait_for" and step.locator:

@@ -87,12 +87,32 @@ def execute_api_request(
     norm_method = method.upper().strip()
     if norm_method not in ALL_ALLOWED_METHODS:
         return ApiExecutionResult(
-            norm_method, path, None, 0, "", 0, {}, "", [], "blocked", "method_denied",
+            norm_method,
+            path,
+            None,
+            0,
+            "",
+            0,
+            {},
+            "",
+            [],
+            "blocked",
+            "method_denied",
             f"HTTP method '{norm_method}' is not allowlisted.",
         )
     if norm_method in MUTATING_METHODS and not allow_mutations:
         return ApiExecutionResult(
-            norm_method, path, None, 0, "", 0, {}, "", [], "blocked", "mutation_denied",
+            norm_method,
+            path,
+            None,
+            0,
+            "",
+            0,
+            {},
+            "",
+            [],
+            "blocked",
+            "mutation_denied",
             f"Mutating method '{norm_method}' requires explicit mutation approval.",
         )
 
@@ -101,7 +121,17 @@ def execute_api_request(
     for ref in secret_refs or []:
         if not sec_map.get(ref):
             return ApiExecutionResult(
-                norm_method, path, None, 0, "", 0, {}, "", [], "blocked", "missing_secret",
+                norm_method,
+                path,
+                None,
+                0,
+                "",
+                0,
+                {},
+                "",
+                [],
+                "blocked",
+                "missing_secret",
                 f"Required secret reference '{ref}' was not supplied. Request blocked before network call.",
             )
 
@@ -197,7 +227,17 @@ def execute_api_request(
         full_url, allowed_origins=allowed_origins, allowed_paths=allowed_paths
     ):
         return ApiExecutionResult(
-            norm_method, rel_path, None, 0, "", 0, {}, "", [], "blocked", "out_of_scope_url",
+            norm_method,
+            rel_path,
+            None,
+            0,
+            "",
+            0,
+            {},
+            "",
+            [],
+            "blocked",
+            "out_of_scope_url",
             "Resolved URL is outside the approved environment scope or failed URL safety checks.",
         )
 
@@ -262,7 +302,9 @@ def execute_api_request(
                 elif enc == "deflate":
                     decomp = zlib.decompressobj(zlib.MAX_WBITS)
                 elif enc and enc not in {"identity", "none"}:
-                    decompression_error = f"Unsupported content-encoding '{enc}' rejected for safety."
+                    decompression_error = (
+                        f"Unsupported content-encoding '{enc}' rejected for safety."
+                    )
 
                 if not decompression_error:
                     for raw_chunk in resp.iter_raw():
@@ -277,7 +319,9 @@ def execute_api_request(
                             try:
                                 out_chunk = decomp.decompress(raw_chunk, remaining + 1)
                             except zlib.error:
-                                decompression_error = "Corrupt or invalid compressed response stream."
+                                decompression_error = (
+                                    "Corrupt or invalid compressed response stream."
+                                )
                                 break
                             if len(out_chunk) > remaining or decomp.unconsumed_tail:
                                 chunks.append(out_chunk[:remaining])
@@ -298,13 +342,33 @@ def execute_api_request(
     except httpx.TimeoutException:
         elapsed_ms = int((time.monotonic() - t0) * 1000)
         return ApiExecutionResult(
-            norm_method, rel_path, None, elapsed_ms, "", 0, {}, "", [], "blocked", "timeout",
+            norm_method,
+            rel_path,
+            None,
+            elapsed_ms,
+            "",
+            0,
+            {},
+            "",
+            [],
+            "blocked",
+            "timeout",
             f"Request timed out after {timeout_s}s.",
         )
     except httpx.HTTPError as exc:
         elapsed_ms = int((time.monotonic() - t0) * 1000)
         return ApiExecutionResult(
-            norm_method, rel_path, None, elapsed_ms, "", 0, {}, "", [], "blocked", "network_error",
+            norm_method,
+            rel_path,
+            None,
+            elapsed_ms,
+            "",
+            0,
+            {},
+            "",
+            [],
+            "blocked",
+            "network_error",
             redact_text(f"Network error: {type(exc).__name__}", secret_values=secret_values),
         )
 

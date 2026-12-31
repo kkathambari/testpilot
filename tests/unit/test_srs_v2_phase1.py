@@ -46,10 +46,17 @@ def test_consistency_flags_cross_module_bleed() -> None:
     checkout_req = "Authenticated users apply a promo code capped at 20% discount."
     bleed_case = {
         "title": "Invalid promo code",
-        "steps": [{"action": "Enter invalid promo code", "expected": "Generic error shown; user not logged in"}],
+        "steps": [
+            {
+                "action": "Enter invalid promo code",
+                "expected": "Generic error shown; user not logged in",
+            }
+        ],
         "expected_summary": "Generic error without revealing the email.",
     }
-    rep = check_case_consistency(bleed_case, requirement_id="REQ-005", requirement_text=checkout_req)
+    rep = check_case_consistency(
+        bleed_case, requirement_id="REQ-005", requirement_text=checkout_req
+    )
     assert rep.status == "NEEDS_REQUIREMENT_CLARIFICATION"
     codes = {i.code for i in rep.issues}
     assert "cross_module_bleed_login" in codes
@@ -91,7 +98,9 @@ class _OneCaseProvider:
             ],
             "coverage_notes": ["Only 1 returned"],
         }
-        return ProviderResponse(raw_content=json.dumps(payload), model_tag="one", model_digest="", duration_ms=1)
+        return ProviderResponse(
+            raw_content=json.dumps(payload), model_tag="one", model_digest="", duration_ms=1
+        )
 
     def chat(self, **kwargs: Any) -> ProviderResponse:
         return self.generate_structured(**kwargs)
@@ -105,7 +114,9 @@ def test_p1_06_incomplete_batch_reported_explicitly(temp_settings: Settings) -> 
         session.add(proj)
         session.commit()
         session.refresh(proj)
-        _req, req_rev = create_requirement(session, proj.id, title="Rule", content="Confirmed rule.")
+        _req, req_rev = create_requirement(
+            session, proj.id, title="Rule", content="Confirmed rule."
+        )
         job = Job(project_id=proj.id, kind=JobKind.GENERATE_CASES.value, input_ref_json={})
         session.add(job)
         session.commit()

@@ -43,7 +43,9 @@ def execute_job(
     """Execute one claimed job safely; never exposes raw stack traces."""
     job_id = job.id
     project_id = job.project_id
-    set_correlation_context(job_id=job_id, project_id=project_id or "", request_id=job.request_id or "")
+    set_correlation_context(
+        job_id=job_id, project_id=project_id or "", request_id=job.request_id or ""
+    )
     try:
         if job.cancel_requested:
             job.state = JobState.CANCELED.value

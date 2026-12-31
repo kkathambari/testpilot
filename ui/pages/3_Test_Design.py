@@ -54,7 +54,9 @@ else:
         selected_types = st.multiselect(
             "Testing Techniques", options=CASE_TYPES, default=["positive", "negative", "boundary"]
         )
-        max_cases = st.slider("Max cases per job (default 2 for CPU stability)", min_value=1, max_value=10, value=2)
+        max_cases = st.slider(
+            "Max cases per job (default 2 for CPU stability)", min_value=1, max_value=10, value=2
+        )
         instructions = st.text_area(
             "Additional instructions (optional)",
             placeholder="Focus on edge values and clear error messages.",
@@ -186,7 +188,9 @@ else:
                     f"Generated expected: *{issue.get('generated_expected')}*"
                 )
             if prov.get("test_objective"):
-                st.write(f"**Objective:** {prov['test_objective']} · **Technique:** `{prov.get('test_technique', '')}`")
+                st.write(
+                    f"**Objective:** {prov['test_objective']} · **Technique:** `{prov.get('test_technique', '')}`"
+                )
             st.write(f"**Expected Summary:** {case['expected_summary']}")
             if prov.get("confirmed_facts"):
                 st.write("**Confirmed Facts:** " + "; ".join(prov["confirmed_facts"]))

@@ -202,7 +202,9 @@ def start_browser_session(
                 code="out_of_scope_url",
             )
         saved_state = (
-            auth_state_store.get(project_id, env.id, env_kind=env.kind) if reuse_auth_state else None
+            auth_state_store.get(project_id, env.id, env_kind=env.kind)
+            if reuse_auth_state
+            else None
         )
         try:
             live = session_manager.start(
@@ -271,7 +273,9 @@ def stop_browser_session(session: Session, project_id: str, session_id: str) -> 
     return bs
 
 
-def _require_live_session(session: Session, project_id: str, session_id: str) -> tuple[BrowserSession, Any]:
+def _require_live_session(
+    session: Session, project_id: str, session_id: str
+) -> tuple[BrowserSession, Any]:
     bs = get_scoped_or_404(session, BrowserSession, project_id, session_id, "Browser session")
     if bs.state != "active":
         raise ConflictError("Browser session is not active.")
@@ -329,7 +333,9 @@ def capture_live_session_page(
     except ValueError as exc:
         raise PolicyDeniedError(str(exc), code="out_of_scope_url") from exc
 
-    shot_key, shot_sha = write_bytes_atomic(settings.attachments_dir, project_id, "png", screenshot_bytes)
+    shot_key, shot_sha = write_bytes_atomic(
+        settings.attachments_dir, project_id, "png", screenshot_bytes
+    )
     events_list = [
         {"kind": e.kind, "message": e.message, "route": e.route, "status_code": e.status_code}
         for e in events
@@ -439,7 +445,9 @@ def scan_live_session_page(
             element_selector=tc.element_selector,
             repro_steps=tc.repro_steps,
         )
-        created.append({"id": fnd.id, "display_id": fnd.display_id, "title": fnd.title, "rule_id": fnd.rule_id})
+        created.append(
+            {"id": fnd.id, "display_id": fnd.display_id, "title": fnd.title, "rule_id": fnd.rule_id}
+        )
     for lc in layout_cands:
         fnd = _create_finding(
             session,
@@ -459,7 +467,9 @@ def scan_live_session_page(
             element_selector=lc.element_selector,
             repro_steps=lc.repro_steps,
         )
-        created.append({"id": fnd.id, "display_id": fnd.display_id, "title": fnd.title, "rule_id": fnd.rule_id})
+        created.append(
+            {"id": fnd.id, "display_id": fnd.display_id, "title": fnd.title, "rule_id": fnd.rule_id}
+        )
     bs.heartbeat_at = utc_now()
     session.commit()
     return {
@@ -573,8 +583,12 @@ def capture_session_checkpoint(
     if bs.state != "active":
         raise ConflictError("Browser session is not active.")
     env = get_scoped_or_404(session, Environment, project_id, bs.environment_id, "Environment")
-    allowed_origins = list({bs.scope_origin, *[extract_origin(o) for o in (env.allowed_origins_json or [])]})
-    if not is_url_in_scope(url, allowed_origins=allowed_origins, allowed_paths=bs.scope_paths_json or None):
+    allowed_origins = list(
+        {bs.scope_origin, *[extract_origin(o) for o in (env.allowed_origins_json or [])]}
+    )
+    if not is_url_in_scope(
+        url, allowed_origins=allowed_origins, allowed_paths=bs.scope_paths_json or None
+    ):
         raise PolicyDeniedError(
             "Requested capture URL is outside the approved environment scope.",
             code="out_of_scope_url",
@@ -600,7 +614,9 @@ def capture_session_checkpoint(
     except ValueError as exc:
         raise PolicyDeniedError(str(exc), code="out_of_scope_redirect") from exc
 
-    shot_key, shot_sha = write_bytes_atomic(settings.attachments_dir, project_id, "png", screenshot_bytes)
+    shot_key, shot_sha = write_bytes_atomic(
+        settings.attachments_dir, project_id, "png", screenshot_bytes
+    )
     events_list = [
         {"kind": e.kind, "message": e.message, "route": e.route, "status_code": e.status_code}
         for e in events
@@ -648,7 +664,9 @@ def capture_session_checkpoint(
             )
     broken_imgs = int((inventory.get("counts") or {}).get("broken_images", 0))
     if broken_imgs > 0:
-        bad_srcs = [img.get("src", "") for img in (inventory.get("images") or []) if img.get("broken")]
+        bad_srcs = [
+            img.get("src", "") for img in (inventory.get("images") or []) if img.get("broken")
+        ]
         created_findings.append(
             _create_finding(
                 session,
@@ -751,7 +769,9 @@ def revise_workflow(
 ) -> tuple[Workflow, WorkflowRevision]:
     wf = get_scoped_or_404(session, Workflow, project_id, workflow_id, "Workflow")
     if wf.version != expected_version:
-        raise ConflictError(f"Workflow version conflict (expected {expected_version}, current {wf.version}).")
+        raise ConflictError(
+            f"Workflow version conflict (expected {expected_version}, current {wf.version})."
+        )
     try:
         plan = ActionPlan.model_validate({**plan_dict, "name": plan_dict.get("name") or wf.title})
     except PydanticValidationError as exc:
@@ -862,11 +882,15 @@ def execute_approved_workflow(
     reuse_auth_state: bool = False,
 ) -> dict[str, Any]:
     wf = get_scoped_or_404(session, Workflow, project_id, workflow_id, "Workflow")
-    approval = get_scoped_or_404(session, WorkflowApproval, project_id, approval_id, "Workflow approval")
+    approval = get_scoped_or_404(
+        session, WorkflowApproval, project_id, approval_id, "Workflow approval"
+    )
     rev = session.get(WorkflowRevision, approval.workflow_revision_id)
     if rev is None or rev.workflow_id != wf.id:
         raise PolicyDeniedError("Approval does not match this workflow.")
-    env = get_scoped_or_404(session, Environment, project_id, approval.environment_id, "Environment")
+    env = get_scoped_or_404(
+        session, Environment, project_id, approval.environment_id, "Environment"
+    )
     origin = validate_browser_environment(env.kind, env.base_url, env.allowed_paths_json or None)
 
     plan = ActionPlan.model_validate(
