@@ -119,11 +119,15 @@ def check_case_consistency(
             )
         )
 
-    # 3) Incorrect password validation boundaries
+    # 3) Incorrect password validation boundaries (only when match refers to password, not username/note/title)
     pw_match = _PW_RANGE_RE.search(requirement_text)
     if pw_match:
         pw_min, pw_max = int(pw_match.group(1)), int(pw_match.group(2))
+        other_field_re = re.compile(r"\b(username|user\s+name|title|name|note|comment|email|bio|slug|code)\b", re.IGNORECASE)
         for len_match in _CHAR_LEN_RE.finditer(full_text):
+            ctx_before = full_text[max(0, len_match.start() - 32) : len_match.start()].lower()
+            if other_field_re.search(ctx_before) and "password" not in ctx_before:
+                continue
             val = int(len_match.group(1))
             if val < pw_min or val > pw_max:
                 # Out-of-range length expecting success is a contradiction

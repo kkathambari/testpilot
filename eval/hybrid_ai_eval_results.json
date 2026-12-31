@@ -1,0 +1,50 @@
+{
+  "ai_only_historical_qwen25_15b": {
+    "cases_returned": 23,
+    "target_cases": 30,
+    "average_score_returned": 66.6,
+    "usable_cases_ge_75": 7,
+    "usable_pct_of_returned": 30.4,
+    "usable_pct_of_30_target": 23.3,
+    "traceability_pct": 100.0,
+    "severe_privacy_or_lockout_contradictions": 0,
+    "few_shot_cross_module_bleed": 7,
+    "schema_valid_pct_completed_batches": 100.0,
+    "schema_valid_pct_all_batches": 90.0,
+    "retries": 0,
+    "timeouts": 1,
+    "model_ram_gib": 0.97,
+    "total_wall_s": 1319.14
+  },
+  "deterministic_dev": {
+    "dataset": "E:/Test pilot/eval/hybrid_ai_eval_dev.json",
+    "split": "dev",
+    "requirements_count": 5,
+    "cases_generated": 38,
+    "schema_valid_pct": 100.0,
+    "traceability_pct": 100.0,
+    "boundary_cases_count": 20,
+    "blocked_contradictions": 0,
+    "duplicate_count": 0,
+    "clarification_flagged_count": 16,
+    "latency_ms": 7.05,
+    "requires_llm": false,
+    "note": "Deterministic generator outputs require human review before approval; not independent human acceptance score."
+  },
+  "deterministic_holdout": {
+    "dataset": "E:/Test pilot/eval/hybrid_ai_eval_holdout.json",
+    "split": "holdout",
+    "requirements_count": 5,
+    "cases_generated": 25,
+    "schema_valid_pct": 100.0,
+    "traceability_pct": 100.0,
+    "boundary_cases_count": 8,
+    "blocked_contradictions": 0,
+    "duplicate_count": 0,
+    "clarification_flagged_count": 12,
+    "latency_ms": 4.81,
+    "requires_llm": false,
+    "note": "Deterministic generator outputs require human review before approval; not independent human acceptance score."
+  },
+  "hybrid_live_llm_status": "NOT_RUN_OLLAMA_OFFLINE (AI_PROVIDER=disabled default)"
+}

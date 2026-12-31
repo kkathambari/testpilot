@@ -1,0 +1,37 @@
+{
+  "dataset": "hybrid_ai_eval_holdout",
+  "version": "1.0.0",
+  "split": "holdout",
+  "requirements": [
+    {
+      "req_id": "HLD-PAY-01",
+      "domain": "synthetic_payments",
+      "title": "Synthetic Refund Request",
+      "text": "As a support agent, refund amount must be between 1 and 5000. Refund state moves Requested -> Approved -> Refunded. Invalid amount returns an error."
+    },
+    {
+      "req_id": "HLD-DASH-01",
+      "domain": "dashboards",
+      "title": "Executive Dashboard Filter",
+      "text": "As an analyst, I can filter metrics by required date range. Empty datasets show appropriate empty-state text (TBD)."
+    },
+    {
+      "req_id": "HLD-FORM-01",
+      "domain": "form_validation",
+      "title": "Contact Note Form",
+      "text": "As a visitor, note length must be 10-500 characters and email is required. Submitting invalid input shows an error."
+    },
+    {
+      "req_id": "HLD-RBAC-01",
+      "domain": "role_based_access",
+      "title": "Admin Export Permission",
+      "text": "As an Admin, I can export audit CSV. Non-admin users receive an access denied error."
+    },
+    {
+      "req_id": "HLD-ERR-01",
+      "domain": "error_handling",
+      "title": "Upstream Timeout Handling",
+      "text": "When the upstream API times out, show a retryable error message gracefully without exposing stack traces."
+    }
+  ]
+}
