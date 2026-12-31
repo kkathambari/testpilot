@@ -162,12 +162,17 @@ def test_supervised_read_only_crawl_and_idle_login_pump(
     data_dir.mkdir(parents=True, exist_ok=True)
     db_path = data_dir / "testpilot.db"
     cfg_obj = Settings(
+        _env_file=None,
         data_dir=data_dir,
         db_url=f"sqlite:///{db_path.as_posix()}",
         ai_provider="disabled",
         enable_browser=True,
         enable_ui_checks=True,
         memory_safeguards_enabled=False,
+        memory_profile="custom",
+        memory_warn_pct=97,
+        memory_suspend_pct=98,
+        memory_shutdown_pct=100,
         app_token="crawl-test-token-12345678",
     )
     al_cfg = Config("alembic.ini")
