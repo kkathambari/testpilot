@@ -184,11 +184,17 @@ class PersistentBrowserSession:
                         try:
                             page.goto(target, wait_until="load", timeout=30_000)
                         except Exception as nav_exc:
-                            if "chrome-error://" in str(
-                                nav_exc
-                            ) or "interrupted by another navigation" in str(nav_exc):
-                                page.wait_for_timeout(200)
-                                page.goto(target, wait_until="load", timeout=30_000)
+                            msg = str(nav_exc)
+                            if (
+                                "chrome-error://" in msg
+                                or "interrupted by another navigation" in msg
+                            ):
+                                page.wait_for_timeout(300)
+                                if sanitize_route(page.url) != sanitize_route(target):
+                                    page.goto(target, wait_until="load", timeout=30_000)
+                                else:
+                                    with contextlib.suppress(Exception):
+                                        page.wait_for_load_state("load", timeout=10_000)
                             else:
                                 raise
                         page.wait_for_timeout(150)
