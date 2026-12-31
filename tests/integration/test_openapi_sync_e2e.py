@@ -99,7 +99,7 @@ def test_openapi_idempotent_sync_preserves_assertions_and_url_guard(
             env_id = client.post(
                 f"/api/v1/projects/{pid}/environments",
                 headers=hdr,
-                json={"name": "Staging", "kind": "staging", "base_url": spec_fixture_url, "allow_mutations": False, "authorization_note": "OpenAPI sync test"},
+                json={"name": "Staging", "kind": "local", "base_url": spec_fixture_url, "allow_mutations": False, "authorization_note": "OpenAPI sync test"},
             ).json()["data"]["id"]
 
             # 1) Initial OpenAPI import (2 endpoints)

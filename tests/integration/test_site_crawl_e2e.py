@@ -182,7 +182,7 @@ def test_supervised_read_only_crawl_and_idle_login_pump(
             env_id = client.post(
                 f"/api/v1/projects/{pid}/environments",
                 headers=hdr,
-                json={"name": "Staging", "kind": "staging", "base_url": f"{base_url}/app/login", "allowed_paths": ["/app"], "allow_mutations": False, "authorization_note": "Crawl E2E"},
+                json={"name": "Staging", "kind": "local", "base_url": f"{base_url}/app/login", "allowed_paths": ["/app"], "allow_mutations": False, "authorization_note": "Crawl E2E"},
             ).json()["data"]["id"]
 
             # 2) Explicit confirmation required

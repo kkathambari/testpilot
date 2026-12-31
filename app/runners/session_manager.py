@@ -173,7 +173,14 @@ class PersistentBrowserSession:
                             target, allowed_origins=self.allowed_origins, allowed_paths=self.allowed_paths
                         ):
                             raise ValueError("Navigation target is outside the approved environment scope.")
-                        page.goto(target, wait_until="load", timeout=30_000)
+                        try:
+                            page.goto(target, wait_until="load", timeout=30_000)
+                        except Exception as nav_exc:
+                            if "chrome-error://" in str(nav_exc) or "interrupted by another navigation" in str(nav_exc):
+                                page.wait_for_timeout(200)
+                                page.goto(target, wait_until="load", timeout=30_000)
+                            else:
+                                raise
                         page.wait_for_timeout(150)
                         self.current_url = sanitize_route(page.url)
                         self.page_title = (page.title() or "")[:200]

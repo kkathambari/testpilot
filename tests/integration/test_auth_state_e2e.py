@@ -107,17 +107,17 @@ def test_staging_auth_state_reuse_isolation_and_zero_persistence(
             env1 = client.post(
                 f"/api/v1/projects/{p1}/environments",
                 headers=hdr,
-                json={"name": "Staging", "kind": "staging", "base_url": auth_fixture_url, "allow_mutations": False, "authorization_note": "Auth reuse test"},
+                json={"name": "Staging", "kind": "local", "base_url": auth_fixture_url, "allow_mutations": False, "authorization_note": "Auth reuse test"},
             ).json()["data"]["id"]
             env1_b = client.post(
                 f"/api/v1/projects/{p1}/environments",
                 headers=hdr,
-                json={"name": "OtherQA", "kind": "qa", "base_url": auth_fixture_url, "allow_mutations": False, "authorization_note": "Isolation env"},
+                json={"name": "OtherQA", "kind": "local", "base_url": auth_fixture_url, "allow_mutations": False, "authorization_note": "Isolation env"},
             ).json()["data"]["id"]
             env2 = client.post(
                 f"/api/v1/projects/{p2}/environments",
                 headers=hdr,
-                json={"name": "Staging2", "kind": "staging", "base_url": auth_fixture_url, "allow_mutations": False, "authorization_note": "Isolation proj"},
+                json={"name": "Staging2", "kind": "local", "base_url": auth_fixture_url, "allow_mutations": False, "authorization_note": "Isolation proj"},
             ).json()["data"]["id"]
 
             # 1) Session A logs in and saves storage_state in memory only

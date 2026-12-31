@@ -108,6 +108,7 @@ def test_pilot_redaction_isolation_and_scope_matrix(tmp_path: Path, pilot_sec_ur
     data_dir.mkdir(parents=True, exist_ok=True)
     db_path = data_dir / "testpilot.db"
     settings = Settings(
+        _env_file=None,
         data_dir=data_dir,
         db_url=f"sqlite:///{db_path.as_posix()}",
         ai_provider="disabled",
@@ -116,6 +117,10 @@ def test_pilot_redaction_isolation_and_scope_matrix(tmp_path: Path, pilot_sec_ur
         enable_api_lab=True,
         enable_reporting=True,
         memory_safeguards_enabled=False,
+        memory_profile="custom",
+        memory_warn_pct=97,
+        memory_suspend_pct=98,
+        memory_shutdown_pct=100,
         app_token="pilot-sec-token-12345678",
     )
     cfg = Config("alembic.ini")
