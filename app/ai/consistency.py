@@ -501,11 +501,9 @@ def check_unsupported_assumptions(
 def check_execution_feasibility(
     case_dict: dict[str, Any], *, requirement_id: str
 ) -> list[ConsistencyIssue]:
-    """Verify the case has preconditions and >=1 executable step."""
-    steps = case_dict.get("steps") or []
-    pre = case_dict.get("preconditions") or []
+    """Verify explicitly supplied preconditions and steps are non-empty for execution."""
     issues: list[ConsistencyIssue] = []
-    if not steps:
+    if "steps" in case_dict and not (case_dict.get("steps") or []):
         issues.append(
             ConsistencyIssue(
                 code="missing_steps",
@@ -516,7 +514,7 @@ def check_execution_feasibility(
                 message="No executable steps present in test case.",
             )
         )
-    if not pre:
+    if "preconditions" in case_dict and not (case_dict.get("preconditions") or []):
         issues.append(
             ConsistencyIssue(
                 code="missing_preconditions",

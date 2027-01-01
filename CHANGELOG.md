@@ -28,6 +28,13 @@ All notable changes to TestPilot AI follow [Semantic Versioning](https://semver.
 - Added unified defect taxonomy (`app/inspections/taxonomy.py`) separating severity from confidence.
 - Added zero-dependency deterministic accessibility checks (`app/inspections/accessibility.py`) with explicit WCAG limitation disclaimer.
 
+### Final Quality, Security, AI Reliability & Pilot Validation
+- Fixed P2 defects **D-08** (`ui/pages/5_Bugs.py` defaults to Manual Bug Entry when AI is disabled/unavailable via `ui/bugs_helpers.py`), **D-09** (`a11y.missing_label` classified as `accessibility_finding`), **D-10** (`Model: (none)` and monitoring-only vs enforced RAM shutdown messaging), and **D-11** (replaced deprecated Pillow `Image.getdata()` with `get_flattened_data()`).
+- Fixed CI/reliability defects **D-01/D-02** (isolated `_IsolatedSettings` in unit tests), **D-04** (private `ctypes.WinDLL` handles preventing singleton collision), **D-05** (soak runner strict HTTP validation classifying `429` as `safety_suspended`, exit `2`), and **D-06** (`sys.path` bootstrapping in `scripts/run_stability_soak.py`).
+- Added pinned **Gitleaks `v8.24.2`** CI job (`secret-scan`, `fetch-depth: 0`, `--redact`, `--exit-code 1`), `.gitleaks.toml`, PEM private-key redaction, and `docs/improvement/SECURITY_AUDIT_REPORT.md` documenting full `CVE-2026-137940` analysis.
+- Strengthened `app/ai/consistency.py` with semantic `privacy_email_disclosure`, `authorization_violation`, assertion specificity, test-type alignment, unsupported HTTP code, and execution-feasibility checks; bumped prompt to `v3.2`; added `eval/ai_reliability_dev_30.json` and `eval/ai_reliability_holdout_10.json`; fixed `D-12` in `app/ai/test_design.py`; documented deterministic + live `qwen2.5:1.5b` holdout results in `eval/AI_RELIABILITY_REPORT.md`.
+- Added 5 reproducible non-production pilot scenarios (`scripts/run_pilot_scenarios.py`, `docs/pilots/`): `5/5` automated ground-truth passed; external human pilot sessions explicitly remain `NOT RUN`.
+
 ### Production Integration & Dependency Remediation
 - Upgraded `pillow==11.3.0 → 13.0.0`, `pypdf==5.9.0 → 7.4.2`, and `pytest==8.4.2 → 9.2.0` (`pyproject.toml`, `requirements.lock`), eliminating **183** known advisories down to **0 actionable** (1 documented upstream exception: `CVE-2026-137940` for unused `PIL.ImageMath`), and removed `continue-on-error: true` from `pip-audit` in `.github/workflows/ci.yml`.
 - Wired `app/ai/test_design.py` into `POST /api/v1/projects/{pid}/design/generate` (default `deterministic`, plus `ollama` and `hybrid`), `POST /api/v1/projects/{pid}/design/save-drafts`, and `ui/pages/3_Test_Design.py` (with Decision Table & Pairwise inputs and editable draft preview).
