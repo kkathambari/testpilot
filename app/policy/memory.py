@@ -63,18 +63,31 @@ def evaluate_memory_status(
     warn_pct: int = 85,
     suspend_pct: int = 90,
     shutdown_pct: int = 95,
+    enforced: bool = True,
 ) -> tuple[MemoryStatus, str]:
     if used_pct >= shutdown_pct:
+        if enforced:
+            return (
+                "shutdown",
+                f"Host RAM at {used_pct}% (>= {shutdown_pct}% shutdown threshold). "
+                "Active browser session closed gracefully to protect system stability.",
+            )
         return (
             "shutdown",
             f"Host RAM at {used_pct}% (>= {shutdown_pct}% shutdown threshold). "
-            "Active browser session closed gracefully to protect system stability.",
+            "Monitoring-only mode: safeguards are disabled; active browser sessions were NOT automatically closed.",
         )
     if used_pct >= suspend_pct:
+        if enforced:
+            return (
+                "suspend",
+                f"Host RAM at {used_pct}% (>= {suspend_pct}% suspend threshold). "
+                "New scans suspended until memory drops below threshold.",
+            )
         return (
             "suspend",
             f"Host RAM at {used_pct}% (>= {suspend_pct}% suspend threshold). "
-            "New scans suspended until memory drops below threshold.",
+            "Monitoring-only mode: safeguards are disabled; new scans are NOT automatically suspended.",
         )
     if used_pct >= warn_pct:
         return (
@@ -270,12 +283,17 @@ def get_memory_snapshot(
     warn_pct: int = 85,
     suspend_pct: int = 90,
     shutdown_pct: int = 95,
+    enforced: bool = True,
     telemetry_override: dict[str, Any] | None = None,
 ) -> MemorySnapshot:
     raw = dict(telemetry_override) if telemetry_override is not None else _read_windows_telemetry()
     used_pct = int(raw.get("used_pct", 0))
     status, message = evaluate_memory_status(
-        used_pct, warn_pct=warn_pct, suspend_pct=suspend_pct, shutdown_pct=shutdown_pct
+        used_pct,
+        warn_pct=warn_pct,
+        suspend_pct=suspend_pct,
+        shutdown_pct=shutdown_pct,
+        enforced=enforced,
     )
     return MemorySnapshot(
         total_gb=float(raw.get("total_gb", 0.0)),
@@ -315,6 +333,7 @@ def enforce_memory_safeguard(
         warn_pct=warn_pct,
         suspend_pct=suspend_pct,
         shutdown_pct=shutdown_pct,
+        enforced=enabled or enforce_emergency_cleanup,
         telemetry_override=telemetry_override,
     )
     if snap.status == "shutdown" and (enabled or enforce_emergency_cleanup):

@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import streamlit as st
 from ui.api_client import ApiClientError, get_client, render_sidebar_project_selector
+from ui.bugs_helpers import format_model_label
 
 st.set_page_config(page_title="Settings & Health — TestPilot AI", layout="wide")
 client = get_client()
@@ -47,8 +48,9 @@ if mem:
     st.caption(mem.get("message", ""))
     prof = mem.get("profile", {})
     if prof:
+        mode_tag = "ENFORCED" if prof.get("safeguards_enabled", True) else "MONITORING-ONLY"
         st.caption(
-            f"**Operating Profile:** `{prof.get('profile', 'standard')}` · "
+            f"**Operating Profile:** `{prof.get('profile', 'standard')}` ({mode_tag}) · "
             f"**Thresholds:** warn `{prof.get('warn_pct')}%` / suspend `{prof.get('suspend_pct')}%` / shutdown `{prof.get('shutdown_pct')}%` · "
             f"**Emergency Cleanup:** `{'ENFORCED' if prof.get('emergency_cleanup_enforced') else 'OFF'}` · "
             f"**Screenshot Masking:** `{'ON' if health.get('screenshot_mask_sensitive', True) else 'OFF'}`"
@@ -90,7 +92,7 @@ mode_label = (
 )
 st.write(
     f"**Mode:** `{mode_label}` · **Provider:** `{provider_name}` · "
-    f"**URL:** `{prefs.get('ollama_url')}` · **Model:** `{ollama.get('model')}`"
+    f"**URL:** `{prefs.get('ollama_url')}` · **Model:** `{format_model_label(ollama.get('model'))}`"
 )
 if ollama.get("model_digest"):
     st.caption(f"Model Digest: `{ollama.get('model_digest')}`")

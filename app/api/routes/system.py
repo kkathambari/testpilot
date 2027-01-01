@@ -46,6 +46,7 @@ def health_detail(
         warn_pct=warn_pct,
         suspend_pct=susp_pct,
         shutdown_pct=shut_pct,
+        enforced=settings.memory_safeguards_enabled,
     )
     last_job = session.execute(
         select(Job).where(Job.heartbeat_at.is_not(None)).order_by(Job.heartbeat_at.desc()).limit(1)

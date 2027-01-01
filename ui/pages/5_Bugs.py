@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import streamlit as st
 from ui.api_client import ApiClientError, get_client, render_sidebar_project_selector, status_badge
+from ui.bugs_helpers import resolve_bugs_ui_state
 
 st.set_page_config(page_title="Bugs — TestPilot AI", layout="wide")
 client = get_client()
@@ -21,24 +22,49 @@ except ApiClientError:
     cases = []
 case_opts = {"(None)": None, **{f"{c['display_id']} — {c['title']}": c["id"] for c in cases}}
 
-tab_ai, tab_manual, tab_list = st.tabs(
-    ["AI-Assisted Draft", "Manual Bug Entry", "Saved Bugs & Export"]
-)
+try:
+    health = client.get("/health").get("data", {})
+    ollama_info = health.get("ollama", {})
+except ApiClientError:
+    ollama_info = {"provider": "unavailable", "reachable": False, "model_installed": False}
+
+ai_state, tab_labels, ai_banner = resolve_bugs_ui_state(ollama_info)
+if ai_state == "enabled":
+    st.info(ai_banner)
+elif ai_state == "disabled":
+    st.caption(ai_banner)
+else:
+    st.warning(ai_banner)
+
+tab_objs = st.tabs(tab_labels)
+tabs_by_name = dict(zip(tab_labels, tab_objs, strict=True))
+tab_ai = tabs_by_name["AI-Assisted Draft"]
+tab_manual = tabs_by_name["Manual Bug Entry"]
+tab_list = tabs_by_name["Saved Bugs & Export"]
 
 with tab_ai:
     st.caption(
         "Missing actual behavior stays marked Unknown. Root cause is never asserted without evidence."
     )
+    if ai_state != "enabled":
+        st.warning(
+            "AI-Assisted drafting is currently disabled or unavailable. "
+            "Use the **Manual Bug Entry** tab to record defects directly."
+        )
     with st.form("ai_bug_form"):
-        notes = st.text_area("Tester Observation Notes", height=130)
+        notes = st.text_area("Tester Observation Notes", height=130, disabled=ai_state != "enabled")
         c1, c2 = st.columns(2)
-        expected = c1.text_area("Expected Behavior", height=80)
-        actual = c2.text_area("Actual Behavior (leave blank if unknown)", height=80)
+        expected = c1.text_area("Expected Behavior", height=80, disabled=ai_state != "enabled")
+        actual = c2.text_area(
+            "Actual Behavior (leave blank if unknown)", height=80, disabled=ai_state != "enabled"
+        )
         e1, e2, e3 = st.columns(3)
-        env_label = e1.text_input("Environment", placeholder="QA")
-        build_label = e2.text_input("Build", placeholder="v1.0.0")
-        case_pick = e3.selectbox("Related Test Case", list(case_opts.keys()))
-        if st.form_submit_button("Draft Bug with AI"):
+        env_label = e1.text_input("Environment", placeholder="QA", disabled=ai_state != "enabled")
+        build_label = e2.text_input("Build", placeholder="v1.0.0", disabled=ai_state != "enabled")
+        case_pick = e3.selectbox(
+            "Related Test Case", list(case_opts.keys()), disabled=ai_state != "enabled"
+        )
+        if st.form_submit_button("Draft Bug with AI", disabled=ai_state != "enabled"):
             try:
                 job = client.post(
                     f"/projects/{pid}/ai/bug-draft",

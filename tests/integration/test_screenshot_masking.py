@@ -85,7 +85,7 @@ def _fraction_matching_rgb(
     y1 = min(img.height, int(box["y"] + box["height"]) - 2)
     assert x1 > x0 and y1 > y0
     crop = img.crop((x0, y0, x1, y1)).convert("RGB")
-    pixels = list(crop.getdata())
+    pixels = list(crop.get_flattened_data())
     exact = sum(1 for px in pixels if px == rgb)
     return exact / len(pixels)
 
@@ -203,7 +203,7 @@ def test_api_capture_and_ui_scan_mask_sensitive_fields_by_default(
             assert cap["inventory"]["masked_elements_count"] >= 3
             cap_png = read_bytes_safe(settings.attachments_dir, cap["screenshot_key"])
             cap_img = Image.open(io.BytesIO(cap_png)).convert("RGB")
-            mask_pixels = sum(1 for px in cap_img.getdata() if px == MASK_RGB)
+            mask_pixels = sum(1 for px in cap_img.get_flattened_data() if px == MASK_RGB)
             assert mask_pixels > 5000
             client.post(f"/api/v1/projects/{pid}/browser/sessions/{sess_id}/stop", headers=hdr)
 
@@ -219,6 +219,6 @@ def test_api_capture_and_ui_scan_mask_sensitive_fields_by_default(
             ).json()["data"]["scans"][0]
             scan_png = read_bytes_safe(settings.attachments_dir, scan["screenshot_key"])
             scan_img = Image.open(io.BytesIO(scan_png)).convert("RGB")
-            assert sum(1 for px in scan_img.getdata() if px == MASK_RGB) > 5000
+            assert sum(1 for px in scan_img.get_flattened_data() if px == MASK_RGB) > 5000
     finally:
         get_engine().dispose()
