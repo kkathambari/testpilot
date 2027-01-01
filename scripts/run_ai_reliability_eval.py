@@ -25,17 +25,13 @@ from app.policy.redaction import wrap_untrusted_content  # noqa: E402
 
 def _is_near_duplicate(cand: dict[str, Any], prior: list[dict[str, Any]]) -> bool:
     c_type = str(cand.get("type") or "").lower()
-    c_toks = set(
-        f"{cand.get('title', '')} {cand.get('expected_summary', '')}".lower().split()
-    )
+    c_toks = set(f"{cand.get('title', '')} {cand.get('expected_summary', '')}".lower().split())
     if not c_toks:
         return False
     for p in prior:
         if str(p.get("type") or "").lower() != c_type:
             continue
-        p_toks = set(
-            f"{p.get('title', '')} {p.get('expected_summary', '')}".lower().split()
-        )
+        p_toks = set(f"{p.get('title', '')} {p.get('expected_summary', '')}".lower().split())
         union = c_toks | p_toks
         if union and (len(c_toks & p_toks) / len(union)) >= 0.85:
             return True
@@ -251,6 +247,7 @@ def main() -> int:
 
         ollama_exe = r"C:\Users\kkath\AppData\Local\Programs\Ollama\ollama.exe"
         proc: subprocess.Popen[bytes] | None = None
+
         def _up() -> bool:
             try:
                 return httpx.get("http://127.0.0.1:11434/api/tags", timeout=2.0).status_code == 200
@@ -258,7 +255,7 @@ def main() -> int:
                 return False
 
         if not _up() and Path(ollama_exe).exists():
-            proc = subprocess.Popen(
+            proc = subprocess.Popen(  # noqa: S603 - fixed local Ollama executable path
                 [ollama_exe, "serve"], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL
             )
             for _ in range(40):
@@ -279,8 +276,8 @@ def main() -> int:
                     json={"model": args.model, "messages": [], "keep_alive": 0},
                     timeout=5.0,
                 )
-            except Exception:
-                pass
+            except Exception as unload_exc:
+                print(f"WARN: failed to unload model cleanly: {unload_exc}", file=sys.stderr)
             if proc is not None:
                 proc.terminate()
                 try:

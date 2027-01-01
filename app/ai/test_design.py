@@ -319,8 +319,14 @@ def generate_equivalence_partitions(
         r"\b(aria|wcag|alt\s+text|alternative\s+text|screen\s+reader|keyboard\s+focus|missing\s+label|form\s+control\s+labels|tab\s+order|document\s+language)\b",
         title_low,
     ):
-        primary_type, primary_prefix, primary_polarity = "accessibility", "Accessibility check", "positive"
-    elif re.search(r"\b(invalid|corrupt|error|unauthorized|forbidden|missing\s+required)\b", title_low):
+        primary_type, primary_prefix, primary_polarity = (
+            "accessibility",
+            "Accessibility check",
+            "positive",
+        )
+    elif re.search(
+        r"\b(invalid|corrupt|error|unauthorized|forbidden|missing\s+required)\b", title_low
+    ):
         primary_type, primary_prefix, primary_polarity = "negative", "Error handling", "negative"
     else:
         primary_type, primary_prefix, primary_polarity = "positive", "Valid flow", "positive"
