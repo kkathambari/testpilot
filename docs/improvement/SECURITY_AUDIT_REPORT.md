@@ -15,8 +15,8 @@ Scanned active source, configuration, templates, docs, workflows, scripts, eval 
 - **Full git-history scan** (`BEGIN PRIVATE KEY`, `AIzaSy`, `ghp_`, `AKIA`): **`0` real secrets found**. The sole match was `app/policy/redaction.py` containing the redaction regex definitions themselves.
 - **Hardening added in Phase 2:**
   - Added PEM private-key block redaction (`[REDACTED_PRIVATE_KEY]`) to `app/policy/redaction.py`.
-  - Added pinned **Gitleaks `v8.24.2`** CI job (`secret-scan`) in `.github/workflows/ci.yml` with `fetch-depth: 0`, `--redact` (secrets never printed in CI logs), `--config .gitleaks.toml`, and `--exit-code 1` (fails CI on detection).
-  - Created `.gitleaks.toml` with minimal, explicitly justified allowlists for `app/policy/redaction.py` regexes and documented synthetic canary placeholders only.
+  - Added pinned **Gitleaks `v8.24.2`** CI job (`secret-scan`) in `.github/workflows/ci.yml` with `fetch-depth: 0`, `--verbose --redact` (secrets never printed in CI logs), `--config .gitleaks.toml`, and `--exit-code 1` (fails CI on detection).
+  - First remote Gitleaks scan (`44` commits, `2.55 MB` in `260 ms`) returned `7` findings — **all `7` triaged and verified as false positives** (`3×` SHA-256 hash of `app/inspections/api_assertions.py` inside `eval/*_results.json`; `2×` synthetic `sub:1234567890` JWT unit-test fixtures; `1×` `tok1234567890`; `1×` `pilot-sec-token-12345678`). Tightly scoped, justified allowlists added to `.gitleaks.toml` (zero broad directory ignores).
 
 ---
 
