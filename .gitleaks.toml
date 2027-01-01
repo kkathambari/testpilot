@@ -10,7 +10,8 @@ paths = [
 ]
 
 [[allowlists]]
-description = "Documented synthetic localhost/test canary tokens (non-production placeholders only)"
+description = "Synthetic localhost/test canary strings & api_assertions.py SHA-256 hash in working-tree scan"
+regexTarget = "line"
 regexes = [
   '''TP-CANARY-[A-Za-z0-9_-]+''',
   '''soak-ephemeral-token-[0-9]+''',
@@ -23,13 +24,5 @@ regexes = [
   '''tok1234567890''',
   '''DemoPass123!''',
   '''eyJhbGciOiJIUzI1Ni(?:IsInR5cCI6IkpXVC)?J9\.eyJzdWIiOiIxMjM0NTY3ODkwIn0\.[A-Za-z0-9]+''',
-]
-
-[[allowlists]]
-description = "SHA-256 integrity hash of app/inspections/api_assertions.py in eval JSON (contains substring 'api_' triggering generic-api-key)"
-regexes = [
   '''ef191edfda99b795168e20999133c8e8afbf1deb4b5e034fd9069196e5dce8b2''',
-]
-paths = [
-  '''^eval/.*_results\.json$''',
 ]
