@@ -1,0 +1,1273 @@
+{
+  "prompt_version": "v3.2",
+  "deterministic_dev_30": {
+    "split": "dev",
+    "dataset": "ai_reliability_dev_30.json",
+    "requirements": 30,
+    "cases_generated": 76,
+    "schema_valid_pct": 100.0,
+    "traceability_pct": 100.0,
+    "severe_blocked_contradictions": 0,
+    "needs_clarification_cases": 0,
+    "vague_assertion_cases": 0,
+    "misclassified_type_cases": 0,
+    "unsupported_assumption_cases": 0,
+    "duplicate_rate_pct": 1.3,
+    "duration_ms": 18.31,
+    "records": [
+      {
+        "req_id": "DEV-FN-01",
+        "category": "functional",
+        "title": "Valid flow: Create Customer Record",
+        "type": "positive",
+        "consistency_status": "OK",
+        "issue_codes": []
+      },
+      {
+        "req_id": "DEV-FN-01",
+        "category": "functional",
+        "title": "Invalid input/condition: Create Customer Record",
+        "type": "negative",
+        "consistency_status": "OK",
+        "issue_codes": []
+      },
+      {
+        "req_id": "DEV-FN-02",
+        "category": "functional",
+        "title": "Valid flow: Product Catalog Search",
+        "type": "positive",
+        "consistency_status": "OK",
+        "issue_codes": []
+      },
+      {
+        "req_id": "DEV-FN-02",
+        "category": "functional",
+        "title": "Invalid input/condition: Product Catalog Search",
+        "type": "negative",
+        "consistency_status": "OK",
+        "issue_codes": []
+      },
+      {
+        "req_id": "DEV-FN-03",
+        "category": "functional",
+        "title": "Valid flow: Apply Promo Code",
+        "type": "positive",
+        "consistency_status": "OK",
+        "issue_codes": []
+      },
+      {
+        "req_id": "DEV-FN-03",
+        "category": "functional",
+        "title": "Invalid input/condition: Apply Promo Code",
+        "type": "negative",
+        "consistency_status": "OK",
+        "issue_codes": []
+      },
+      {
+        "req_id": "DEV-BV-01",
+        "category": "boundary_value",
+        "title": "Valid flow: Password Length Range",
+        "type": "positive",
+        "consistency_status": "OK",
+        "issue_codes": []
+      },
+      {
+        "req_id": "DEV-BV-01",
+        "category": "boundary_value",
+        "title": "Invalid input/condition: Password Length Range",
+        "type": "negative",
+        "consistency_status": "OK",
+        "issue_codes": []
+      },
+      {
+        "req_id": "DEV-BV-02",
+        "category": "boundary_value",
+        "title": "Valid flow: Order Quantity Range",
+        "type": "positive",
+        "consistency_status": "OK",
+        "issue_codes": []
+      },
+      {
+        "req_id": "DEV-BV-02",
+        "category": "boundary_value",
+        "title": "Invalid input/condition: Order Quantity Range",
+        "type": "negative",
+        "consistency_status": "OK",
+        "issue_codes": []
+      },
+      {
+        "req_id": "DEV-BV-02",
+        "category": "boundary_value",
+        "title": "Boundary: integer = 0 (below min)",
+        "type": "boundary",
+        "consistency_status": "OK",
+        "issue_codes": []
+      },
+      {
+        "req_id": "DEV-BV-02",
+        "category": "boundary_value",
+        "title": "Boundary: integer = 1 (at min)",
+        "type": "boundary",
+        "consistency_status": "OK",
+        "issue_codes": []
+      },
+      {
+        "req_id": "DEV-BV-02",
+        "category": "boundary_value",
+        "title": "Boundary: integer = 99 (at max)",
+        "type": "boundary",
+        "consistency_status": "OK",
+        "issue_codes": []
+      },
+      {
+        "req_id": "DEV-BV-02",
+        "category": "boundary_value",
+        "title": "Boundary: integer = 100 (above max)",
+        "type": "boundary",
+        "consistency_status": "OK",
+        "issue_codes": []
+      },
+      {
+        "req_id": "DEV-BV-03",
+        "category": "boundary_value",
+        "title": "Valid flow: File Upload Size Limit",
+        "type": "positive",
+        "consistency_status": "OK",
+        "issue_codes": []
+      },
+      {
+        "req_id": "DEV-BV-03",
+        "category": "boundary_value",
+        "title": "Invalid input/condition: File Upload Size Limit",
+        "type": "negative",
+        "consistency_status": "OK",
+        "issue_codes": []
+      },
+      {
+        "req_id": "DEV-VL-01",
+        "category": "validation",
+        "title": "Valid flow: Required Shipping Address",
+        "type": "positive",
+        "consistency_status": "OK",
+        "issue_codes": []
+      },
+      {
+        "req_id": "DEV-VL-01",
+        "category": "validation",
+        "title": "Missing required input: Required Shipping Address",
+        "type": "validation",
+        "consistency_status": "OK",
+        "issue_codes": []
+      },
+      {
+        "req_id": "DEV-VL-01",
+        "category": "validation",
+        "title": "Invalid input/condition: Required Shipping Address",
+        "type": "negative",
+        "consistency_status": "OK",
+        "issue_codes": []
+      },
+      {
+        "req_id": "DEV-VL-02",
+        "category": "validation",
+        "title": "Valid flow: Email Format Check",
+        "type": "positive",
+        "consistency_status": "OK",
+        "issue_codes": []
+      },
+      {
+        "req_id": "DEV-VL-02",
+        "category": "validation",
+        "title": "Invalid input/condition: Email Format Check",
+        "type": "negative",
+        "consistency_status": "OK",
+        "issue_codes": []
+      },
+      {
+        "req_id": "DEV-VL-03",
+        "category": "validation",
+        "title": "Valid flow: Confirm Password Match",
+        "type": "positive",
+        "consistency_status": "OK",
+        "issue_codes": []
+      },
+      {
+        "req_id": "DEV-VL-03",
+        "category": "validation",
+        "title": "Invalid input/condition: Confirm Password Match",
+        "type": "negative",
+        "consistency_status": "OK",
+        "issue_codes": []
+      },
+      {
+        "req_id": "DEV-AU-01",
+        "category": "authentication",
+        "title": "Valid flow: Standard Sign In",
+        "type": "positive",
+        "consistency_status": "OK",
+        "issue_codes": []
+      },
+      {
+        "req_id": "DEV-AU-01",
+        "category": "authentication",
+        "title": "Invalid input/condition: Standard Sign In",
+        "type": "negative",
+        "consistency_status": "OK",
+        "issue_codes": []
+      },
+      {
+        "req_id": "DEV-AU-02",
+        "category": "authentication",
+        "title": "Valid flow: Password Reset Token Expiry",
+        "type": "positive",
+        "consistency_status": "OK",
+        "issue_codes": []
+      },
+      {
+        "req_id": "DEV-AU-02",
+        "category": "authentication",
+        "title": "Invalid input/condition: Password Reset Token Expiry",
+        "type": "negative",
+        "consistency_status": "OK",
+        "issue_codes": []
+      },
+      {
+        "req_id": "DEV-AU-03",
+        "category": "authentication",
+        "title": "Valid flow: Session Logout Invalidation",
+        "type": "positive",
+        "consistency_status": "OK",
+        "issue_codes": []
+      },
+      {
+        "req_id": "DEV-AU-03",
+        "category": "authentication",
+        "title": "Invalid input/condition: Session Logout Invalidation",
+        "type": "negative",
+        "consistency_status": "OK",
+        "issue_codes": []
+      },
+      {
+        "req_id": "DEV-AZ-01",
+        "category": "authorization",
+        "title": "Valid flow: Admin Settings Access Control",
+        "type": "positive",
+        "consistency_status": "OK",
+        "issue_codes": []
+      },
+      {
+        "req_id": "DEV-AZ-01",
+        "category": "authorization",
+        "title": "Invalid input/condition: Admin Settings Access Control",
+        "type": "negative",
+        "consistency_status": "OK",
+        "issue_codes": []
+      },
+      {
+        "req_id": "DEV-AZ-02",
+        "category": "authorization",
+        "title": "Valid flow: Cross-Project Record Isolation",
+        "type": "positive",
+        "consistency_status": "OK",
+        "issue_codes": []
+      },
+      {
+        "req_id": "DEV-AZ-02",
+        "category": "authorization",
+        "title": "Invalid input/condition: Cross-Project Record Isolation",
+        "type": "negative",
+        "consistency_status": "OK",
+        "issue_codes": []
+      },
+      {
+        "req_id": "DEV-AZ-03",
+        "category": "authorization",
+        "title": "Valid flow: Protected API Endpoint Auth",
+        "type": "positive",
+        "consistency_status": "OK",
+        "issue_codes": []
+      },
+      {
+        "req_id": "DEV-AZ-03",
+        "category": "authorization",
+        "title": "Invalid input/condition: Protected API Endpoint Auth",
+        "type": "negative",
+        "consistency_status": "OK",
+        "issue_codes": []
+      },
+      {
+        "req_id": "DEV-PR-01",
+        "category": "data_privacy",
+        "title": "Valid flow: Secret Masking in Logs",
+        "type": "positive",
+        "consistency_status": "OK",
+        "issue_codes": []
+      },
+      {
+        "req_id": "DEV-PR-01",
+        "category": "data_privacy",
+        "title": "Invalid input/condition: Secret Masking in Logs",
+        "type": "negative",
+        "consistency_status": "OK",
+        "issue_codes": []
+      },
+      {
+        "req_id": "DEV-PR-02",
+        "category": "data_privacy",
+        "title": "Valid flow: Forgot Password Non-Disclosure",
+        "type": "positive",
+        "consistency_status": "OK",
+        "issue_codes": []
+      },
+      {
+        "req_id": "DEV-PR-02",
+        "category": "data_privacy",
+        "title": "Invalid input/condition: Forgot Password Non-Disclosure",
+        "type": "negative",
+        "consistency_status": "OK",
+        "issue_codes": []
+      },
+      {
+        "req_id": "DEV-PR-03",
+        "category": "data_privacy",
+        "title": "Valid flow: Password Input Masking",
+        "type": "positive",
+        "consistency_status": "OK",
+        "issue_codes": []
+      },
+      {
+        "req_id": "DEV-PR-03",
+        "category": "data_privacy",
+        "title": "Invalid input/condition: Password Input Masking",
+        "type": "negative",
+        "consistency_status": "OK",
+        "issue_codes": []
+      },
+      {
+        "req_id": "DEV-ER-01",
+        "category": "error_handling",
+        "title": "Error handling: Invalid JSON Response Handling",
+        "type": "negative",
+        "consistency_status": "OK",
+        "issue_codes": []
+      },
+      {
+        "req_id": "DEV-ER-01",
+        "category": "error_handling",
+        "title": "Invalid input/condition: Invalid JSON Response Handling",
+        "type": "negative",
+        "consistency_status": "OK",
+        "issue_codes": []
+      },
+      {
+        "req_id": "DEV-ER-02",
+        "category": "error_handling",
+        "title": "Valid flow: Network Timeout Recovery",
+        "type": "positive",
+        "consistency_status": "OK",
+        "issue_codes": []
+      },
+      {
+        "req_id": "DEV-ER-02",
+        "category": "error_handling",
+        "title": "Invalid input/condition: Network Timeout Recovery",
+        "type": "negative",
+        "consistency_status": "OK",
+        "issue_codes": []
+      },
+      {
+        "req_id": "DEV-ER-03",
+        "category": "error_handling",
+        "title": "Error handling: Corrupt PDF Extraction Error",
+        "type": "negative",
+        "consistency_status": "OK",
+        "issue_codes": []
+      },
+      {
+        "req_id": "DEV-ER-03",
+        "category": "error_handling",
+        "title": "Invalid input/condition: Corrupt PDF Extraction Error",
+        "type": "negative",
+        "consistency_status": "OK",
+        "issue_codes": []
+      },
+      {
+        "req_id": "DEV-A1-01",
+        "category": "accessibility",
+        "title": "Accessibility check: Form Control Labels",
+        "type": "accessibility",
+        "consistency_status": "OK",
+        "issue_codes": []
+      },
+      {
+        "req_id": "DEV-A1-01",
+        "category": "accessibility",
+        "title": "Invalid input/condition: Form Control Labels",
+        "type": "negative",
+        "consistency_status": "OK",
+        "issue_codes": []
+      },
+      {
+        "req_id": "DEV-A1-02",
+        "category": "accessibility",
+        "title": "Accessibility check: Image Alternative Text",
+        "type": "accessibility",
+        "consistency_status": "OK",
+        "issue_codes": []
+      },
+      {
+        "req_id": "DEV-A1-02",
+        "category": "accessibility",
+        "title": "Missing required input: Image Alternative Text",
+        "type": "validation",
+        "consistency_status": "OK",
+        "issue_codes": []
+      },
+      {
+        "req_id": "DEV-A1-02",
+        "category": "accessibility",
+        "title": "Invalid input/condition: Image Alternative Text",
+        "type": "negative",
+        "consistency_status": "OK",
+        "issue_codes": []
+      },
+      {
+        "req_id": "DEV-A1-03",
+        "category": "accessibility",
+        "title": "Accessibility check: Keyboard Focus Navigation",
+        "type": "accessibility",
+        "consistency_status": "OK",
+        "issue_codes": []
+      },
+      {
+        "req_id": "DEV-A1-03",
+        "category": "accessibility",
+        "title": "Invalid input/condition: Keyboard Focus Navigation",
+        "type": "negative",
+        "consistency_status": "OK",
+        "issue_codes": []
+      },
+      {
+        "req_id": "DEV-ST-01",
+        "category": "state_transition",
+        "title": "Valid flow: Order Status Lifecycle",
+        "type": "positive",
+        "consistency_status": "OK",
+        "issue_codes": []
+      },
+      {
+        "req_id": "DEV-ST-01",
+        "category": "state_transition",
+        "title": "Invalid input/condition: Order Status Lifecycle",
+        "type": "negative",
+        "consistency_status": "OK",
+        "issue_codes": []
+      },
+      {
+        "req_id": "DEV-ST-01",
+        "category": "state_transition",
+        "title": "State transition (valid): Draft -> Paid",
+        "type": "positive",
+        "consistency_status": "OK",
+        "issue_codes": []
+      },
+      {
+        "req_id": "DEV-ST-01",
+        "category": "state_transition",
+        "title": "State transition (valid): Paid -> Shipped",
+        "type": "positive",
+        "consistency_status": "OK",
+        "issue_codes": []
+      },
+      {
+        "req_id": "DEV-ST-01",
+        "category": "state_transition",
+        "title": "State transition (valid): Shipped -> Delivered",
+        "type": "positive",
+        "consistency_status": "OK",
+        "issue_codes": []
+      },
+      {
+        "req_id": "DEV-ST-01",
+        "category": "state_transition",
+        "title": "State transition (invalid?): Delivered -> Draft",
+        "type": "negative",
+        "consistency_status": "OK",
+        "issue_codes": []
+      },
+      {
+        "req_id": "DEV-ST-02",
+        "category": "state_transition",
+        "title": "Valid flow: Bug Status Workflow",
+        "type": "positive",
+        "consistency_status": "OK",
+        "issue_codes": []
+      },
+      {
+        "req_id": "DEV-ST-02",
+        "category": "state_transition",
+        "title": "Invalid input/condition: Bug Status Workflow",
+        "type": "negative",
+        "consistency_status": "OK",
+        "issue_codes": []
+      },
+      {
+        "req_id": "DEV-ST-02",
+        "category": "state_transition",
+        "title": "State transition (valid): Draft -> Open",
+        "type": "positive",
+        "consistency_status": "OK",
+        "issue_codes": []
+      },
+      {
+        "req_id": "DEV-ST-02",
+        "category": "state_transition",
+        "title": "State transition (valid): Open -> Fixed",
+        "type": "positive",
+        "consistency_status": "OK",
+        "issue_codes": []
+      },
+      {
+        "req_id": "DEV-ST-02",
+        "category": "state_transition",
+        "title": "State transition (valid): Fixed -> Retest",
+        "type": "positive",
+        "consistency_status": "OK",
+        "issue_codes": []
+      },
+      {
+        "req_id": "DEV-ST-02",
+        "category": "state_transition",
+        "title": "State transition (valid): Retest -> Closed",
+        "type": "positive",
+        "consistency_status": "OK",
+        "issue_codes": []
+      },
+      {
+        "req_id": "DEV-ST-03",
+        "category": "state_transition",
+        "title": "Valid flow: Single-Use Approval Token",
+        "type": "positive",
+        "consistency_status": "OK",
+        "issue_codes": []
+      },
+      {
+        "req_id": "DEV-ST-03",
+        "category": "state_transition",
+        "title": "Invalid input/condition: Single-Use Approval Token",
+        "type": "negative",
+        "consistency_status": "OK",
+        "issue_codes": []
+      },
+      {
+        "req_id": "DEV-ST-03",
+        "category": "state_transition",
+        "title": "State transition (valid): Pending -> Consumed",
+        "type": "positive",
+        "consistency_status": "OK",
+        "issue_codes": []
+      },
+      {
+        "req_id": "DEV-ST-03",
+        "category": "state_transition",
+        "title": "State transition (invalid?): Consumed -> Pending",
+        "type": "negative",
+        "consistency_status": "OK",
+        "issue_codes": []
+      },
+      {
+        "req_id": "DEV-NG-01",
+        "category": "negative",
+        "title": "Valid flow: Duplicate Email Registration",
+        "type": "positive",
+        "consistency_status": "OK",
+        "issue_codes": []
+      },
+      {
+        "req_id": "DEV-NG-01",
+        "category": "negative",
+        "title": "Invalid input/condition: Duplicate Email Registration",
+        "type": "negative",
+        "consistency_status": "OK",
+        "issue_codes": []
+      },
+      {
+        "req_id": "DEV-NG-02",
+        "category": "negative",
+        "title": "Valid flow: Out-of-Scope Redirect Block",
+        "type": "positive",
+        "consistency_status": "OK",
+        "issue_codes": []
+      },
+      {
+        "req_id": "DEV-NG-02",
+        "category": "negative",
+        "title": "Invalid input/condition: Out-of-Scope Redirect Block",
+        "type": "negative",
+        "consistency_status": "OK",
+        "issue_codes": []
+      },
+      {
+        "req_id": "DEV-NG-03",
+        "category": "negative",
+        "title": "Valid flow: Empty Cart Checkout Block",
+        "type": "positive",
+        "consistency_status": "OK",
+        "issue_codes": []
+      },
+      {
+        "req_id": "DEV-NG-03",
+        "category": "negative",
+        "title": "Invalid input/condition: Empty Cart Checkout Block",
+        "type": "negative",
+        "consistency_status": "OK",
+        "issue_codes": []
+      }
+    ]
+  },
+  "deterministic_holdout_10": {
+    "split": "holdout",
+    "dataset": "ai_reliability_holdout_10.json",
+    "requirements": 10,
+    "cases_generated": 28,
+    "schema_valid_pct": 100.0,
+    "traceability_pct": 100.0,
+    "severe_blocked_contradictions": 0,
+    "needs_clarification_cases": 0,
+    "vague_assertion_cases": 0,
+    "misclassified_type_cases": 0,
+    "unsupported_assumption_cases": 0,
+    "duplicate_rate_pct": 3.6,
+    "duration_ms": 3.23,
+    "records": [
+      {
+        "req_id": "HLD-FN-01",
+        "category": "functional",
+        "title": "Valid flow: Invoice PDF Export",
+        "type": "positive",
+        "consistency_status": "OK",
+        "issue_codes": []
+      },
+      {
+        "req_id": "HLD-FN-01",
+        "category": "functional",
+        "title": "Invalid input/condition: Invoice PDF Export",
+        "type": "negative",
+        "consistency_status": "OK",
+        "issue_codes": []
+      },
+      {
+        "req_id": "HLD-BV-01",
+        "category": "boundary_value",
+        "title": "Valid flow: Coupon Code Length",
+        "type": "positive",
+        "consistency_status": "OK",
+        "issue_codes": []
+      },
+      {
+        "req_id": "HLD-BV-01",
+        "category": "boundary_value",
+        "title": "Invalid input/condition: Coupon Code Length",
+        "type": "negative",
+        "consistency_status": "OK",
+        "issue_codes": []
+      },
+      {
+        "req_id": "HLD-BV-01",
+        "category": "boundary_value",
+        "title": "Boundary: be = 3 (below min)",
+        "type": "boundary",
+        "consistency_status": "OK",
+        "issue_codes": []
+      },
+      {
+        "req_id": "HLD-BV-01",
+        "category": "boundary_value",
+        "title": "Boundary: be = 4 (at min)",
+        "type": "boundary",
+        "consistency_status": "OK",
+        "issue_codes": []
+      },
+      {
+        "req_id": "HLD-BV-01",
+        "category": "boundary_value",
+        "title": "Boundary: be = 16 (at max)",
+        "type": "boundary",
+        "consistency_status": "OK",
+        "issue_codes": []
+      },
+      {
+        "req_id": "HLD-BV-01",
+        "category": "boundary_value",
+        "title": "Boundary: be = 17 (above max)",
+        "type": "boundary",
+        "consistency_status": "OK",
+        "issue_codes": []
+      },
+      {
+        "req_id": "HLD-VL-01",
+        "category": "validation",
+        "title": "Valid flow: Phone Number Format",
+        "type": "positive",
+        "consistency_status": "OK",
+        "issue_codes": []
+      },
+      {
+        "req_id": "HLD-VL-01",
+        "category": "validation",
+        "title": "Invalid input/condition: Phone Number Format",
+        "type": "negative",
+        "consistency_status": "OK",
+        "issue_codes": []
+      },
+      {
+        "req_id": "HLD-AU-01",
+        "category": "authentication",
+        "title": "Valid flow: MFA Code Expiry",
+        "type": "positive",
+        "consistency_status": "OK",
+        "issue_codes": []
+      },
+      {
+        "req_id": "HLD-AU-01",
+        "category": "authentication",
+        "title": "Invalid input/condition: MFA Code Expiry",
+        "type": "negative",
+        "consistency_status": "OK",
+        "issue_codes": []
+      },
+      {
+        "req_id": "HLD-AZ-01",
+        "category": "authorization",
+        "title": "Valid flow: Read-Only Crawler Scope",
+        "type": "positive",
+        "consistency_status": "OK",
+        "issue_codes": []
+      },
+      {
+        "req_id": "HLD-AZ-01",
+        "category": "authorization",
+        "title": "Invalid input/condition: Read-Only Crawler Scope",
+        "type": "negative",
+        "consistency_status": "OK",
+        "issue_codes": []
+      },
+      {
+        "req_id": "HLD-PR-01",
+        "category": "data_privacy",
+        "title": "Valid flow: Username Lookup Non-Disclosure",
+        "type": "positive",
+        "consistency_status": "OK",
+        "issue_codes": []
+      },
+      {
+        "req_id": "HLD-PR-01",
+        "category": "data_privacy",
+        "title": "Invalid input/condition: Username Lookup Non-Disclosure",
+        "type": "negative",
+        "consistency_status": "OK",
+        "issue_codes": []
+      },
+      {
+        "req_id": "HLD-ER-01",
+        "category": "error_handling",
+        "title": "Valid flow: Oversized API Response Abort",
+        "type": "positive",
+        "consistency_status": "OK",
+        "issue_codes": []
+      },
+      {
+        "req_id": "HLD-ER-01",
+        "category": "error_handling",
+        "title": "Invalid input/condition: Oversized API Response Abort",
+        "type": "negative",
+        "consistency_status": "OK",
+        "issue_codes": []
+      },
+      {
+        "req_id": "HLD-A1-01",
+        "category": "accessibility",
+        "title": "Accessibility check: Document Language Attribute",
+        "type": "accessibility",
+        "consistency_status": "OK",
+        "issue_codes": []
+      },
+      {
+        "req_id": "HLD-A1-01",
+        "category": "accessibility",
+        "title": "Invalid input/condition: Document Language Attribute",
+        "type": "negative",
+        "consistency_status": "OK",
+        "issue_codes": []
+      },
+      {
+        "req_id": "HLD-ST-01",
+        "category": "state_transition",
+        "title": "Valid flow: Subscription Lifecycle",
+        "type": "positive",
+        "consistency_status": "OK",
+        "issue_codes": []
+      },
+      {
+        "req_id": "HLD-ST-01",
+        "category": "state_transition",
+        "title": "Invalid input/condition: Subscription Lifecycle",
+        "type": "negative",
+        "consistency_status": "OK",
+        "issue_codes": []
+      },
+      {
+        "req_id": "HLD-ST-01",
+        "category": "state_transition",
+        "title": "State transition (valid): Trial -> Active",
+        "type": "positive",
+        "consistency_status": "OK",
+        "issue_codes": []
+      },
+      {
+        "req_id": "HLD-ST-01",
+        "category": "state_transition",
+        "title": "State transition (valid): Active -> Cancelled",
+        "type": "positive",
+        "consistency_status": "OK",
+        "issue_codes": []
+      },
+      {
+        "req_id": "HLD-ST-01",
+        "category": "state_transition",
+        "title": "State transition (invalid?): Active -> Trial",
+        "type": "negative",
+        "consistency_status": "OK",
+        "issue_codes": []
+      },
+      {
+        "req_id": "HLD-ST-01",
+        "category": "state_transition",
+        "title": "State transition (invalid?): Cancelled -> Active",
+        "type": "negative",
+        "consistency_status": "OK",
+        "issue_codes": []
+      },
+      {
+        "req_id": "HLD-NG-01",
+        "category": "negative",
+        "title": "Valid flow: CSV Formula Injection Guard",
+        "type": "positive",
+        "consistency_status": "OK",
+        "issue_codes": []
+      },
+      {
+        "req_id": "HLD-NG-01",
+        "category": "negative",
+        "title": "Invalid input/condition: CSV Formula Injection Guard",
+        "type": "negative",
+        "consistency_status": "OK",
+        "issue_codes": []
+      }
+    ]
+  },
+  "ollama_holdout_live": {
+    "model": "qwen2.5:1.5b",
+    "prompt_version": "v3.2",
+    "requirements_tested": 6,
+    "target_cases": 12,
+    "cases_returned": 10,
+    "schema_valid_batch_pct": 100.0,
+    "traceability_pct": 100.0,
+    "severe_blocked_contradictions": 0,
+    "vague_assertion_cases": 5,
+    "misclassified_type_cases": 0,
+    "timeouts": 0,
+    "peak_host_ram_pct": 93,
+    "total_wall_s": 359.85,
+    "nfr07_status": "FAIL_EXPERIMENTAL",
+    "human_grading_status": "NOT_YET_GRADED_BY_EXTERNAL_HUMAN",
+    "cases": [
+      {
+        "req_id": "HLD-FN-01",
+        "category": "functional",
+        "case": {
+          "title": "Authenticated User Exports Paid Invoice",
+          "requirement_refs": [
+            "HLD-FN-01"
+          ],
+          "requirement_revision": null,
+          "is_exploratory": false,
+          "test_objective": "Verify that an authenticated user can export a paid invoice as PDF with the correct details.",
+          "test_technique": "API Call and Data Verification",
+          "type": "positive",
+          "priority": "P2",
+          "preconditions": [
+            "User is logged in as an authenticated user"
+          ],
+          "input_data": [],
+          "steps": [
+            {
+              "action": "Submit a request to export the paid invoice",
+              "data_ref": null,
+              "expected": "The PDF should contain the correct invoice ID and total amount."
+            }
+          ],
+          "expected_summary": "Authenticated users can successfully export a paid invoice as PDF with the expected details.",
+          "confirmed_facts": [
+            "User is authenticated",
+            "Invoice is marked as paid"
+          ],
+          "assumptions": [],
+          "unanswered_questions": []
+        },
+        "consistency_status": "OK",
+        "issue_codes": []
+      },
+      {
+        "req_id": "HLD-FN-01",
+        "category": "functional",
+        "case": {
+          "title": "Unauthorized User Attempts to Export Paid Invoice",
+          "requirement_refs": [
+            "HLD-FN-01"
+          ],
+          "requirement_revision": null,
+          "is_exploratory": false,
+          "test_objective": "Verify that an unauthorized user cannot export a paid invoice as PDF.",
+          "test_technique": "API Call and Data Verification",
+          "type": "negative",
+          "priority": "P2",
+          "preconditions": [
+            "User is not logged in or has the correct permissions"
+          ],
+          "input_data": [],
+          "steps": [
+            {
+              "action": "Attempt to submit a request to export the paid invoice as PDF",
+              "data_ref": null,
+              "expected": "The API should return an unauthorized access error."
+            }
+          ],
+          "expected_summary": "Unauthorized users are prevented from exporting a paid invoice as PDF.",
+          "confirmed_facts": [
+            "User is not authenticated",
+            "Invoice is marked as paid"
+          ],
+          "assumptions": [],
+          "unanswered_questions": []
+        },
+        "consistency_status": "OK",
+        "issue_codes": []
+      },
+      {
+        "req_id": "HLD-BV-01",
+        "category": "boundary_value",
+        "case": {
+          "title": "Coupon Code Validation Boundary Value",
+          "requirement_refs": [
+            "HLD-BV-01"
+          ],
+          "requirement_revision": null,
+          "is_exploratory": false,
+          "test_objective": "Validate coupon codes within the specified boundary value range (4 to 16 alphanumeric characters)",
+          "test_technique": "Input validation check",
+          "type": "boundary",
+          "priority": "P2",
+          "preconditions": [
+            "Starting state: Coupon code is empty or less than 4 characters"
+          ],
+          "input_data": [
+            "coupon_code_length=5"
+          ],
+          "steps": [
+            {
+              "action": "Validate coupon length",
+              "data_ref": null,
+              "expected": "Coupon code must be between 4 and 16 alphanumeric characters."
+            }
+          ],
+          "expected_summary": "The coupon code is validated within the specified boundary value range (4 to 16 alphanumeric characters).",
+          "confirmed_facts": [
+            "HLD-BV-01: Coupon codes must be between 4 and 16 alphanumeric characters."
+          ],
+          "assumptions": [],
+          "unanswered_questions": []
+        },
+        "consistency_status": "OK",
+        "issue_codes": []
+      },
+      {
+        "req_id": "HLD-VL-01",
+        "category": "validation",
+        "case": {
+          "title": "Profile Phone Number Validation - Accepts Digits Only",
+          "requirement_refs": [
+            "HLD-VL-01"
+          ],
+          "requirement_revision": null,
+          "is_exploratory": false,
+          "test_objective": "Validate that the profile phone number accepts only digits and optional leading '+'.",
+          "test_technique": "Input Validation",
+          "type": "validation",
+          "priority": "P2",
+          "preconditions": [],
+          "input_data": [
+            "phone_number=9876543210+"
+          ],
+          "steps": [
+            {
+              "action": "Validate Profile Phone Number",
+              "data_ref": null,
+              "expected": "The phone number should be accepted and validated as 7-15 digits."
+            }
+          ],
+          "expected_summary": "The profile phone number is correctly validated with only digits and optional leading '+'.",
+          "confirmed_facts": [
+            "Profile phone numbers are expected to accept only digits and an optional leading '+'."
+          ],
+          "assumptions": [],
+          "unanswered_questions": []
+        },
+        "consistency_status": "NEEDS_REQUIREMENT_CLARIFICATION",
+        "issue_codes": [
+          "missing_preconditions"
+        ]
+      },
+      {
+        "req_id": "HLD-AU-01",
+        "category": "authentication",
+        "case": {
+          "title": "Single-use Verification Code Expiry",
+          "requirement_refs": [
+            "HLD-AU-01"
+          ],
+          "requirement_revision": null,
+          "is_exploratory": false,
+          "test_objective": "Verify that single-use verification codes expire after 5 minutes and are not reused.",
+          "test_technique": "User Interaction",
+          "type": "validation",
+          "priority": "P2",
+          "preconditions": [],
+          "input_data": [],
+          "steps": [
+            {
+              "action": "Click on the verification code link",
+              "data_ref": null,
+              "expected": "The user is redirected to a page where they can input their code and click 'Verify'."
+            },
+            {
+              "action": "Input the single-use verification code",
+              "data_ref": "input_code",
+              "expected": "The system should validate the code against the stored expiry time."
+            },
+            {
+              "action": "Click 'Verify'",
+              "data_ref": null,
+              "expected": "The system should display a message indicating that the verification has been successful or failed due to an expired code."
+            }
+          ],
+          "expected_summary": "User is redirected to a page where they can input their single-use verification code and verify it. The system correctly validates the expiry time of the code.",
+          "confirmed_facts": [
+            "HLD-AU-01: One-time verification codes expire after 5 minutes and are single-use."
+          ],
+          "assumptions": [],
+          "unanswered_questions": []
+        },
+        "consistency_status": "NEEDS_REQUIREMENT_CLARIFICATION",
+        "issue_codes": [
+          "missing_preconditions"
+        ]
+      },
+      {
+        "req_id": "HLD-AU-01",
+        "category": "authentication",
+        "case": {
+          "title": "Expired Verification Code",
+          "requirement_refs": [
+            "HLD-AU-01"
+          ],
+          "requirement_revision": null,
+          "is_exploratory": false,
+          "test_objective": "Verify that the system correctly handles expired verification codes.",
+          "test_technique": "User Interaction",
+          "type": "validation",
+          "priority": "P2",
+          "preconditions": [],
+          "input_data": [],
+          "steps": [
+            {
+              "action": "Click on the verification code link",
+              "data_ref": null,
+              "expected": "The user is redirected to a page where they can input their code and click 'Verify'."
+            },
+            {
+              "action": "Input an expired single-use verification code (e.g., 123456)",
+              "data_ref": "input_code",
+              "expected": "The system should display a message indicating that the verification has been successful or failed due to an expired code."
+            },
+            {
+              "action": "Click 'Verify'",
+              "data_ref": null,
+              "expected": "The system should correctly handle the expired code and provide an appropriate error message."
+            }
+          ],
+          "expected_summary": "User is redirected to a page where they can input their single-use verification code and verify it. The system correctly validates the expiry time of the code.",
+          "confirmed_facts": [
+            "HLD-AU-01: One-time verification codes expire after 5 minutes and are single-use."
+          ],
+          "assumptions": [],
+          "unanswered_questions": []
+        },
+        "consistency_status": "NEEDS_REQUIREMENT_CLARIFICATION",
+        "issue_codes": [
+          "vague_assertion",
+          "missing_preconditions"
+        ]
+      },
+      {
+        "req_id": "HLD-AZ-01",
+        "category": "authorization",
+        "case": {
+          "title": "Unauthorized Mutating Requests During Read-Only Discovery",
+          "requirement_refs": [
+            "HLD-AZ-01"
+          ],
+          "requirement_revision": null,
+          "is_exploratory": false,
+          "test_objective": "Verify that unauthorized mutating requests are blocked during read-only discovery.",
+          "test_technique": "GET/HEAD Only",
+          "type": "boundary",
+          "priority": "P2",
+          "preconditions": [],
+          "input_data": [],
+          "steps": [
+            {
+              "action": "Perform a GET or HEAD request to the endpoint that should be read-only.",
+              "data_ref": null,
+              "expected": "The request is blocked and returns an appropriate error message."
+            }
+          ],
+          "expected_summary": "Unauthorized mutating requests are correctly identified as unauthorized during read-only discovery.",
+          "confirmed_facts": [
+            "HLD-AZ-01: Unauthorized mutating requests (POST, PUT, PATCH, DELETE) must be blocked during read-only discovery."
+          ],
+          "assumptions": [],
+          "unanswered_questions": []
+        },
+        "consistency_status": "NEEDS_REQUIREMENT_CLARIFICATION",
+        "issue_codes": [
+          "vague_assertion",
+          "missing_preconditions"
+        ]
+      },
+      {
+        "req_id": "HLD-AZ-01",
+        "category": "authorization",
+        "case": {
+          "title": "Unauthorized Mutating Requests During Read-Only Discovery",
+          "requirement_refs": [
+            "HLD-AZ-01"
+          ],
+          "requirement_revision": null,
+          "is_exploratory": false,
+          "test_objective": "Verify that unauthorized mutating requests are blocked during read-only discovery.",
+          "test_technique": "GET/HEAD Only",
+          "type": "boundary",
+          "priority": "P2",
+          "preconditions": [],
+          "input_data": [],
+          "steps": [
+            {
+              "action": "Perform a GET or HEAD request to the endpoint that should be read-only.",
+              "data_ref": null,
+              "expected": "The request is blocked and returns an appropriate error message."
+            }
+          ],
+          "expected_summary": "Unauthorized mutating requests are correctly identified as unauthorized during read-only discovery.",
+          "confirmed_facts": [
+            "HLD-AZ-01: Unauthorized mutating requests (POST, PUT, PATCH, DELETE) must be blocked during read-only discovery."
+          ],
+          "assumptions": [],
+          "unanswered_questions": []
+        },
+        "consistency_status": "NEEDS_REQUIREMENT_CLARIFICATION",
+        "issue_codes": [
+          "vague_assertion",
+          "missing_preconditions"
+        ]
+      },
+      {
+        "req_id": "HLD-PR-01",
+        "category": "data_privacy",
+        "case": {
+          "title": "Recovery Lookup Positive - Username",
+          "requirement_refs": [
+            "HLD-PR-01"
+          ],
+          "requirement_revision": null,
+          "is_exploratory": false,
+          "test_objective": "Verify that the system correctly handles a successful username lookup without revealing whether the account exists.",
+          "test_technique": "Positive Scenario",
+          "type": "validation",
+          "priority": "P2",
+          "preconditions": [],
+          "input_data": [
+            "username=JohnDoe"
+          ],
+          "steps": [
+            {
+              "action": "Lookup Username",
+              "data_ref": null,
+              "expected": "The system should return a valid response without revealing whether the username exists."
+            }
+          ],
+          "expected_summary": "The system correctly handles a successful username lookup and does not reveal information about existing accounts.",
+          "confirmed_facts": [
+            "Recovery lookup responses must not disclose whether a username or email account exists in the system."
+          ],
+          "assumptions": [],
+          "unanswered_questions": []
+        },
+        "consistency_status": "NEEDS_REQUIREMENT_CLARIFICATION",
+        "issue_codes": [
+          "vague_assertion",
+          "missing_preconditions"
+        ]
+      },
+      {
+        "req_id": "HLD-PR-01",
+        "category": "data_privacy",
+        "case": {
+          "title": "Recovery Lookup Negative - Email",
+          "requirement_refs": [
+            "HLD-PR-01"
+          ],
+          "requirement_revision": null,
+          "is_exploratory": false,
+          "test_objective": "Verify that the system correctly handles a failed email lookup without revealing whether the account exists.",
+          "test_technique": "Positive Scenario",
+          "type": "validation",
+          "priority": "P2",
+          "preconditions": [],
+          "input_data": [
+            "email=example@example.com"
+          ],
+          "steps": [
+            {
+              "action": "Lookup Email",
+              "data_ref": null,
+              "expected": "The system should return a valid response without revealing whether the email account exists."
+            }
+          ],
+          "expected_summary": "The system correctly handles a successful email lookup and does not reveal information about existing accounts.",
+          "confirmed_facts": [
+            "Recovery lookup responses must not disclose whether a username or email account exists in the system."
+          ],
+          "assumptions": [],
+          "unanswered_questions": []
+        },
+        "consistency_status": "NEEDS_REQUIREMENT_CLARIFICATION",
+        "issue_codes": [
+          "vague_assertion",
+          "missing_preconditions"
+        ]
+      }
+    ]
+  }
+}

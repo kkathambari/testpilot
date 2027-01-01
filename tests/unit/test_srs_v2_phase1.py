@@ -22,7 +22,7 @@ from app.services.sources_reqs import create_requirement
 def test_p1_03_generate_prompt_is_domain_neutral() -> None:
     """No business-specific Login/64-char/email/lockout anchors may exist in global prompt."""
     low = GENERATE_CASES_SYSTEM_PROMPT.lower()
-    assert PROMPT_VERSION == "v3.1"
+    assert PROMPT_VERSION == "v3.2"
     for forbidden in ("login", "64", "7-char", "email", "lockout", "req-001", "logged in", "promo"):
         assert forbidden not in low, f"Found domain-specific anchor '{forbidden}' in global prompt!"
 
@@ -134,7 +134,7 @@ def test_p1_06_incomplete_batch_reported_explicitly(temp_settings: Settings) -> 
         assert out["failed_count"] == 1
         assert out["batch_status"] == "incomplete"
         assert out["experimental"] is True
-        assert out["prompt_version"] == "v3.1"
+        assert out["prompt_version"] == "v3.2"
         assert any("Incomplete batch" in w for w in out["validation_warnings"])
 
 
@@ -152,7 +152,7 @@ def test_p1_08_capabilities_expose_experimental_status(tmp_path) -> None:
     assert caps["srs_version"] == "2.0"
     assert caps["ai_generation_status"] == "experimental"
     assert caps["nfr_07_ai_quality_gate"] == "unmet_experimental"
-    assert caps["prompt_version"] == "v3.1"
+    assert caps["prompt_version"] == "v3.2"
     assert caps["ai_case_batch"] == 2
     assert caps["phase_2_browser"] is False
     assert caps["phase_3_ui_checks"] is False

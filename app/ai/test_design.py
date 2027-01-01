@@ -313,18 +313,29 @@ def generate_equivalence_partitions(
         else []
     )
 
-    # Valid equivalence class
+    # Valid equivalence class — infer accurate test type from requirement title/objective
+    title_low = parsed.title.lower()
+    if re.search(
+        r"\b(aria|wcag|alt\s+text|alternative\s+text|screen\s+reader|keyboard\s+focus|missing\s+label|form\s+control\s+labels|tab\s+order|document\s+language)\b",
+        title_low,
+    ):
+        primary_type, primary_prefix, primary_polarity = "accessibility", "Accessibility check", "positive"
+    elif re.search(r"\b(invalid|corrupt|error|unauthorized|forbidden|missing\s+required)\b", title_low):
+        primary_type, primary_prefix, primary_polarity = "negative", "Error handling", "negative"
+    else:
+        primary_type, primary_prefix, primary_polarity = "positive", "Valid flow", "positive"
+
     cases.append(
         DesignedTestCase(
             case_id=f"{parsed.req_id}-EP-{idx:02d}",
-            title=f"Valid flow: {parsed.title}",
-            description=f"Primary positive equivalence class for {parsed.req_id}.",
+            title=f"{primary_prefix}: {parsed.title}",
+            description=f"Primary {primary_type} equivalence class for {parsed.req_id}.",
             requirement_refs=[parsed.req_id],
-            test_objective=f"Verify valid input/state satisfies '{parsed.title}'.",
+            test_objective=f"Verify behavior satisfies '{parsed.title}'.",
             test_technique="equivalence_partitioning",
-            type="positive",
+            type=primary_type,
             priority="P1",
-            polarity="positive",
+            polarity=primary_polarity,
             is_boundary=False,
             preconditions=[f"Actor ({parsed.actors[0]}) is authenticated/authorized as required."],
             input_data=["Valid synthetic values matching documented rules"],
