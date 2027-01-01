@@ -1,0 +1,23 @@
+title = "TestPilot AI Gitleaks Configuration"
+
+[extend]
+useDefault = true
+
+[[allowlists]]
+description = "Redaction regex definitions in app/policy/redaction.py (patterns, not real credentials)"
+paths = [
+  '''^app/policy/redaction\.py$''',
+]
+
+[[allowlists]]
+description = "Documented synthetic localhost/test canary tokens (non-production placeholders only)"
+regexes = [
+  '''TP-CANARY-[A-Za-z0-9_-]+''',
+  '''soak-ephemeral-token-[0-9]+''',
+  '''screenshot-session-token-[0-9]+''',
+  '''clean-audit-token-[0-9]+''',
+  '''post-push-audit-token-[0-9]+''',
+  '''integration-token-[0-9]+''',
+  '''bench-tok-[0-9]+''',
+  '''DemoPass123!''',
+]
