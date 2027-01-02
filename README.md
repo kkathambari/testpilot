@@ -39,6 +39,8 @@ flowchart TD
 - **Classical Deterministic Test Design (`app/ai/test_design.py`):** Equivalence partitioning, boundary value analysis, decision tables, chained state transitions, and pairwise covering arrays — zero LLM required.
 - **Standardized Outcomes & Structured Logging (`app/domain/outcomes.py`, `app/domain/logging_utils.py`):** Uniform `PASS`, `FAIL`, `BLOCKED`, `ERROR`, `SKIPPED`, `INCONCLUSIVE`, `OBSERVED`, `CANCELLED` semantics plus sanitized JSON correlation logs.
 - **Unified Defect Taxonomy & Accessibility Checks (`app/inspections/taxonomy.py`, `app/inspections/accessibility.py`):** Separates `severity` from `confidence`, preserves Tamil/English/Unicode/currency/brands, and checks structural accessibility (explicitly disclaiming that automated checks do not prove full WCAG compliance).
+- **Visual No-JSON Workflow Builder & Form Discovery (`ui/pages/9_Workflows.py`, `app/runners/form_discovery.py`):** Read-only form discovery generates reviewable draft `ActionPlan` suggestions (zero submissions, `secret_ref` placeholders). Build, reorder, validate, approve, and run typed actions (`reload`, `clear`, `press`, `extract_text`, `{{vars.NAME}}`, `assert_not_text`, `assert_not_visible`, `assert_network_status`) without JSON, with full `Requirement → Test Case → Workflow → Run → Finding → Bug Report` traceability.
+- **Auto-Explore Accessibility Integration (`app/services/site_crawl_service.py`):** Runs structural `run_a11y_rules()` checks during read-only crawling (non-exhaustive WCAG disclaimer included).
 - **Cross-Platform Memory Safeguards (`app/policy/memory.py`):** Windows native Win32 telemetry + Linux `/proc/meminfo` reader (`standard`, `low_memory`, `ultra_low`, `custom`) with unconditional emergency browser cleanup.
 
 ---
@@ -110,6 +112,8 @@ Always review every AI draft manually. On CPU-only 8 GB laptops, larger 4B+ mode
 | **Cold Startup (5-rep post-lazy-import)** ([eval](eval/post_integration_perf_benchmark.json)) | Windows 8 GB host (`92%` RAM) | **IMPROVED** | **Cold import `6444.73 → 3091.57 ms` (−52%), RSS `108.5 → 86.0 MB` (−21%)** |
 | **Corrected 34-Scenario Defect Eval** ([eval](eval/pilot_hardening_corrected_results.json)) | Historical synthetic benchmark | Historical | `26 TP, 0 FP, 0 FN, 8 TN` (`100%` P/R/F1) |
 | **Blind 54-Scenario Holdout** ([eval](eval/blind_holdout_results.json)) | Historical unseen benchmark | Historical | `33 TP, 1 FP, 4 FN, 16 TN` (`97.1%` P / `89.2%` R / `93.0%` F1) |
+| **Functional Acceptance Suite (15 scenarios / 19 records)** ([report](docs/improvement/FUNCTIONAL_ACCEPTANCE_REPORT.md)) | Unmodified `sample_qa_site` + working variant (`AI_PROVIDER=disabled`) | **PASS** | **`4 TP, 14 TN, 0 FP, 0 FN, 1 NEEDS_REQUIREMENT_CLARIFICATION, 100% evidence` (after `ACC-02` locator fix)** |
+| **Blind Functional Eval (Dev + Held-Out)** ([eval](eval/functional_blind_eval_results.json)) | Unseen Library Catalog (`n=5`) & Support Ticket Portal (`n=8`) | **PASS** | **Dev `1.00/1.00/1.00`, Holdout `1.00/1.00/1.00` P/R/F1, `2/2` valid draft form suggestions, `100%` evidence** |
 | **Live LLM Generation (`NFR-07`)** ([eval](eval/phase1b_evaluation_summary.json)) | `qwen2.5:1.5b` live 30-case run | **FAILED / EXPERIMENTAL** | **`7/30` usable (`23.3%`)**, `66.6/100` avg on 23 returned, `7` bleed, `1` timeout, `1319.14 s` |
 | **30-Min Persistent-Browser Soak** ([eval](eval/soak_30m_live_results.json)) | Historical 172-cycle Windows run | Historical | Chromium `213.4 MB → 0.0 MB` on close; Python RSS slope `-0.577 MB/cycle` |
 

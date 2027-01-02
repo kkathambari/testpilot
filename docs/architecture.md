@@ -50,3 +50,11 @@ Single Job Worker (python -m app.jobs.worker) ───────────�
 - **Phase 2**: CSV/XLSX import, suites/runs/step execution, attachments, full coverage/metrics, daily/weekly reports, full backup/restore UI.
 - **Phase 3**: Declarative web/API DSL editor, approval hashes & OS keyring secrets, Playwright Chromium & API runners, regression comparison.
 - **Phase 4**: DOM discovery, visual diff/optional vision, supervised exploration, Appium Android adapter, FTS5/scoped retrieval.
+
+## P0 + P1 Functional Testing Upgrade (Current Head: `c7a1f3e9b210`)
+- **ActionPlan v2 (`app/runners/contracts.py`, `app/runners/browser.py`)**: Added `reload`, `clear`, allowlisted `press`, `extract_text` (in-memory `{{vars.NAME}}`, dual secret blocking), `assert_not_visible`, `assert_not_text` (fails/blocks on HTTP ≥ 400 load errors), and scoped `assert_network_status` (sanitized in-memory metadata only).
+- **Auto-Explore A11y (`app/runners/site_crawler.py`, `app/services/site_crawl_service.py`)**: Runs `run_a11y_rules()` read-only during crawling with `AUTOMATED_A11Y_DISCLAIMER`.
+- **Read-Only Form Discovery (`app/runners/form_discovery.py`)**: Exposed via `POST /api/v1/projects/{pid}/browser/discover-forms` (`READONLY_INSPECTION`, zero form submissions, emits `secret_ref: "APP_PASSWORD"` and `unresolved_questions`).
+- **No-JSON Visual Workflow Builder (`ui/workflow_builder_helpers.py`, `ui/pages/9_Workflows.py`)**: Step editor, discovered-element picker, live Pydantic validation, revision editing, approval/replay, Python export, step evidence & screenshots, with `Advanced: Raw JSON Mode` retained.
+- **End-to-End Traceability (`c7a1f3e9b210`)**: Added nullable `workflows.requirement_id` FK (`requirements.id`, `ON DELETE SET NULL`) alongside existing `workflows.case_id`. Completed chain `Requirement → Test Case → Workflow → Run → Finding → Bug Report`; exported in CSV/XLSX bug columns (`Linked Workflow`, `Linked Requirement`).
+- **Docs:** [FUNCTIONAL_UPGRADE_REPORT.md](improvement/FUNCTIONAL_UPGRADE_REPORT.md), [FUNCTIONAL_ACCEPTANCE_REPORT.md](improvement/FUNCTIONAL_ACCEPTANCE_REPORT.md), [WORKFLOW_BUILDER_USER_GUIDE.md](improvement/WORKFLOW_BUILDER_USER_GUIDE.md).
