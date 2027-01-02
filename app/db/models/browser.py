@@ -74,6 +74,9 @@ class Workflow(Base):
     case_id: Mapped[str | None] = mapped_column(
         String(36), ForeignKey("test_cases.id", ondelete="SET NULL"), nullable=True
     )
+    requirement_id: Mapped[str | None] = mapped_column(
+        String(36), ForeignKey("requirements.id", ondelete="SET NULL"), nullable=True
+    )
     version: Mapped[int] = mapped_column(Integer, default=1, nullable=False)
     archived_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     created_at: Mapped[datetime] = mapped_column(

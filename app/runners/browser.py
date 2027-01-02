@@ -52,7 +52,9 @@ def _utc_now_iso() -> str:
     return datetime.now(UTC).isoformat()
 
 
-def _substitute_vars(text: str | None, extracted_vars: dict[str, str]) -> tuple[str | None, str | None]:
+def _substitute_vars(
+    text: str | None, extracted_vars: dict[str, str]
+) -> tuple[str | None, str | None]:
     """Replace {{vars.NAME}} strictly in-memory. Returns (result, missing_var_name)."""
     if text is None or "{{vars." not in text:
         return text, None

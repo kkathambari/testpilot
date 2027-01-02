@@ -15,6 +15,8 @@ from app.db.models import (
     BrowserSession,
     Finding,
     Observation,
+    Requirement,
+    TestCase,
     Workflow,
     WorkflowRevision,
     WorkflowRun,
@@ -45,6 +47,7 @@ from app.services.browser_service import (
     capture_session_checkpoint,
     clear_env_auth_state,
     create_workflow,
+    discover_project_forms,
     execute_approved_workflow,
     export_workflow_script,
     field_check_live_session_page,
@@ -121,10 +124,17 @@ class SiteCrawlRequest(BaseModel):
     scope_confirmed: bool = False
 
 
+class DiscoverFormsRequest(BaseModel):
+    environment_id: str
+    url: str = Field(min_length=4, max_length=1000)
+    reuse_auth_state: bool = False
+
+
 class WorkflowCreateRequest(BaseModel):
     title: str = Field(min_length=2, max_length=255)
     plan: dict[str, Any]
     case_id: str | None = None
+    requirement_id: str | None = None
     unresolved_questions: list[str] = Field(default_factory=list)
 
 
@@ -132,6 +142,8 @@ class WorkflowReviseRequest(BaseModel):
     expected_version: int = Field(ge=1)
     title: str | None = None
     plan: dict[str, Any]
+    case_id: str | None = None
+    requirement_id: str | None = None
     unresolved_questions: list[str] = Field(default_factory=list)
 
 
@@ -422,6 +434,26 @@ def api_stop_session(
     return _env({"id": bs.id, "state": bs.state}, request)
 
 
+@browser_router.post("/projects/{project_id}/browser/discover-forms")
+def api_discover_forms(
+    project_id: str,
+    body: DiscoverFormsRequest,
+    request: Request,
+    session: Session = Depends(get_db),
+    settings: Settings = Depends(get_settings),
+) -> dict[str, Any]:
+    _env_gate(settings)
+    data = discover_project_forms(
+        session,
+        settings,
+        project_id,
+        environment_id=body.environment_id,
+        url=body.url,
+        reuse_auth_state=body.reuse_auth_state,
+    )
+    return _env(data, request)
+
+
 @browser_router.get("/projects/{project_id}/workflows")
 def api_list_workflows(
     project_id: str,
@@ -440,12 +472,53 @@ def api_list_workflows(
         .scalars()
         .all()
     )
+    req_display = {
+        r.id: r.display_id
+        for r in session.execute(select(Requirement).where(Requirement.project_id == project_id))
+        .scalars()
+        .all()
+    }
+    case_display = {
+        c.id: c.display_id
+        for c in session.execute(select(TestCase).where(TestCase.project_id == project_id))
+        .scalars()
+        .all()
+    }
     items = []
     for wf in wfs:
         rev = (
             session.get(WorkflowRevision, wf.current_revision_id)
             if wf.current_revision_id
             else None
+        )
+        rev_ids = list(
+            session.execute(
+                select(WorkflowRevision.id).where(WorkflowRevision.workflow_id == wf.id)
+            )
+            .scalars()
+            .all()
+        )
+        run_ids = (
+            list(
+                session.execute(
+                    select(WorkflowRun.id).where(WorkflowRun.workflow_revision_id.in_(rev_ids))
+                )
+                .scalars()
+                .all()
+            )
+            if rev_ids
+            else []
+        )
+        finding_count = (
+            len(
+                list(
+                    session.execute(select(Finding.id).where(Finding.run_id.in_(run_ids)))
+                    .scalars()
+                    .all()
+                )
+            )
+            if run_ids
+            else 0
         )
         items.append(
             {
@@ -456,6 +529,13 @@ def api_list_workflows(
                 "revision_no": rev.revision_no if rev else None,
                 "steps": rev.steps_json if rev else [],
                 "allow_mutations": rev.allow_mutations if rev else False,
+                "unresolved_questions": rev.unresolved_questions_json if rev else [],
+                "requirement_id": wf.requirement_id,
+                "requirement_display_id": req_display.get(wf.requirement_id or ""),
+                "case_id": wf.case_id,
+                "case_display_id": case_display.get(wf.case_id or ""),
+                "run_count": len(run_ids),
+                "finding_count": finding_count,
             }
         )
     return _env(items, request)
@@ -476,6 +556,7 @@ def api_create_workflow(
         title=body.title,
         plan_dict=body.plan,
         case_id=body.case_id,
+        requirement_id=body.requirement_id,
         unresolved_questions=body.unresolved_questions,
     )
     return _env(
@@ -486,6 +567,8 @@ def api_create_workflow(
             "version": wf.version,
             "revision_no": rev.revision_no,
             "steps": rev.steps_json,
+            "requirement_id": wf.requirement_id,
+            "case_id": wf.case_id,
         },
         request,
     )
@@ -508,6 +591,8 @@ def api_revise_workflow(
         expected_version=body.expected_version,
         title=body.title,
         plan_dict=body.plan,
+        case_id=body.case_id,
+        requirement_id=body.requirement_id,
         unresolved_questions=body.unresolved_questions,
     )
     return _env(
@@ -516,6 +601,8 @@ def api_revise_workflow(
             "display_id": wf.display_id,
             "version": wf.version,
             "revision_no": rev.revision_no,
+            "requirement_id": wf.requirement_id,
+            "case_id": wf.case_id,
         },
         request,
     )

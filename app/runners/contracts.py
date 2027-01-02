@@ -265,7 +265,11 @@ def export_playwright_python(plan: ActionPlan, *, base_url_placeholder: str = "<
         "        browser = p.chromium.launch(headless=False)",
         "        context = browser.new_context()",
         "        page = context.new_page()",
-        *(["        vars_store: dict[str, str] = {}"] if any(s.action == "extract_text" for s in plan.steps) else []),
+        *(
+            ["        vars_store: dict[str, str] = {}"]
+            if any(s.action == "extract_text" for s in plan.steps)
+            else []
+        ),
     ]
     for step in plan.steps:
         if step.action == "navigate":

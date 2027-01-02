@@ -99,7 +99,8 @@ def _start_p0_fixture() -> tuple[str, _P0FixtureState, Any]:
                 return
             if parsed.path == "/items":
                 rows = "".join(
-                    f"<li><span class='ref'>{o['ref']}</span> {o['name']}</li>" for o in state.orders
+                    f"<li><span class='ref'>{o['ref']}</span> {o['name']}</li>"
+                    for o in state.orders
                 )
                 self._send_html(
                     f"""<!doctype html><html lang="en"><head><title>Items</title></head><body>
@@ -119,7 +120,10 @@ def _start_p0_fixture() -> tuple[str, _P0FixtureState, Any]:
                 q = (parse_qs(parsed.query).get("q") or [""])[0]
                 match_html = (
                     f"<p id='search-result'>Found: {q}</p>"
-                    if any(q.lower() in o["ref"].lower() or q.lower() in o["name"].lower() for o in state.orders)
+                    if any(
+                        q.lower() in o["ref"].lower() or q.lower() in o["name"].lower()
+                        for o in state.orders
+                    )
                     else "<p id='search-result'>No matches found</p>"
                 )
                 self._send_html(
@@ -136,7 +140,9 @@ def _start_p0_fixture() -> tuple[str, _P0FixtureState, Any]:
                 )
                 return
             if parsed.path == "/broken-404":
-                self._send_html("<html><body><div id='err'>Not Found</div></body></html>", status=404)
+                self._send_html(
+                    "<html><body><div id='err'>Not Found</div></body></html>", status=404
+                )
                 return
             if parsed.path == "/missing.png":
                 self.send_response(404)
@@ -183,7 +189,11 @@ def test_action_plan_v2_validation_and_export() -> None:
                 {"action": "navigate", "path": "/items"},
                 {"action": "clear", "locator": {"by": "label", "value": "Search"}},
                 {"action": "fill", "locator": {"by": "label", "value": "Search"}, "value": "abc"},
-                {"action": "press", "locator": {"by": "label", "value": "Search"}, "value": "Enter"},
+                {
+                    "action": "press",
+                    "locator": {"by": "label", "value": "Search"},
+                    "value": "Enter",
+                },
                 {"action": "reload"},
                 {
                     "action": "extract_text",
@@ -224,7 +234,11 @@ def test_action_plan_v2_validation_and_export() -> None:
     "bad_step",
     [
         {"action": "press", "value": "Control+Shift+I"},
-        {"action": "extract_text", "locator": {"by": "css", "value": "#a"}, "var_name": "api_token"},
+        {
+            "action": "extract_text",
+            "locator": {"by": "css", "value": "#a"},
+            "var_name": "api_token",
+        },
         {"action": "extract_text", "locator": {"by": "css", "value": "#a"}, "var_name": "password"},
         {"action": "extract_text", "locator": {"by": "css", "value": "#a"}, "var_name": "1bad"},
         {
@@ -267,7 +281,10 @@ def test_p0_actions_e2e_extraction_network_and_negative_assertions() -> None:
                         "locator": {"by": "label", "value": "Item name"},
                         "value": "Widget Alpha",
                     },
-                    {"action": "click", "locator": {"by": "role", "role": "button", "value": "Create Item"}},
+                    {
+                        "action": "click",
+                        "locator": {"by": "role", "role": "button", "value": "Create Item"},
+                    },
                     {
                         "action": "assert_network_status",
                         "http_method": "POST",
@@ -297,7 +314,11 @@ def test_p0_actions_e2e_extraction_network_and_negative_assertions() -> None:
                         "locator": {"by": "label", "value": "Search"},
                         "value": "{{vars.order_ref}}",
                     },
-                    {"action": "press", "locator": {"by": "label", "value": "Search"}, "value": "Enter"},
+                    {
+                        "action": "press",
+                        "locator": {"by": "label", "value": "Search"},
+                        "value": "Enter",
+                    },
                     {
                         "action": "assert_text",
                         "locator": {"by": "css", "value": "#search-result"},

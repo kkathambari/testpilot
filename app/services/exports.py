@@ -20,6 +20,7 @@ from app.db.models import (
     Requirement,
     RequirementRevision,
     TestCase,
+    Workflow,
 )
 from app.db.repositories import get_project_or_404, record_audit_event
 from app.domain.enums import CaseLifecycle, ValidationError
@@ -77,6 +78,8 @@ BUG_COLUMNS = [
     "Status",
     "Reproducibility",
     "Linked Case",
+    "Linked Workflow",
+    "Linked Requirement",
     "Evidence IDs",
     "Created At",
     "Updated At",
@@ -235,10 +238,29 @@ def _collect_bug_rows(
         .scalars()
         .all()
     }
+    reqs = {
+        r.id: r.display_id
+        for r in session.execute(select(Requirement).where(Requirement.project_id == project.id))
+        .scalars()
+        .all()
+    }
+    wf_by_case: dict[str, tuple[str, str]] = {}
+    for wf in (
+        session.execute(
+            select(Workflow).where(
+                Workflow.project_id == project.id, Workflow.archived_at.is_(None)
+            )
+        )
+        .scalars()
+        .all()
+    ):
+        if wf.case_id:
+            wf_by_case[wf.case_id] = (wf.display_id, reqs.get(wf.requirement_id or "", ""))
 
     rows: list[list[Any]] = []
     for bug in bugs:
         steps_text = "\n".join(f"{i}. {s}" for i, s in enumerate(bug.steps_json, start=1))
+        linked_wf, linked_req = wf_by_case.get(bug.related_case_id or "", ("", ""))
         rows.append(
             [
                 bug.display_id,
@@ -256,6 +278,8 @@ def _collect_bug_rows(
                 bug.status,
                 bug.reproducibility,
                 cases.get(bug.related_case_id or "", ""),
+                linked_wf,
+                linked_req,
                 "",
                 format_local(bug.created_at, project.timezone),
                 format_local(bug.updated_at, project.timezone),

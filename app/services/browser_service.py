@@ -17,6 +17,8 @@ from app.db.models import (
     Environment,
     Finding,
     Observation,
+    Requirement,
+    TestCase,
     Workflow,
     WorkflowApproval,
     WorkflowRevision,
@@ -706,6 +708,60 @@ def capture_session_checkpoint(
     }
 
 
+def _emergency_cleanup() -> None:
+    session_manager.stop_all()
+    auth_state_store.clear_all()
+
+
+def discover_project_forms(
+    session: Session,
+    settings: Settings,
+    project_id: str,
+    *,
+    environment_id: str,
+    url: str,
+    reuse_auth_state: bool = False,
+) -> dict[str, Any]:
+    """Read-only structured form discovery & reviewable draft workflow suggestions."""
+    from app.runners.form_discovery import discover_forms_on_page
+
+    get_project_or_404(session, project_id)
+    env = get_scoped_or_404(session, Environment, project_id, environment_id, "Environment")
+    origin = validate_browser_environment(env.kind, env.base_url, env.allowed_paths_json or None)
+    allowed_origins = list({origin, *[extract_origin(o) for o in (env.allowed_origins_json or [])]})
+    allowed_paths = list(env.allowed_paths_json) if env.allowed_paths_json else None
+    if not is_url_in_scope(url, allowed_origins=allowed_origins, allowed_paths=allowed_paths):
+        raise PolicyDeniedError(
+            "Discovery URL is outside the approved environment scope.",
+            code="out_of_scope_url",
+        )
+    warn_pct, susp_pct, shut_pct = settings.effective_memory_thresholds()
+    enforce_memory_safeguard(
+        enabled=settings.memory_safeguards_enabled,
+        warn_pct=warn_pct,
+        suspend_pct=susp_pct,
+        shutdown_pct=shut_pct,
+        enforce_emergency_cleanup=(
+            settings.environment_mode == "production" or settings.emergency_cleanup_enabled
+        ),
+        on_shutdown=_emergency_cleanup,
+    )
+    saved_state = (
+        auth_state_store.get(project_id, env.id, env_kind=env.kind) if reuse_auth_state else None
+    )
+    try:
+        return discover_forms_on_page(
+            url=url,
+            allowed_origins=allowed_origins,
+            allowed_paths=allowed_paths,
+            storage_state=saved_state,
+            timeout_ms=settings.run_step_timeout_seconds * 1000,
+            headless=True,
+        )
+    except ValueError as exc:
+        raise PolicyDeniedError(str(exc), code="out_of_scope_url") from exc
+
+
 def create_workflow(
     session: Session,
     project_id: str,
@@ -713,9 +769,14 @@ def create_workflow(
     title: str,
     plan_dict: dict[str, Any],
     case_id: str | None = None,
+    requirement_id: str | None = None,
     unresolved_questions: list[str] | None = None,
 ) -> tuple[Workflow, WorkflowRevision]:
     get_project_or_404(session, project_id)
+    if case_id:
+        get_scoped_or_404(session, TestCase, project_id, case_id, "Test case")
+    if requirement_id:
+        get_scoped_or_404(session, Requirement, project_id, requirement_id, "Requirement")
     try:
         plan = ActionPlan.model_validate({**plan_dict, "name": plan_dict.get("name") or title})
     except PydanticValidationError as exc:
@@ -732,6 +793,7 @@ def create_workflow(
         display_id=display_id,
         title=title.strip() or plan.name,
         case_id=case_id,
+        requirement_id=requirement_id,
         version=1,
     )
     session.add(wf)
@@ -765,6 +827,8 @@ def revise_workflow(
     expected_version: int,
     title: str | None = None,
     plan_dict: dict[str, Any],
+    case_id: str | None = None,
+    requirement_id: str | None = None,
     unresolved_questions: list[str] | None = None,
 ) -> tuple[Workflow, WorkflowRevision]:
     wf = get_scoped_or_404(session, Workflow, project_id, workflow_id, "Workflow")
@@ -772,6 +836,14 @@ def revise_workflow(
         raise ConflictError(
             f"Workflow version conflict (expected {expected_version}, current {wf.version})."
         )
+    if case_id is not None:
+        if case_id:
+            get_scoped_or_404(session, TestCase, project_id, case_id, "Test case")
+        wf.case_id = case_id or None
+    if requirement_id is not None:
+        if requirement_id:
+            get_scoped_or_404(session, Requirement, project_id, requirement_id, "Requirement")
+        wf.requirement_id = requirement_id or None
     try:
         plan = ActionPlan.model_validate({**plan_dict, "name": plan_dict.get("name") or wf.title})
     except PydanticValidationError as exc:
