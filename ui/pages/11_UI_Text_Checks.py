@@ -111,20 +111,28 @@ with tab_scan:
     if scan_data:
         for s in scan_data.get("scans", []):
             with st.expander(f"Viewport {s['viewport']} — {s['route']}", expanded=True):
-                c1, c2, c3 = st.columns(3)
+                c1, c2, c3, c4 = st.columns(4)
                 c1.metric("Text Candidates", len(s.get("text_findings", [])))
                 c2.metric("Layout Candidates", len(s.get("layout_findings", [])))
-                c3.metric("Observation ID", s["observation_id"][:8])
+                c3.metric("A11y Findings", len(s.get("a11y_findings", [])))
+                c4.metric("Observation ID", s["observation_id"][:8])
                 if s.get("text_findings"):
                     st.markdown("**Rendered Text Anomalies (Candidate — Review Required)**")
                     st.dataframe(s["text_findings"], use_container_width=True)
                 if s.get("layout_findings"):
-                    st.markdown("**DOM Layout / Accessibility Candidates**")
+                    st.markdown("**DOM Layout / Responsive Candidates**")
                     st.dataframe(s["layout_findings"], use_container_width=True)
+                if s.get("a11y_findings"):
+                    st.markdown("**Accessibility Structural Checks**")
+                    st.dataframe(s["a11y_findings"], use_container_width=True)
+                if s.get("a11y_disclaimer"):
+                    st.caption(s["a11y_disclaimer"])
                 if s.get("screenshot_key"):
                     try:
                         img = client.download(f"/projects/{pid}/evidence/{s['screenshot_key']}")
-                        st.image(img, caption=f"{s['route']} ({s['viewport']})", use_container_width=True)
+                        st.image(
+                            img, caption=f"{s['route']} ({s['viewport']})", use_container_width=True
+                        )
                     except ApiClientError:
                         st.caption("Screenshot preview unavailable.")
 
@@ -144,9 +152,13 @@ with tab_visual:
                 f"{o['id'][:8]} · {o['viewport']} · {o['route']} ({o['source']})": o["id"]
                 for o in shot_obs
             }
-            chosen_obs = st.selectbox("Observation Screenshot to Approve", options=list(obs_map.keys()))
+            chosen_obs = st.selectbox(
+                "Observation Screenshot to Approve", options=list(obs_map.keys())
+            )
             build_lbl = st.text_input("Build Label", value="baseline")
-            tol = st.number_input("Tolerance (% changed pixels)", min_value=0.0, max_value=100.0, value=0.5)
+            tol = st.number_input(
+                "Tolerance (% changed pixels)", min_value=0.0, max_value=100.0, value=0.5
+            )
             masks_raw = st.text_input(
                 "Dynamic Region Masks JSON (optional)",
                 placeholder="[[0, 0, 200, 40]]",
@@ -215,8 +227,14 @@ with tab_visual:
             st.error(f"[{status_label}] {diff_data.get('reason')}")
         if diff_data.get("diff_screenshot_key"):
             try:
-                d_img = client.download(f"/projects/{pid}/evidence/{diff_data['diff_screenshot_key']}")
-                st.image(d_img, caption="Visual Diff Highlight (red = changed pixels)", use_container_width=True)
+                d_img = client.download(
+                    f"/projects/{pid}/evidence/{diff_data['diff_screenshot_key']}"
+                )
+                st.image(
+                    d_img,
+                    caption="Visual Diff Highlight (red = changed pixels)",
+                    use_container_width=True,
+                )
             except ApiClientError:
                 st.caption("Diff image unavailable.")
 

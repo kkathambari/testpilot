@@ -63,18 +63,31 @@ def evaluate_memory_status(
     warn_pct: int = 85,
     suspend_pct: int = 90,
     shutdown_pct: int = 95,
+    enforced: bool = True,
 ) -> tuple[MemoryStatus, str]:
     if used_pct >= shutdown_pct:
+        if enforced:
+            return (
+                "shutdown",
+                f"Host RAM at {used_pct}% (>= {shutdown_pct}% shutdown threshold). "
+                "Active browser session closed gracefully to protect system stability.",
+            )
         return (
             "shutdown",
             f"Host RAM at {used_pct}% (>= {shutdown_pct}% shutdown threshold). "
-            "Active browser session closed gracefully to protect system stability.",
+            "Monitoring-only mode: safeguards are disabled; active browser sessions were NOT automatically closed.",
         )
     if used_pct >= suspend_pct:
+        if enforced:
+            return (
+                "suspend",
+                f"Host RAM at {used_pct}% (>= {suspend_pct}% suspend threshold). "
+                "New scans suspended until memory drops below threshold.",
+            )
         return (
             "suspend",
             f"Host RAM at {used_pct}% (>= {suspend_pct}% suspend threshold). "
-            "New scans suspended until memory drops below threshold.",
+            "Monitoring-only mode: safeguards are disabled; new scans are NOT automatically suspended.",
         )
     if used_pct >= warn_pct:
         return (
@@ -85,7 +98,53 @@ def evaluate_memory_status(
     return "ok", f"Host RAM healthy ({used_pct}%)."
 
 
+def _read_linux_telemetry() -> dict[str, Any]:
+    """Read host RAM (/proc/meminfo) and Python RSS (/proc/self/status) on Linux/Docker."""
+    meminfo: dict[str, int] = {}
+    try:
+        with open("/proc/meminfo", encoding="utf-8") as fh:
+            for line in fh:
+                parts = line.split()
+                if len(parts) >= 2 and parts[1].isdigit():
+                    meminfo[parts[0].rstrip(":")] = int(parts[1])
+    except OSError:
+        return {
+            "total_gb": 0.0,
+            "used_gb": 0.0,
+            "avail_gb": 0.0,
+            "used_pct": 0,
+            "python_rss_mb": 0.0,
+            "chromium_rss_mb": 0.0,
+            "chromium_procs": 0,
+        }
+    total_kb = meminfo.get("MemTotal", 0)
+    avail_kb = meminfo.get("MemAvailable", meminfo.get("MemFree", 0))
+    used_kb = max(0, total_kb - avail_kb)
+    used_pct = int(round((used_kb / total_kb) * 100)) if total_kb > 0 else 0
+    py_mb = 0.0
+    try:
+        with open("/proc/self/status", encoding="utf-8") as fh:
+            for line in fh:
+                if line.startswith("VmRSS:"):
+                    kb = int(line.split()[1])
+                    py_mb = round(kb / 1024.0, 1)
+                    break
+    except (OSError, ValueError, IndexError):
+        py_mb = 0.0
+    return {
+        "total_gb": round(total_kb / (1024**2), 2),
+        "used_gb": round(used_kb / (1024**2), 2),
+        "avail_gb": round(avail_kb / (1024**2), 2),
+        "used_pct": used_pct,
+        "python_rss_mb": py_mb,
+        "chromium_rss_mb": 0.0,
+        "chromium_procs": 0,
+    }
+
+
 def _read_windows_telemetry() -> dict[str, Any]:
+    if sys.platform.startswith("linux"):
+        return _read_linux_telemetry()
     if sys.platform != "win32":
         return {
             "total_gb": 0.0,
@@ -138,16 +197,19 @@ def _read_windows_telemetry() -> dict[str, Any]:
             ("szExeFile", wt.WCHAR * 260),
         ]
 
-    k32 = ctypes.windll.kernel32
+    # Use private WinDLL instances + c_void_p so we NEVER mutate the global
+    # ctypes.windll.kernel32 / ctypes.windll.psapi singletons shared with callers.
+    k32 = ctypes.WinDLL("kernel32", use_last_error=True)
     k32.GetCurrentProcess.restype = wt.HANDLE
     k32.CreateToolhelp32Snapshot.restype = wt.HANDLE
     k32.OpenProcess.restype = wt.HANDLE
     k32.OpenProcess.argtypes = [wt.DWORD, wt.BOOL, wt.DWORD]
     k32.CloseHandle.argtypes = [wt.HANDLE]
-    k32.Process32FirstW.argtypes = [wt.HANDLE, ctypes.POINTER(_PE32)]
-    k32.Process32NextW.argtypes = [wt.HANDLE, ctypes.POINTER(_PE32)]
-    psapi = ctypes.windll.psapi
-    psapi.GetProcessMemoryInfo.argtypes = [wt.HANDLE, ctypes.POINTER(_PMC), wt.DWORD]
+    k32.GlobalMemoryStatusEx.argtypes = [ctypes.c_void_p]
+    k32.Process32FirstW.argtypes = [wt.HANDLE, ctypes.c_void_p]
+    k32.Process32NextW.argtypes = [wt.HANDLE, ctypes.c_void_p]
+    psapi = ctypes.WinDLL("psapi", use_last_error=True)
+    psapi.GetProcessMemoryInfo.argtypes = [wt.HANDLE, ctypes.c_void_p, wt.DWORD]
     psapi.GetProcessMemoryInfo.restype = wt.BOOL
 
     m = _MEMSTAT()
@@ -172,7 +234,9 @@ def _read_windows_telemetry() -> dict[str, Any]:
             pe.dwSize = ctypes.sizeof(pe)
             has = k32.Process32FirstW(snap, ctypes.byref(pe))
             while has:
-                procs.append((int(pe.th32ProcessID), int(pe.th32ParentProcessID), pe.szExeFile.lower()))
+                procs.append(
+                    (int(pe.th32ProcessID), int(pe.th32ParentProcessID), pe.szExeFile.lower())
+                )
                 has = k32.Process32NextW(snap, ctypes.byref(pe))
         finally:
             k32.CloseHandle(snap)
@@ -189,7 +253,9 @@ def _read_windows_telemetry() -> dict[str, Any]:
                 continue
             seen.add(cur)
             if "chrom" in names.get(cur, "") or "headless" in names.get(cur, ""):
-                h = k32.OpenProcess(_PROCESS_QUERY_LIMITED_INFORMATION | _PROCESS_VM_READ, False, cur)
+                h = k32.OpenProcess(
+                    _PROCESS_QUERY_LIMITED_INFORMATION | _PROCESS_VM_READ, False, cur
+                )
                 if h:
                     try:
                         c_pmc = _PMC()
@@ -217,12 +283,17 @@ def get_memory_snapshot(
     warn_pct: int = 85,
     suspend_pct: int = 90,
     shutdown_pct: int = 95,
+    enforced: bool = True,
     telemetry_override: dict[str, Any] | None = None,
 ) -> MemorySnapshot:
     raw = dict(telemetry_override) if telemetry_override is not None else _read_windows_telemetry()
     used_pct = int(raw.get("used_pct", 0))
     status, message = evaluate_memory_status(
-        used_pct, warn_pct=warn_pct, suspend_pct=suspend_pct, shutdown_pct=shutdown_pct
+        used_pct,
+        warn_pct=warn_pct,
+        suspend_pct=suspend_pct,
+        shutdown_pct=shutdown_pct,
+        enforced=enforced,
     )
     return MemorySnapshot(
         total_gb=float(raw.get("total_gb", 0.0)),
@@ -262,6 +333,7 @@ def enforce_memory_safeguard(
         warn_pct=warn_pct,
         suspend_pct=suspend_pct,
         shutdown_pct=shutdown_pct,
+        enforced=enabled or enforce_emergency_cleanup,
         telemetry_override=telemetry_override,
     )
     if snap.status == "shutdown" and (enabled or enforce_emergency_cleanup):

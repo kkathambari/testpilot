@@ -1,0 +1,150 @@
+{
+  "cold_import_ms": {
+    "runs": [
+      3003.63,
+      3091.57,
+      3572.42,
+      2853.37,
+      3354.07
+    ],
+    "min": 2853.37,
+    "median": 3091.57,
+    "max": 3572.42
+  },
+  "app_main_importtime_cum_ms": 5547.8,
+  "eager_loaded_optional_deps": {
+    "openpyxl": false,
+    "pypdf": false,
+    "docx": false
+  },
+  "fastapi_startup_ms": {
+    "runs": [
+      182.11,
+      208.37,
+      297.1,
+      233.99,
+      283.45
+    ],
+    "min": 182.11,
+    "median": 233.99,
+    "max": 297.1
+  },
+  "python_rss_after_import_mb": {
+    "runs": [
+      86.0,
+      86.2,
+      86.1,
+      85.9,
+      85.9
+    ],
+    "min": 85.9,
+    "median": 86.0,
+    "max": 86.2
+  },
+  "det_holdout_5req_ms": {
+    "runs": [
+      0.84,
+      0.92,
+      0.66,
+      0.8,
+      0.75
+    ],
+    "min": 0.66,
+    "median": 0.8,
+    "max": 0.92
+  },
+  "top_15_self_import_ms": [
+    {
+      "module": "sqlalchemy.util.compat",
+      "self_ms": 278.75,
+      "cumulative_ms": 296.54
+    },
+    {
+      "module": "app.main",
+      "self_ms": 153.13,
+      "cumulative_ms": 5547.8
+    },
+    {
+      "module": "app.api.browser_routes",
+      "self_ms": 131.39,
+      "cumulative_ms": 142.76
+    },
+    {
+      "module": "fastapi.openapi.models",
+      "self_ms": 126.74,
+      "cumulative_ms": 370.22
+    },
+    {
+      "module": "app.api.api_lab_routes",
+      "self_ms": 126.14,
+      "cumulative_ms": 137.28
+    },
+    {
+      "module": "app.db.models.qa",
+      "self_ms": 79.61,
+      "cumulative_ms": 79.61
+    },
+    {
+      "module": "rich.padding",
+      "self_ms": 72.13,
+      "cumulative_ms": 72.13
+    },
+    {
+      "module": "app.api.reporting_routes",
+      "self_ms": 67.85,
+      "cumulative_ms": 67.85
+    },
+    {
+      "module": "PIL.ImageMode",
+      "self_ms": 67.08,
+      "cumulative_ms": 67.08
+    },
+    {
+      "module": "rich.table",
+      "self_ms": 63.83,
+      "cumulative_ms": 167.9
+    },
+    {
+      "module": "PIL.TiffTags",
+      "self_ms": 59.38,
+      "cumulative_ms": 59.38
+    },
+    {
+      "module": "app.api.routes.qa",
+      "self_ms": 53.81,
+      "cumulative_ms": 60.22
+    },
+    {
+      "module": "fastapi.exceptions",
+      "self_ms": 49.57,
+      "cumulative_ms": 445.51
+    },
+    {
+      "module": "app.api.routes.ai_jobs",
+      "self_ms": 48.8,
+      "cumulative_ms": 168.32
+    },
+    {
+      "module": "app.inspections.taxonomy",
+      "self_ms": 48.26,
+      "cumulative_ms": 48.26
+    }
+  ],
+  "host_ram": {
+    "total_gb": 7.65,
+    "used_gb": 7.04,
+    "avail_gb": 0.61,
+    "used_pct": 92,
+    "python_rss_mb": 12.7,
+    "chromium_rss_mb": 0.0,
+    "chromium_procs": 0,
+    "status": "suspend",
+    "thresholds": {
+      "warn_pct": 85,
+      "suspend_pct": 90,
+      "shutdown_pct": 95
+    },
+    "message": "Host RAM at 92% (>= 90% suspend threshold). New scans suspended until memory drops below threshold."
+  },
+  "ollama_live_reachable": false
+}

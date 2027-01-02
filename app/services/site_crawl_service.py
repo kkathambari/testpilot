@@ -16,6 +16,12 @@ from app.db.repositories import (
 )
 from app.domain.enums import PolicyDeniedError, ValidationError
 from app.evidence.storage import write_bytes_atomic
+from app.inspections.accessibility import AUTOMATED_A11Y_DISCLAIMER, run_a11y_rules
+from app.inspections.taxonomy import (
+    classify_rule_to_category,
+    normalize_confidence,
+    normalize_severity,
+)
 from app.inspections.text_rules import run_text_rules
 from app.inspections.ui_rules import run_layout_rules
 from app.policy.memory import enforce_memory_safeguard
@@ -68,6 +74,11 @@ def run_supervised_site_crawl(
     login_session_closed = False
     if session_id:
         bs = get_scoped_or_404(session, BrowserSession, project_id, session_id, "Browser session")
+        if bs.environment_id != env.id:
+            raise PolicyDeniedError(
+                "Browser session belongs to a different environment and cannot be reused here.",
+                code="cross_environment_session_denied",
+            )
         live = session_manager.get(bs.id, project_id)
         if live is not None:
             if not start_url and live.current_url:
@@ -94,7 +105,9 @@ def run_supervised_site_crawl(
             session.commit()
             login_session_closed = True
 
-    if not is_url_in_scope(target_start, allowed_origins=allowed_origins, allowed_paths=allowed_paths):
+    if not is_url_in_scope(
+        target_start, allowed_origins=allowed_origins, allowed_paths=allowed_paths
+    ):
         raise PolicyDeniedError(
             "Crawl start URL is outside the approved environment scope.",
             code="out_of_scope_url",
@@ -171,7 +184,16 @@ def run_supervised_site_crawl(
         layout_cands = [
             lc
             for lc in run_layout_rules(page_data.get("layout") or {}, route=route)
-            if not _is_suppressed_by_exceptions(db_exceptions, lc.rule_id, f"{lc.title} {lc.actual}")
+            if not _is_suppressed_by_exceptions(
+                db_exceptions, lc.rule_id, f"{lc.title} {lc.actual}"
+            )
+        ]
+        a11y_cands = [
+            ac
+            for ac in run_a11y_rules(page_data.get("a11y") or {}, route=route)
+            if not _is_suppressed_by_exceptions(
+                db_exceptions, ac.rule_id, f"{ac.title} {ac.actual}"
+            )
         ]
         err_events = [
             ev
@@ -191,6 +213,8 @@ def run_supervised_site_crawl(
                 "status_code": page_data.get("status_code"),
                 "text_findings_count": len(text_cands),
                 "layout_findings_count": len(layout_cands),
+                "a11y_findings_count": len(a11y_cands),
+                "a11y_disclaimer": AUTOMATED_A11Y_DISCLAIMER,
                 "events_count": len(page_data.get("events") or []),
                 "masked_elements_count": page_data.get("masked_elements_count", 0),
                 "error": page_data.get("error", ""),
@@ -252,6 +276,30 @@ def run_supervised_site_crawl(
             else:
                 p_dedup += 1
 
+        for ac in a11y_cands:
+            _, is_new = _upsert_finding(
+                session,
+                project_id,
+                fingerprint=ac.fingerprint,
+                observation_id=obs.id,
+                rule_id=ac.rule_id,
+                category=classify_rule_to_category(ac.rule_id).value,
+                title=ac.title,
+                actual=ac.actual,
+                expected=ac.expected_hint,
+                expected_source="structural_a11y_check",
+                suspected_severity=normalize_severity(ac.severity).value,
+                confidence_label=normalize_confidence(ac.confidence).value,
+                evidence_key=shot_key,
+                rationale=ac.rationale,
+                element_selector=ac.selector,
+                repro_steps=ac.repro_steps,
+            )
+            if is_new:
+                p_created += 1
+            else:
+                p_dedup += 1
+
         for ev in err_events:
             fp = hashlib.sha256(
                 f"crawl.{ev.get('kind')}|{route}|{str(ev.get('message', ''))[:80]}".encode()
@@ -271,7 +319,10 @@ def run_supervised_site_crawl(
                 confidence_label="observed",
                 evidence_key=shot_key,
                 rationale="Runtime browser error captured automatically during read-only crawl.",
-                repro_steps=[f"Open '{route}' while authenticated.", "Observe browser console/network log."],
+                repro_steps=[
+                    f"Open '{route}' while authenticated.",
+                    "Observe browser console/network log.",
+                ],
             )
             if is_new:
                 p_created += 1
@@ -287,6 +338,7 @@ def run_supervised_site_crawl(
                 "title": page_data.get("title", ""),
                 "text_findings": len(text_cands),
                 "layout_findings": len(layout_cands),
+                "a11y_findings": len(a11y_cands),
                 "error_events": len(err_events),
                 "findings_created": p_created,
                 "screenshot_key": shot_key,
@@ -317,5 +369,6 @@ def run_supervised_site_crawl(
         "total_findings_created": total_created,
         "total_findings_deduplicated": total_dedup,
         "stopped_reason": crawl_res["stopped_reason"],
+        "a11y_disclaimer": AUTOMATED_A11Y_DISCLAIMER,
         "login_session_closed": login_session_closed,
     }

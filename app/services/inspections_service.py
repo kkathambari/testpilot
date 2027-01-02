@@ -28,7 +28,13 @@ from app.db.repositories import (
 )
 from app.domain.enums import NotFoundError, PolicyDeniedError, ValidationError
 from app.evidence.storage import read_bytes_safe, write_bytes_atomic
+from app.inspections.accessibility import AUTOMATED_A11Y_DISCLAIMER, run_a11y_rules
 from app.inspections.input_cases import generate_field_matrix, serialize_field_matrix
+from app.inspections.taxonomy import (
+    classify_rule_to_category,
+    normalize_confidence,
+    normalize_severity,
+)
 from app.inspections.text_rules import run_text_rules
 from app.inspections.ui_rules import run_layout_rules
 from app.inspections.visual_diff import compare_screenshots
@@ -180,9 +186,7 @@ def _validate_scope(
 ) -> tuple[Environment, list[str], list[str] | None]:
     env = get_scoped_or_404(session, Environment, project_id, environment_id, "Environment")
     origin = validate_browser_environment(env.kind, env.base_url, env.allowed_paths_json or None)
-    allowed_origins = list(
-        {origin, *[extract_origin(o) for o in (env.allowed_origins_json or [])]}
-    )
+    allowed_origins = list({origin, *[extract_origin(o) for o in (env.allowed_origins_json or [])]})
     allowed_paths = list(env.allowed_paths_json) if env.allowed_paths_json else None
     if not is_url_in_scope(url, allowed_origins=allowed_origins, allowed_paths=allowed_paths):
         raise PolicyDeniedError(
@@ -265,6 +269,7 @@ def run_project_ui_scan(
         )
         text_items = item.get("text_items") or []
         layout_data = item.get("layout") or {}
+        a11y_data = item.get("a11y") or {}
 
         text_cands = [
             tc
@@ -280,7 +285,16 @@ def run_project_ui_scan(
         layout_cands = [
             lc
             for lc in run_layout_rules(layout_data, route=route)
-            if not _is_suppressed_by_exceptions(db_exceptions, lc.rule_id, f"{lc.title} {lc.actual}")
+            if not _is_suppressed_by_exceptions(
+                db_exceptions, lc.rule_id, f"{lc.title} {lc.actual}"
+            )
+        ]
+        a11y_cands = [
+            ac
+            for ac in run_a11y_rules(a11y_data, route=route)
+            if not _is_suppressed_by_exceptions(
+                db_exceptions, ac.rule_id, f"{ac.title} {ac.actual}"
+            )
         ]
 
         obs = Observation(
@@ -294,6 +308,8 @@ def run_project_ui_scan(
                 "layout": layout_data,
                 "text_findings_count": len(text_cands),
                 "layout_findings_count": len(layout_cands),
+                "a11y_findings_count": len(a11y_cands),
+                "a11y_disclaimer": AUTOMATED_A11Y_DISCLAIMER,
             },
             viewport=viewport,
             screenshot_key=shot_key,
@@ -357,6 +373,32 @@ def run_project_ui_scan(
                 dedup_ids.append(fnd.display_id)
                 total_dedup += 1
 
+        for ac in a11y_cands:
+            fnd, is_new = _upsert_finding(
+                session,
+                project_id,
+                fingerprint=ac.fingerprint,
+                observation_id=obs.id,
+                rule_id=ac.rule_id,
+                category=classify_rule_to_category(ac.rule_id).value,
+                title=ac.title,
+                actual=ac.actual,
+                expected=ac.expected_hint,
+                expected_source="structural_a11y_check",
+                suspected_severity=normalize_severity(ac.severity).value,
+                confidence_label=normalize_confidence(ac.confidence).value,
+                evidence_key=shot_key,
+                rationale=ac.rationale,
+                element_selector=ac.selector,
+                repro_steps=ac.repro_steps,
+            )
+            if is_new:
+                created_ids.append(fnd.display_id)
+                total_created += 1
+            else:
+                dedup_ids.append(fnd.display_id)
+                total_dedup += 1
+
         scans_out.append(
             {
                 "observation_id": obs.id,
@@ -365,35 +407,53 @@ def run_project_ui_scan(
                 "title": item.get("title", ""),
                 "screenshot_key": shot_key,
                 "screenshot_sha256": shot_sha,
+                "a11y_disclaimer": AUTOMATED_A11Y_DISCLAIMER,
                 "text_findings": [
                     {
                         "rule_id": c.rule_id,
+                        "defect_category": classify_rule_to_category(c.rule_id).value,
                         "title": c.title,
                         "excerpt": c.excerpt,
                         "location": c.location,
                         "element_selector": c.element_selector,
                         "rationale": c.rationale,
                         "expected": c.expected_hint,
-                        "confidence": c.confidence,
+                        "confidence": normalize_confidence(c.confidence).value,
                         "fingerprint": c.fingerprint,
-                        "suspected_severity": c.suspected_severity,
+                        "suspected_severity": normalize_severity(c.suspected_severity).value,
                     }
                     for c in text_cands
                 ],
                 "layout_findings": [
                     {
                         "rule_id": c.rule_id,
+                        "defect_category": classify_rule_to_category(c.rule_id).value,
                         "title": c.title,
                         "actual": c.actual,
                         "viewport": c.viewport,
                         "element_selector": c.element_selector,
                         "rationale": c.rationale,
                         "expected": c.expected_hint,
-                        "confidence": c.confidence,
+                        "confidence": normalize_confidence(c.confidence).value,
                         "fingerprint": c.fingerprint,
-                        "suspected_severity": c.suspected_severity,
+                        "suspected_severity": normalize_severity(c.suspected_severity).value,
                     }
                     for c in layout_cands
+                ],
+                "a11y_findings": [
+                    {
+                        "rule_id": c.rule_id,
+                        "defect_category": classify_rule_to_category(c.rule_id).value,
+                        "title": c.title,
+                        "actual": c.actual,
+                        "element_selector": c.selector,
+                        "rationale": c.rationale,
+                        "expected": c.expected_hint,
+                        "confidence": normalize_confidence(c.confidence).value,
+                        "fingerprint": c.fingerprint,
+                        "suspected_severity": normalize_severity(c.severity).value,
+                    }
+                    for c in a11y_cands
                 ],
                 "findings_created": created_ids,
                 "findings_deduplicated": dedup_ids,

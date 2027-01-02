@@ -1,10 +1,11 @@
-"""Safe bounded HTTPX API runner with strict scope, redirect & secret guards (SRS v2.0 P4-01..P4-04)."""
+"""Safe bounded HTTPX API runner with streaming byte cap, SSRF & secret guards (Phase 1.2/1.4/1.6)."""
 
 from __future__ import annotations
 
 import json
 import re
 import time
+import zlib
 from dataclasses import dataclass
 from typing import Any
 from urllib.parse import urlencode, urljoin
@@ -12,17 +13,18 @@ from urllib.parse import urlencode, urljoin
 import httpx
 
 from app.inspections.api_assertions import evaluate_assertions
+from app.policy.redaction import redact_headers, redact_text, redact_url_query
+from app.policy.ssrf import has_path_traversal
 from app.runners.policy_adapter import extract_origin, is_url_in_scope
 
 READ_ONLY_METHODS = frozenset({"GET", "HEAD"})
 MUTATING_METHODS = frozenset({"POST", "PUT", "PATCH", "DELETE"})
 ALL_ALLOWED_METHODS = READ_ONLY_METHODS | MUTATING_METHODS
-MAX_RESPONSE_BYTES = 256 * 1024  # 256 KB body read cap
+MAX_RESPONSE_BYTES = 256 * 1024  # 256 KB streaming read cap
+MAX_REQUEST_BODY_BYTES = 1024 * 1024  # 1 MB request body cap
+MAX_HEADER_COUNT = 50
 MAX_EXCERPT_CHARS = 2000
 
-_SENSITIVE_HEADER_KEYS = frozenset(
-    {"authorization", "cookie", "set-cookie", "x-api-key", "proxy-authorization", "x-auth-token"}
-)
 _VAR_RE = re.compile(r"\{\{([A-Za-z0-9_.-]+)\}\}")
 
 
@@ -37,7 +39,7 @@ class ApiExecutionResult:
     sanitized_headers: dict[str, str]
     sanitized_body_excerpt: str
     assertion_results: list[dict[str, Any]]
-    outcome: str  # "pass" | "fail" | "blocked" | "observed"
+    outcome: str  # "pass" | "fail" | "blocked" | "error" | "observed"
     error_category: str
     error_message: str
 
@@ -46,27 +48,11 @@ def _validate_relative_path(path: str) -> str:
     p = path.strip()
     if not p.startswith("/") or p.startswith("//"):
         raise ValueError("API request path must be a relative path starting with a single '/'.")
-    if "\r" in p or "\n" in p or "://" in p or ".." in p:
-        raise ValueError("API request path contains disallowed traversal, scheme, or control characters.")
+    if "\r" in p or "\n" in p or "://" in p or "\\" in p or has_path_traversal(p):
+        raise ValueError(
+            "API request path contains disallowed traversal, scheme, or control characters."
+        )
     return p
-
-
-def _redact_text(text: str, secret_values: list[str]) -> str:
-    out = text
-    for val in secret_values:
-        if val and len(val) >= 4:
-            out = out.replace(val, "[REDACTED_SECRET]")
-    return out
-
-
-def _sanitize_headers(headers: httpx.Headers, secret_values: list[str]) -> dict[str, str]:
-    clean: dict[str, str] = {}
-    for k, v in headers.items():
-        if k.lower() in _SENSITIVE_HEADER_KEYS:
-            clean[k] = "[REDACTED]"
-        else:
-            clean[k] = _redact_text(str(v)[:200], secret_values)
-    return clean
 
 
 def _resolve_template(text: str, variables: dict[str, str]) -> str:
@@ -95,17 +81,38 @@ def execute_api_request(
     secrets: dict[str, str] | None = None,
     allow_mutations: bool = False,
     timeout_s: float = 15.0,
+    max_response_bytes: int = MAX_RESPONSE_BYTES,
 ) -> ApiExecutionResult:
-    """Execute one approved bounded HTTP request with zero auto-retry or unsafe redirect."""
+    """Execute one approved bounded HTTP request with streaming size cap & zero auto-retry."""
     norm_method = method.upper().strip()
     if norm_method not in ALL_ALLOWED_METHODS:
         return ApiExecutionResult(
-            norm_method, path, None, 0, "", 0, {}, "", [], "blocked", "method_denied",
+            norm_method,
+            path,
+            None,
+            0,
+            "",
+            0,
+            {},
+            "",
+            [],
+            "blocked",
+            "method_denied",
             f"HTTP method '{norm_method}' is not allowlisted.",
         )
     if norm_method in MUTATING_METHODS and not allow_mutations:
         return ApiExecutionResult(
-            norm_method, path, None, 0, "", 0, {}, "", [], "blocked", "mutation_denied",
+            norm_method,
+            path,
+            None,
+            0,
+            "",
+            0,
+            {},
+            "",
+            [],
+            "blocked",
+            "mutation_denied",
             f"Mutating method '{norm_method}' requires explicit mutation approval.",
         )
 
@@ -114,7 +121,17 @@ def execute_api_request(
     for ref in secret_refs or []:
         if not sec_map.get(ref):
             return ApiExecutionResult(
-                norm_method, path, None, 0, "", 0, {}, "", [], "blocked", "missing_secret",
+                norm_method,
+                path,
+                None,
+                0,
+                "",
+                0,
+                {},
+                "",
+                [],
+                "blocked",
+                "missing_secret",
                 f"Required secret reference '{ref}' was not supplied. Request blocked before network call.",
             )
 
@@ -129,100 +146,296 @@ def execute_api_request(
         }
     except ValueError as exc:
         return ApiExecutionResult(
-            norm_method, path, None, 0, "", 0, {}, "", [], "blocked", "invalid_request", str(exc)
+            norm_method,
+            redact_url_query(path),
+            None,
+            0,
+            "",
+            0,
+            {},
+            "",
+            [],
+            "blocked",
+            "invalid_request",
+            redact_text(str(exc), secret_values=secret_values),
         )
+
+    if len(resolved_headers) > MAX_HEADER_COUNT:
+        return ApiExecutionResult(
+            norm_method,
+            rel_path,
+            None,
+            0,
+            "",
+            0,
+            {},
+            "",
+            [],
+            "blocked",
+            "resource_limit",
+            f"Request header count exceeds cap of {MAX_HEADER_COUNT}.",
+        )
+
+    encoded_body: bytes | None = None
+    if body_json is not None and norm_method in MUTATING_METHODS:
+        encoded_body = json.dumps(body_json).encode("utf-8")
+        if len(encoded_body) > MAX_REQUEST_BODY_BYTES:
+            return ApiExecutionResult(
+                norm_method,
+                rel_path,
+                None,
+                0,
+                "",
+                0,
+                {},
+                "",
+                [],
+                "blocked",
+                "payload_too_large",
+                f"Request body exceeds {MAX_REQUEST_BODY_BYTES} byte safety cap.",
+            )
+        resolved_headers.setdefault("Content-Type", "application/json")
 
     # Inject Bearer or Basic auth from approved secret_refs ONLY at execution time
     for ref in secret_refs or []:
         low_ref = ref.lower()
-        if low_ref in {"auth_bearer", "bearer_token", "header_authorization"} and "Authorization" not in resolved_headers:
+        if (
+            low_ref in {"auth_bearer", "bearer_token", "header_authorization"}
+            and "Authorization" not in resolved_headers
+        ):
             tok = sec_map[ref]
-            resolved_headers["Authorization"] = tok if tok.lower().startswith("bearer ") else f"Bearer {tok}"
+            resolved_headers["Authorization"] = (
+                tok if tok.lower().startswith("bearer ") else f"Bearer {tok}"
+            )
         elif low_ref in {"auth_basic", "basic_auth"} and "Authorization" not in resolved_headers:
             tok = sec_map[ref]
-            resolved_headers["Authorization"] = tok if tok.lower().startswith("basic ") else f"Basic {tok}"
+            resolved_headers["Authorization"] = (
+                tok if tok.lower().startswith("basic ") else f"Basic {tok}"
+            )
 
     full_url = f"{base_origin.rstrip('/')}{rel_path}"
     if resolved_query:
         full_url = f"{full_url}?{urlencode(resolved_query)}"
 
-    # Confirm final URL origin/path matches allowlist BEFORE opening socket
-    if extract_origin(full_url) != extract_origin(base_origin) or not is_url_in_scope(
+    resolved_headers.setdefault("Accept-Encoding", "identity")
+    # Confirm final URL origin/path/SSRF safety BEFORE opening socket
+    try:
+        origin_match = extract_origin(full_url) == extract_origin(base_origin)
+    except Exception:
+        origin_match = False
+    if not origin_match or not is_url_in_scope(
         full_url, allowed_origins=allowed_origins, allowed_paths=allowed_paths
     ):
         return ApiExecutionResult(
-            norm_method, rel_path, None, 0, "", 0, {}, "", [], "blocked", "out_of_scope_url",
-            "Resolved URL is outside the approved environment scope.",
+            norm_method,
+            rel_path,
+            None,
+            0,
+            "",
+            0,
+            {},
+            "",
+            [],
+            "blocked",
+            "out_of_scope_url",
+            "Resolved URL is outside the approved environment scope or failed URL safety checks.",
         )
 
+    byte_cap = max(1024, int(max_response_bytes))
+    raw_cap = byte_cap  # Reject oversized raw compressed streams too (decompression-bomb guard)
     t0 = time.monotonic()
+    resp_status = 0
+    resp_headers: httpx.Headers = httpx.Headers()
+    chunks: list[bytes] = []
+    bytes_read = 0
+    raw_bytes_read = 0
+    truncated = False
+    declared_len: int | None = None
+    decompression_error = ""
+
     try:
         with httpx.Client(
             follow_redirects=False,
             trust_env=False,
             timeout=httpx.Timeout(timeout_s),
         ) as client:
-            resp = client.request(
+            with client.stream(
                 norm_method,
                 full_url,
                 headers=resolved_headers,
-                json=body_json if (body_json is not None and norm_method in MUTATING_METHODS) else None,
-            )
+                content=encoded_body,
+            ) as resp:
+                resp_status = int(resp.status_code)
+                resp_headers = resp.headers
+                cl_hdr = resp.headers.get("content-length")
+                if cl_hdr and cl_hdr.isdigit():
+                    declared_len = int(cl_hdr)
+
+                # Check redirects immediately before reading body
+                if 300 <= resp_status < 400 and "location" in resp_headers:
+                    elapsed_ms = int((time.monotonic() - t0) * 1000)
+                    loc = resp_headers["location"]
+                    target = urljoin(full_url, loc)
+                    if not is_url_in_scope(
+                        target, allowed_origins=allowed_origins, allowed_paths=allowed_paths
+                    ):
+                        return ApiExecutionResult(
+                            norm_method,
+                            rel_path,
+                            resp_status,
+                            elapsed_ms,
+                            str(resp_headers.get("content-type") or "")[:120],
+                            declared_len or 0,
+                            redact_headers(resp_headers, secret_values=secret_values),
+                            "",
+                            [],
+                            "blocked",
+                            "out_of_scope_redirect",
+                            f"Blocked redirect ({resp_status}) to out-of-scope destination.",
+                        )
+
+                # Stream raw bytes with bounded decompression (defends against gzip/deflate bombs!)
+                enc = str(resp_headers.get("content-encoding") or "").strip().lower()
+                decomp: zlib._Decompress | None = None
+                if enc == "gzip":
+                    decomp = zlib.decompressobj(16 + zlib.MAX_WBITS)
+                elif enc == "deflate":
+                    decomp = zlib.decompressobj(zlib.MAX_WBITS)
+                elif enc and enc not in {"identity", "none"}:
+                    decompression_error = (
+                        f"Unsupported content-encoding '{enc}' rejected for safety."
+                    )
+
+                if not decompression_error:
+                    for raw_chunk in resp.iter_raw():
+                        if not raw_chunk:
+                            continue
+                        raw_bytes_read += len(raw_chunk)
+                        if raw_bytes_read > raw_cap:
+                            truncated = True
+                            break
+                        if decomp is not None:
+                            remaining = byte_cap - bytes_read
+                            try:
+                                out_chunk = decomp.decompress(raw_chunk, remaining + 1)
+                            except zlib.error:
+                                decompression_error = (
+                                    "Corrupt or invalid compressed response stream."
+                                )
+                                break
+                            if len(out_chunk) > remaining or decomp.unconsumed_tail:
+                                chunks.append(out_chunk[:remaining])
+                                bytes_read += min(len(out_chunk), remaining)
+                                truncated = True
+                                break
+                            chunks.append(out_chunk)
+                            bytes_read += len(out_chunk)
+                        else:
+                            remaining = byte_cap - bytes_read
+                            if len(raw_chunk) > remaining:
+                                chunks.append(raw_chunk[:remaining])
+                                bytes_read += remaining
+                                truncated = True
+                                break
+                            chunks.append(raw_chunk)
+                            bytes_read += len(raw_chunk)
     except httpx.TimeoutException:
         elapsed_ms = int((time.monotonic() - t0) * 1000)
         return ApiExecutionResult(
-            norm_method, rel_path, None, elapsed_ms, "", 0, {}, "", [], "blocked", "timeout",
+            norm_method,
+            rel_path,
+            None,
+            elapsed_ms,
+            "",
+            0,
+            {},
+            "",
+            [],
+            "blocked",
+            "timeout",
             f"Request timed out after {timeout_s}s.",
         )
     except httpx.HTTPError as exc:
         elapsed_ms = int((time.monotonic() - t0) * 1000)
         return ApiExecutionResult(
-            norm_method, rel_path, None, elapsed_ms, "", 0, {}, "", [], "blocked", "network_error",
-            _redact_text(f"Network error: {type(exc).__name__}", secret_values),
+            norm_method,
+            rel_path,
+            None,
+            elapsed_ms,
+            "",
+            0,
+            {},
+            "",
+            [],
+            "blocked",
+            "network_error",
+            redact_text(f"Network error: {type(exc).__name__}", secret_values=secret_values),
         )
 
     elapsed_ms = int((time.monotonic() - t0) * 1000)
+    raw_bytes = b"".join(chunks)
+    san_headers = redact_headers(resp_headers, secret_values=secret_values)
+    reported_len = (
+        declared_len if (truncated and declared_len and declared_len > bytes_read) else bytes_read
+    )
 
-    # Check redirects explicitly — NEVER follow out-of-scope redirect!
-    if 300 <= resp.status_code < 400 and "location" in resp.headers:
-        loc = resp.headers["location"]
-        target = urljoin(full_url, loc)
-        if not is_url_in_scope(target, allowed_origins=allowed_origins, allowed_paths=allowed_paths):
-            return ApiExecutionResult(
-                norm_method,
-                rel_path,
-                resp.status_code,
-                elapsed_ms,
-                resp.headers.get("content-type", ""),
-                len(resp.content),
-                _sanitize_headers(resp.headers, secret_values),
-                "",
-                [],
-                "blocked",
-                "out_of_scope_redirect",
-                f"Blocked redirect ({resp.status_code}) to out-of-scope destination.",
+    if decompression_error:
+        return ApiExecutionResult(
+            method=norm_method,
+            resolved_path=rel_path,
+            status_code=resp_status,
+            elapsed_ms=elapsed_ms,
+            content_type=str(resp_headers.get("content-type") or "")[:120],
+            content_length=reported_len,
+            sanitized_headers=san_headers,
+            sanitized_body_excerpt="",
+            assertion_results=[],
+            outcome="blocked",
+            error_category="decompression_guard",
+            error_message=decompression_error,
+        )
+
+    if truncated and (not assertions):
+        return ApiExecutionResult(
+            method=norm_method,
+            resolved_path=rel_path,
+            status_code=resp_status,
+            elapsed_ms=elapsed_ms,
+            content_type=str(resp_headers.get("content-type") or "")[:120],
+            content_length=reported_len,
+            sanitized_headers=san_headers,
+            sanitized_body_excerpt=redact_text(
+                raw_bytes.decode("utf-8", errors="replace")[:MAX_EXCERPT_CHARS],
+                secret_values=secret_values,
             )
+            + "...[truncated_stream_limit]",
+            assertion_results=[],
+            outcome="blocked",
+            error_category="response_too_large",
+            error_message=f"Response stream aborted after {byte_cap} byte limit.",
+        )
 
-    raw_bytes = resp.content[:MAX_RESPONSE_BYTES]
-    truncated = len(resp.content) > MAX_RESPONSE_BYTES
     text_body = raw_bytes.decode("utf-8", errors="replace")
-    redacted_body = _redact_text(text_body, secret_values)
-    excerpt = redacted_body[:MAX_EXCERPT_CHARS] + ("...[truncated]" if (truncated or len(redacted_body) > MAX_EXCERPT_CHARS) else "")
+    redacted_body = redact_text(text_body, secret_values=secret_values)
+    excerpt = redacted_body[:MAX_EXCERPT_CHARS] + (
+        "...[truncated_stream_limit]"
+        if truncated
+        else ("...[truncated]" if len(redacted_body) > MAX_EXCERPT_CHARS else "")
+    )
 
     parsed_json: Any = None
     json_ok = False
-    if text_body.strip():
+    if text_body.strip() and not truncated:
         try:
             parsed_json = json.loads(text_body)
             json_ok = True
         except json.JSONDecodeError:
             json_ok = False
 
-    san_headers = _sanitize_headers(resp.headers, secret_values)
     assertion_results, outcome = evaluate_assertions(
         list(assertions or []),
-        status_code=resp.status_code,
-        headers=dict(resp.headers.items()),
+        status_code=resp_status,
+        headers=dict(resp_headers.items()),
         json_body=parsed_json,
         json_parse_ok=json_ok,
         elapsed_ms=elapsed_ms,
@@ -231,10 +444,10 @@ def execute_api_request(
     return ApiExecutionResult(
         method=norm_method,
         resolved_path=rel_path,
-        status_code=resp.status_code,
+        status_code=resp_status,
         elapsed_ms=elapsed_ms,
-        content_type=str(resp.headers.get("content-type") or "")[:120],
-        content_length=len(resp.content),
+        content_type=str(resp_headers.get("content-type") or "")[:120],
+        content_length=reported_len,
         sanitized_headers=san_headers,
         sanitized_body_excerpt=excerpt,
         assertion_results=assertion_results,

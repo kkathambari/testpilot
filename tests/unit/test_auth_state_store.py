@@ -11,7 +11,9 @@ from app.runners.auth_state_store import AuthStateStore
 def test_auth_state_store_save_isolate_deepcopy_and_clear() -> None:
     store = AuthStateStore(default_ttl_seconds=300)
     raw = {
-        "cookies": [{"name": "sid", "value": "SUPER_SECRET_COOKIE", "domain": "127.0.0.1", "path": "/"}],
+        "cookies": [
+            {"name": "sid", "value": "SUPER_SECRET_COOKIE", "domain": "127.0.0.1", "path": "/"}
+        ],
         "origins": [
             {
                 "origin": "http://127.0.0.1:9001",
@@ -73,7 +75,9 @@ def test_auth_state_store_ttl_expiry(monkeypatch: pytest.MonkeyPatch) -> None:
     now = [1000.0]
     monkeypatch.setattr(mod.time, "monotonic", lambda: now[0])
     store = AuthStateStore(default_ttl_seconds=60)
-    store.save("p1", "e1", {"cookies": [{"name": "a", "value": "b"}], "origins": []}, env_kind="staging")
+    store.save(
+        "p1", "e1", {"cookies": [{"name": "a", "value": "b"}], "origins": []}, env_kind="staging"
+    )
     assert store.get_metadata("p1", "e1")["has_saved_state"] is True
 
     # Advance past TTL -> auto-evicted

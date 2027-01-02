@@ -162,12 +162,17 @@ def test_supervised_read_only_crawl_and_idle_login_pump(
     data_dir.mkdir(parents=True, exist_ok=True)
     db_path = data_dir / "testpilot.db"
     cfg_obj = Settings(
+        _env_file=None,
         data_dir=data_dir,
         db_url=f"sqlite:///{db_path.as_posix()}",
         ai_provider="disabled",
         enable_browser=True,
         enable_ui_checks=True,
         memory_safeguards_enabled=False,
+        memory_profile="custom",
+        memory_warn_pct=97,
+        memory_suspend_pct=98,
+        memory_shutdown_pct=100,
         app_token="crawl-test-token-12345678",
     )
     al_cfg = Config("alembic.ini")
@@ -178,11 +183,22 @@ def test_supervised_read_only_crawl_and_idle_login_pump(
 
     try:
         with TestClient(create_app(cfg_obj)) as client:
-            pid = client.post("/api/v1/projects", headers=hdr, json={"name": "CrawlP", "key": "CRWL", "scope_acknowledged": True}).json()["data"]["id"]
+            pid = client.post(
+                "/api/v1/projects",
+                headers=hdr,
+                json={"name": "CrawlP", "key": "CRWL", "scope_acknowledged": True},
+            ).json()["data"]["id"]
             env_id = client.post(
                 f"/api/v1/projects/{pid}/environments",
                 headers=hdr,
-                json={"name": "Staging", "kind": "staging", "base_url": f"{base_url}/app/login", "allowed_paths": ["/app"], "allow_mutations": False, "authorization_note": "Crawl E2E"},
+                json={
+                    "name": "Staging",
+                    "kind": "local",
+                    "base_url": f"{base_url}/app/login",
+                    "allowed_paths": ["/app"],
+                    "allow_mutations": False,
+                    "authorization_note": "Crawl E2E",
+                },
             ).json()["data"]["id"]
 
             # 2) Explicit confirmation required
@@ -197,17 +213,31 @@ def test_supervised_read_only_crawl_and_idle_login_pump(
             s_id = client.post(
                 f"/api/v1/projects/{pid}/browser/sessions",
                 headers=hdr,
-                json={"environment_id": env_id, "scope_confirmed": True, "launch_live": True, "headless": True, "start_url": f"{base_url}/app/login"},
+                json={
+                    "environment_id": env_id,
+                    "scope_confirmed": True,
+                    "launch_live": True,
+                    "headless": True,
+                    "start_url": f"{base_url}/app/login",
+                },
             ).json()["data"]["id"]
             time.sleep(1.5)
             # Refresh current_url via status before crawl
-            st_api = client.get(f"/api/v1/projects/{pid}/browser/sessions/{s_id}/status", headers=hdr).json()["data"]
+            st_api = client.get(
+                f"/api/v1/projects/{pid}/browser/sessions/{s_id}/status", headers=hdr
+            ).json()["data"]
             assert "/app/dashboard" in st_api["route"]
 
             crawl_resp = client.post(
                 f"/api/v1/projects/{pid}/browser/crawl",
                 headers=hdr,
-                json={"environment_id": env_id, "session_id": s_id, "max_pages": 5, "reuse_auth_state": True, "scope_confirmed": True},
+                json={
+                    "environment_id": env_id,
+                    "session_id": s_id,
+                    "max_pages": 5,
+                    "reuse_auth_state": True,
+                    "scope_confirmed": True,
+                },
             )
             assert crawl_resp.status_code == 200, crawl_resp.text
             cd = crawl_resp.json()["data"]

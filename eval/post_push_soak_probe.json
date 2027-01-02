@@ -1,0 +1,92 @@
+{
+  "status": "completed",
+  "started_at_utc": "2026-12-31T16:27:36.720497+00:00",
+  "completed_at_utc": "2026-12-31T16:27:41.751094+00:00",
+  "ai_provider": "disabled",
+  "target_minutes": 0.0,
+  "sleep_interval_s": 1.0,
+  "cycles_completed": 2,
+  "timing_breakdown": {
+    "setup_and_browser_launch_ms": 1234,
+    "cycles_wall_ms_incl_sleeps": 1108,
+    "sum_active_cycle_ms": 1091,
+    "stop_and_settle_ms": 2516,
+    "total_wall_seconds": 6.84,
+    "python_cpu_seconds": 1.31,
+    "avg_cycle_ms": 545.5,
+    "p95_cycle_ms": 546.0,
+    "avg_scan_ms": 156.0,
+    "p95_scan_ms": 171.0
+  },
+  "memory_mb": {
+    "python_start_mb": 110.6,
+    "python_first_cycle_mb": 120.0,
+    "python_last_cycle_mb": 120.1,
+    "python_peak_mb": 120.1,
+    "python_growth_total_mb": 0.1,
+    "python_growth_per_cycle_mb": 0.1,
+    "browser_first_cycle_mb": 200.4,
+    "browser_last_cycle_mb": 207.2,
+    "browser_peak_mb": 207.2,
+    "browser_growth_total_mb": 6.8,
+    "browser_before_close_mb": 207.2,
+    "browser_procs_before_close": 4,
+    "browser_after_close_mb": 0.0,
+    "browser_procs_after_close": 0,
+    "python_before_close_mb": 120.1,
+    "python_after_close_mb": 120.0
+  },
+  "system_ram": {
+    "start": {
+      "total_gb": 7.65,
+      "used_gb": 6.81,
+      "avail_gb": 0.84,
+      "used_pct": 89
+    },
+    "peak_used_gb": 6.99,
+    "peak_used_pct": 91,
+    "min_avail_gb": 0.66,
+    "before_close": {
+      "total_gb": 7.65,
+      "used_gb": 6.95,
+      "avail_gb": 0.7,
+      "used_pct": 90
+    },
+    "after_close": {
+      "total_gb": 7.65,
+      "used_gb": 6.83,
+      "avail_gb": 0.83,
+      "used_pct": 89
+    }
+  },
+  "samples": [
+    {
+      "cycle": 1,
+      "elapsed_s": 0.6,
+      "nav_ms": 250,
+      "capture_ms": 155,
+      "scan_ms": 141,
+      "cycle_ms": 546,
+      "python_rss_mb": 120.0,
+      "browser_rss_mb": 200.4,
+      "browser_procs": 4,
+      "sys_used_gb": 6.99,
+      "sys_avail_gb": 0.66,
+      "sys_used_pct": 91
+    },
+    {
+      "cycle": 2,
+      "elapsed_s": 1.1,
+      "nav_ms": 202,
+      "capture_ms": 172,
+      "scan_ms": 171,
+      "cycle_ms": 545,
+      "python_rss_mb": 120.1,
+      "browser_rss_mb": 207.2,
+      "browser_procs": 4,
+      "sys_used_gb": 6.95,
+      "sys_avail_gb": 0.7,
+      "sys_used_pct": 90
+    }
+  ]
+}

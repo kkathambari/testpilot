@@ -80,7 +80,10 @@ def _infer_polarity(case_type: str, title: str, expected: str) -> str:
         return "negative"
     combined = f"{title} {expected}".lower()
     neg_hits = len(
-        re.findall(r"\b(invalid|fail|error|reject|expired|missing|empty|wrong|incorrect|denied|short)\b", combined)
+        re.findall(
+            r"\b(invalid|fail|error|reject|expired|missing|empty|wrong|incorrect|denied|short)\b",
+            combined,
+        )
     )
     pos_hits = len(re.findall(r"\b(valid|succeed|success|accept|confirmed|logged in)\b", combined))
     if neg_hits > pos_hits:
@@ -94,7 +97,9 @@ def _has_opposing_terms(tokens_a: set[str], tokens_b: set[str]) -> bool:
     for left, right in _OPPOSING_TOKEN_PAIRS:
         if (left in tokens_a and right in tokens_b) or (right in tokens_a and left in tokens_b):
             # Ignore when both cases contain both sides identically
-            if not (left in tokens_a and right in tokens_a) and not (left in tokens_b and right in tokens_b):
+            if not (left in tokens_a and right in tokens_a) and not (
+                left in tokens_b and right in tokens_b
+            ):
                 return True
     return False
 
@@ -123,7 +128,9 @@ def compute_case_similarity(
     # Hard polarity veto: opposite positive/negative or valid/invalid/short/long tests are DISTINCT.
     pol_a = _infer_polarity(case_type_a, title_a, expected_a)
     pol_b = _infer_polarity(case_type_b, title_b, expected_b)
-    if (pol_a == "positive" and pol_b == "negative") or (pol_a == "negative" and pol_b == "positive"):
+    if (pol_a == "positive" and pol_b == "negative") or (
+        pol_a == "negative" and pol_b == "positive"
+    ):
         return 0.0
     if _has_opposing_terms(tok_title_a, tok_title_b):
         return 0.0
@@ -151,8 +158,10 @@ def compute_case_similarity(
     tok_pre_b = _norm_tokens(" ".join(preconditions_b or []))
     pre_sim = _jaccard(tok_pre_a, tok_pre_b) if (tok_pre_a or tok_pre_b) else 1.0
 
-    type_match = 1.0 if (case_type_a and case_type_b and case_type_a == case_type_b) else (
-        0.5 if not case_type_a or not case_type_b else 0.0
+    type_match = (
+        1.0
+        if (case_type_a and case_type_b and case_type_a == case_type_b)
+        else (0.5 if not case_type_a or not case_type_b else 0.0)
     )
 
     score = (

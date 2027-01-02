@@ -17,6 +17,8 @@ from app.db.models import (
     Environment,
     Finding,
     Observation,
+    Requirement,
+    TestCase,
     Workflow,
     WorkflowApproval,
     WorkflowRevision,
@@ -202,7 +204,9 @@ def start_browser_session(
                 code="out_of_scope_url",
             )
         saved_state = (
-            auth_state_store.get(project_id, env.id, env_kind=env.kind) if reuse_auth_state else None
+            auth_state_store.get(project_id, env.id, env_kind=env.kind)
+            if reuse_auth_state
+            else None
         )
         try:
             live = session_manager.start(
@@ -271,7 +275,9 @@ def stop_browser_session(session: Session, project_id: str, session_id: str) -> 
     return bs
 
 
-def _require_live_session(session: Session, project_id: str, session_id: str) -> tuple[BrowserSession, Any]:
+def _require_live_session(
+    session: Session, project_id: str, session_id: str
+) -> tuple[BrowserSession, Any]:
     bs = get_scoped_or_404(session, BrowserSession, project_id, session_id, "Browser session")
     if bs.state != "active":
         raise ConflictError("Browser session is not active.")
@@ -329,7 +335,9 @@ def capture_live_session_page(
     except ValueError as exc:
         raise PolicyDeniedError(str(exc), code="out_of_scope_url") from exc
 
-    shot_key, shot_sha = write_bytes_atomic(settings.attachments_dir, project_id, "png", screenshot_bytes)
+    shot_key, shot_sha = write_bytes_atomic(
+        settings.attachments_dir, project_id, "png", screenshot_bytes
+    )
     events_list = [
         {"kind": e.kind, "message": e.message, "route": e.route, "status_code": e.status_code}
         for e in events
@@ -439,7 +447,9 @@ def scan_live_session_page(
             element_selector=tc.element_selector,
             repro_steps=tc.repro_steps,
         )
-        created.append({"id": fnd.id, "display_id": fnd.display_id, "title": fnd.title, "rule_id": fnd.rule_id})
+        created.append(
+            {"id": fnd.id, "display_id": fnd.display_id, "title": fnd.title, "rule_id": fnd.rule_id}
+        )
     for lc in layout_cands:
         fnd = _create_finding(
             session,
@@ -459,7 +469,9 @@ def scan_live_session_page(
             element_selector=lc.element_selector,
             repro_steps=lc.repro_steps,
         )
-        created.append({"id": fnd.id, "display_id": fnd.display_id, "title": fnd.title, "rule_id": fnd.rule_id})
+        created.append(
+            {"id": fnd.id, "display_id": fnd.display_id, "title": fnd.title, "rule_id": fnd.rule_id}
+        )
     bs.heartbeat_at = utc_now()
     session.commit()
     return {
@@ -573,8 +585,12 @@ def capture_session_checkpoint(
     if bs.state != "active":
         raise ConflictError("Browser session is not active.")
     env = get_scoped_or_404(session, Environment, project_id, bs.environment_id, "Environment")
-    allowed_origins = list({bs.scope_origin, *[extract_origin(o) for o in (env.allowed_origins_json or [])]})
-    if not is_url_in_scope(url, allowed_origins=allowed_origins, allowed_paths=bs.scope_paths_json or None):
+    allowed_origins = list(
+        {bs.scope_origin, *[extract_origin(o) for o in (env.allowed_origins_json or [])]}
+    )
+    if not is_url_in_scope(
+        url, allowed_origins=allowed_origins, allowed_paths=bs.scope_paths_json or None
+    ):
         raise PolicyDeniedError(
             "Requested capture URL is outside the approved environment scope.",
             code="out_of_scope_url",
@@ -600,7 +616,9 @@ def capture_session_checkpoint(
     except ValueError as exc:
         raise PolicyDeniedError(str(exc), code="out_of_scope_redirect") from exc
 
-    shot_key, shot_sha = write_bytes_atomic(settings.attachments_dir, project_id, "png", screenshot_bytes)
+    shot_key, shot_sha = write_bytes_atomic(
+        settings.attachments_dir, project_id, "png", screenshot_bytes
+    )
     events_list = [
         {"kind": e.kind, "message": e.message, "route": e.route, "status_code": e.status_code}
         for e in events
@@ -648,7 +666,9 @@ def capture_session_checkpoint(
             )
     broken_imgs = int((inventory.get("counts") or {}).get("broken_images", 0))
     if broken_imgs > 0:
-        bad_srcs = [img.get("src", "") for img in (inventory.get("images") or []) if img.get("broken")]
+        bad_srcs = [
+            img.get("src", "") for img in (inventory.get("images") or []) if img.get("broken")
+        ]
         created_findings.append(
             _create_finding(
                 session,
@@ -688,6 +708,60 @@ def capture_session_checkpoint(
     }
 
 
+def _emergency_cleanup() -> None:
+    session_manager.stop_all()
+    auth_state_store.clear_all()
+
+
+def discover_project_forms(
+    session: Session,
+    settings: Settings,
+    project_id: str,
+    *,
+    environment_id: str,
+    url: str,
+    reuse_auth_state: bool = False,
+) -> dict[str, Any]:
+    """Read-only structured form discovery & reviewable draft workflow suggestions."""
+    from app.runners.form_discovery import discover_forms_on_page
+
+    get_project_or_404(session, project_id)
+    env = get_scoped_or_404(session, Environment, project_id, environment_id, "Environment")
+    origin = validate_browser_environment(env.kind, env.base_url, env.allowed_paths_json or None)
+    allowed_origins = list({origin, *[extract_origin(o) for o in (env.allowed_origins_json or [])]})
+    allowed_paths = list(env.allowed_paths_json) if env.allowed_paths_json else None
+    if not is_url_in_scope(url, allowed_origins=allowed_origins, allowed_paths=allowed_paths):
+        raise PolicyDeniedError(
+            "Discovery URL is outside the approved environment scope.",
+            code="out_of_scope_url",
+        )
+    warn_pct, susp_pct, shut_pct = settings.effective_memory_thresholds()
+    enforce_memory_safeguard(
+        enabled=settings.memory_safeguards_enabled,
+        warn_pct=warn_pct,
+        suspend_pct=susp_pct,
+        shutdown_pct=shut_pct,
+        enforce_emergency_cleanup=(
+            settings.environment_mode == "production" or settings.emergency_cleanup_enabled
+        ),
+        on_shutdown=_emergency_cleanup,
+    )
+    saved_state = (
+        auth_state_store.get(project_id, env.id, env_kind=env.kind) if reuse_auth_state else None
+    )
+    try:
+        return discover_forms_on_page(
+            url=url,
+            allowed_origins=allowed_origins,
+            allowed_paths=allowed_paths,
+            storage_state=saved_state,
+            timeout_ms=settings.run_step_timeout_seconds * 1000,
+            headless=True,
+        )
+    except ValueError as exc:
+        raise PolicyDeniedError(str(exc), code="out_of_scope_url") from exc
+
+
 def create_workflow(
     session: Session,
     project_id: str,
@@ -695,9 +769,14 @@ def create_workflow(
     title: str,
     plan_dict: dict[str, Any],
     case_id: str | None = None,
+    requirement_id: str | None = None,
     unresolved_questions: list[str] | None = None,
 ) -> tuple[Workflow, WorkflowRevision]:
     get_project_or_404(session, project_id)
+    if case_id:
+        get_scoped_or_404(session, TestCase, project_id, case_id, "Test case")
+    if requirement_id:
+        get_scoped_or_404(session, Requirement, project_id, requirement_id, "Requirement")
     try:
         plan = ActionPlan.model_validate({**plan_dict, "name": plan_dict.get("name") or title})
     except PydanticValidationError as exc:
@@ -714,6 +793,7 @@ def create_workflow(
         display_id=display_id,
         title=title.strip() or plan.name,
         case_id=case_id,
+        requirement_id=requirement_id,
         version=1,
     )
     session.add(wf)
@@ -747,11 +827,23 @@ def revise_workflow(
     expected_version: int,
     title: str | None = None,
     plan_dict: dict[str, Any],
+    case_id: str | None = None,
+    requirement_id: str | None = None,
     unresolved_questions: list[str] | None = None,
 ) -> tuple[Workflow, WorkflowRevision]:
     wf = get_scoped_or_404(session, Workflow, project_id, workflow_id, "Workflow")
     if wf.version != expected_version:
-        raise ConflictError(f"Workflow version conflict (expected {expected_version}, current {wf.version}).")
+        raise ConflictError(
+            f"Workflow version conflict (expected {expected_version}, current {wf.version})."
+        )
+    if case_id is not None:
+        if case_id:
+            get_scoped_or_404(session, TestCase, project_id, case_id, "Test case")
+        wf.case_id = case_id or None
+    if requirement_id is not None:
+        if requirement_id:
+            get_scoped_or_404(session, Requirement, project_id, requirement_id, "Requirement")
+        wf.requirement_id = requirement_id or None
     try:
         plan = ActionPlan.model_validate({**plan_dict, "name": plan_dict.get("name") or wf.title})
     except PydanticValidationError as exc:
@@ -820,7 +912,7 @@ def approve_workflow_revision(
     )
     if plan.has_mutating_steps() and not (allow_mutations and env.allow_mutations):
         raise ValidationError(
-            "Workflow contains mutating actions (fill/select/check). "
+            "Workflow contains mutating actions (fill/select/check/clear/press). "
             "Enable mutations on both the environment and approval."
         )
     plan_hash = compute_plan_hash(plan, scope_origin=origin, env_id=env.id)
@@ -862,11 +954,15 @@ def execute_approved_workflow(
     reuse_auth_state: bool = False,
 ) -> dict[str, Any]:
     wf = get_scoped_or_404(session, Workflow, project_id, workflow_id, "Workflow")
-    approval = get_scoped_or_404(session, WorkflowApproval, project_id, approval_id, "Workflow approval")
+    approval = get_scoped_or_404(
+        session, WorkflowApproval, project_id, approval_id, "Workflow approval"
+    )
     rev = session.get(WorkflowRevision, approval.workflow_revision_id)
     if rev is None or rev.workflow_id != wf.id:
         raise PolicyDeniedError("Approval does not match this workflow.")
-    env = get_scoped_or_404(session, Environment, project_id, approval.environment_id, "Environment")
+    env = get_scoped_or_404(
+        session, Environment, project_id, approval.environment_id, "Environment"
+    )
     origin = validate_browser_environment(env.kind, env.base_url, env.allowed_paths_json or None)
 
     plan = ActionPlan.model_validate(
@@ -970,24 +1066,73 @@ def execute_approved_workflow(
                 "error_category": sres.error_category,
                 "duration_ms": sres.duration_ms,
                 "screenshot_key": shot_key,
+                "current_url": sres.current_url,
+                "timestamp_utc": sres.timestamp_utc,
+                "network_meta": sres.network_meta,
             }
         )
 
     if result.outcome in {"fail", "blocked"}:
+        failed_step = result.step_results[-1] if result.step_results else None
+        is_assertion = result.outcome == "fail"
+        err_cat = (failed_step.error_category if failed_step else "") or (
+            "assertion" if is_assertion else "runner"
+        )
+        req_id = getattr(wf, "requirement_id", None)
+        case_id = getattr(wf, "case_id", None)
+        net_line = ""
+        if failed_step and failed_step.network_meta:
+            import json as _json
+
+            net_line = f" | Network: {_json.dumps(failed_step.network_meta, sort_keys=True)}"
+        trace_parts = [f"Workflow: {wf.display_id}"]
+        if req_id:
+            trace_parts.append(f"RequirementID: {req_id}")
+        if case_id:
+            trace_parts.append(f"TestCaseID: {case_id}")
+        if failed_step:
+            trace_parts.append(f"FailedStep: #{failed_step.step_index} ({failed_step.action})")
+            if failed_step.current_url:
+                trace_parts.append(f"URL: {failed_step.current_url}")
+            if failed_step.timestamp_utc:
+                trace_parts.append(f"TimestampUTC: {failed_step.timestamp_utc}")
+        actual_detail = (
+            f"{failed_step.actual}{net_line} [{'; '.join(trace_parts)}]"
+            if failed_step
+            else result.summary
+        )
+        expected_detail = (
+            (failed_step.expected or "Workflow assertion succeeds")
+            if is_assertion and failed_step
+            else None
+        )
+        repro_steps = [
+            f"Step {sr.step_index}: {sr.action}"
+            + (f" — {sr.expected}" if sr.expected else "")
+            + (f" [status={sr.status}]" if sr.status != "pass" else "")
+            for sr in result.step_results
+        ]
         _create_finding(
             session,
             project_id,
             run_id=run.id,
             build_id=approval.build_id,
-            rule_id="workflow.assertion" if result.outcome == "fail" else "workflow.runner_blocked",
-            category="assertion_failure" if result.outcome == "fail" else "runner_or_scope",
+            rule_id="workflow.assertion" if is_assertion else f"workflow.blocked_{err_cat}",
+            category="assertion_failure" if is_assertion else "runner_or_scope",
             title=f"{wf.display_id}: {result.summary[:180]}",
-            actual=result.summary,
-            expected="Workflow steps and assertions succeed" if result.outcome == "fail" else None,
-            expected_source="approved_workflow" if result.outcome == "fail" else None,
-            suspected_severity="High" if result.outcome == "fail" else "Medium",
-            confidence_label="asserted" if result.outcome == "fail" else "blocked",
+            actual=actual_detail,
+            expected=expected_detail,
+            expected_source="approved_workflow" if is_assertion else None,
+            suspected_severity="High" if is_assertion else "Medium",
+            confidence_label="asserted" if is_assertion else "blocked",
             evidence_key=failure_shot_key,
+            rationale=(
+                f"Deterministic functional assertion failed at step {failed_step.step_index} "
+                f"({failed_step.action}) while running approved workflow {wf.display_id}."
+                if is_assertion and failed_step
+                else f"Workflow execution stopped with category '{err_cat}' (not classified as an application defect)."
+            ),
+            repro_steps=repro_steps,
         )
 
     run.state = "completed" if result.outcome != "canceled" else "canceled"

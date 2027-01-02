@@ -49,7 +49,9 @@ with tab_build:
         r_method = c2.selectbox("Method", options=["GET", "HEAD", "POST", "PUT", "PATCH", "DELETE"])
         r_path = c3.text_input("Relative Path", value="/api/orders/sample")
         r_body_raw = st.text_area("JSON Body (mutating methods only, optional)", value="")
-        r_secrets_raw = st.text_input("Required Secret Ref Names (comma-separated, never values)", placeholder="auth_bearer")
+        r_secrets_raw = st.text_input(
+            "Required Secret Ref Names (comma-separated, never values)", placeholder="auth_bearer"
+        )
         r_assertions_raw = st.text_area(
             "Assertions JSON Array",
             value=json.dumps(
@@ -217,7 +219,9 @@ with tab_import:
             st.error(exc.message)
 
     st.divider()
-    st.markdown("**Fetch OpenAPI JSON from Staging URL** (non-production, `follow_redirects=False`)")
+    st.markdown(
+        "**Fetch OpenAPI JSON from Staging URL** (non-production, `follow_redirects=False`)"
+    )
     if envs:
         s_env_map = {f"{e['name']} ({e['kind']} · {e['base_url']})": e["id"] for e in envs}
         c_e1, c_e2 = st.columns([2, 3])

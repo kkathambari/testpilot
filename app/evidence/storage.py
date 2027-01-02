@@ -51,6 +51,33 @@ def delete_file_safe(root: Path, storage_key: str) -> None:
         path.unlink(missing_ok=True)
 
 
+def secure_delete_file(root: Path, storage_key: str) -> bool:
+    """Best-effort overwrite-then-unlink deletion for local evidence files.
+
+    Caveat: On SSDs with wear leveling or copy-on-write filesystems, single-pass overwrite
+    cannot guarantee physical flash erasure; pair with OS full-disk encryption (BitLocker).
+    """
+    path = ensure_safe_child_path(root, storage_key)
+    if not path.is_file():
+        return False
+    size = path.stat().st_size
+    if size > 0:
+        try:
+            with open(path, "r+b") as handle:
+                remaining = size
+                zero_chunk = b"\x00" * 65536
+                while remaining > 0:
+                    n = min(len(zero_chunk), remaining)
+                    handle.write(zero_chunk[:n])
+                    remaining -= n
+                handle.flush()
+                os.fsync(handle.fileno())
+        except OSError:
+            pass
+    path.unlink(missing_ok=True)
+    return True
+
+
 def cleanup_orphan_temp_files(root: Path) -> int:
     """Remove leftover .tmp files from interrupted writes on startup."""
     removed = 0

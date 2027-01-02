@@ -1,0 +1,22 @@
+# Documented false-positive fingerprints for historical commits (all 7 manually verified).
+# Format: <commit>:<file>:<rule-id>:<line>
+# None of these are real credentials:
+# - 2x synthetic JWT unit-test fixtures (sub:1234567890)
+# - 3x SHA-256 integrity hash of app/inspections/api_assertions.py in eval JSON
+# - 2x synthetic placeholder test tokens (tok1234567890, pilot-sec-token-12345678)
+cbbd3baa0be575074cf79580df9af82ab43bf78b:tests/unit/test_phase2_secret_protection.py:jwt:23
+3edd2f51257c2e61b23f358123194284128c65e0:tests/unit/test_phase1_security_hardening.py:jwt:209
+8bd95bbfc83eea1eba010059be5c37c97bb69d31:eval/pilot_hardening_frozen_results.json:generic-api-key:5
+2f3f1ab2f8b245688dce81b6665fb3f9f2e8cdab:eval/pilot_hardening_corrected_results.json:generic-api-key:14
+a2d6b2fba1cab19cca5c2a873b61443dbeb11c11:eval/blind_holdout_results.json:generic-api-key:5
+92c63d73a93910f22c7e5886082a4794fa0ed8e3:tests/integration/test_pilot_security_matrix.py:generic-api-key:129
+35a48ad773b006446d0755945b8494ee4ddf6111:tests/unit/test_policy_and_security.py:generic-api-key:34
+
+# Matching working-tree fingerprints for `gitleaks dir` (same 7 verified false positives)
+eval/blind_holdout_results.json:generic-api-key:5
+eval/pilot_hardening_corrected_results.json:generic-api-key:14
+eval/pilot_hardening_frozen_results.json:generic-api-key:5
+tests/unit/test_policy_and_security.py:generic-api-key:34
+tests/unit/test_phase2_secret_protection.py:jwt:23
+tests/unit/test_phase1_security_hardening.py:jwt:212
+tests/integration/test_pilot_security_matrix.py:generic-api-key:137

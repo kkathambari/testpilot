@@ -16,6 +16,7 @@ from app.config import Settings, get_settings
 from app.db.models import Job
 from app.db.session import get_session_factory, init_db
 from app.domain.enums import AppError, JobKind, JobState
+from app.domain.logging_utils import clear_correlation_context, set_correlation_context
 from app.domain.time_utils import utc_now
 from app.jobs.queue import (
     claim_next_job,
@@ -23,6 +24,7 @@ from app.jobs.queue import (
     mark_job_progress,
     mark_job_succeeded,
     recover_interrupted_jobs,
+    requeue_job_bounded,
 )
 from app.services.ai_tasks import (
     run_analyze_task,
@@ -30,6 +32,18 @@ from app.services.ai_tasks import (
     run_generate_cases_task,
     run_mentor_answer_task,
 )
+
+RETRYABLE_ERROR_CODES = frozenset(
+    {
+        "timeout",
+        "network_error",
+        "ollama_timeout",
+        "ollama_unreachable",
+        "provider_transient",
+        "worker_interrupted",
+    }
+)
+DEFAULT_MAX_JOB_RETRIES = 2
 
 logger = logging.getLogger("testpilot.worker")
 
@@ -42,6 +56,9 @@ def execute_job(
     """Execute one claimed job safely; never exposes raw stack traces."""
     job_id = job.id
     project_id = job.project_id
+    set_correlation_context(
+        job_id=job_id, project_id=project_id or "", request_id=job.request_id or ""
+    )
     try:
         if job.cancel_requested:
             job.state = JobState.CANCELED.value
@@ -90,7 +107,13 @@ def execute_job(
     except AppError as exc:
         session.rollback()
         mark_job_failed(session, job_id, exc.code, exc.message)
-        return {"error_code": exc.code}
+        if exc.code in RETRYABLE_ERROR_CODES:
+            retried = requeue_job_bounded(
+                session, job_id, project_id=project_id, max_retries=DEFAULT_MAX_JOB_RETRIES
+            )
+            if retried.state == JobState.QUEUED.value:
+                return {"error_code": exc.code, "requeued": True}
+        return {"error_code": exc.code, "requeued": False}
     except Exception:
         session.rollback()
         logger.exception("Unhandled error in job %s", job_id)
@@ -101,6 +124,8 @@ def execute_job(
             "An unexpected error occurred while running the job. Check local logs and retry.",
         )
         return {"error_code": "internal_job_error"}
+    finally:
+        clear_correlation_context()
 
 
 def run_worker_loop(settings: Settings | None = None, *, poll_seconds: float = 1.0) -> None:

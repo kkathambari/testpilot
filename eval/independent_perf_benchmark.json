@@ -1,0 +1,144 @@
+{
+  "cold_import_ms": {
+    "runs": [
+      5815.3,
+      6699.33,
+      6694.19,
+      6444.73,
+      5059.37
+    ],
+    "min": 5059.37,
+    "median": 6444.73,
+    "max": 6699.33
+  },
+  "fastapi_startup_ms": {
+    "runs": [
+      509.6,
+      469.87,
+      373.52,
+      176.4,
+      234.19
+    ],
+    "min": 176.4,
+    "median": 373.52,
+    "max": 509.6
+  },
+  "python_rss_after_import_mb": {
+    "runs": [
+      108.5,
+      108.6,
+      61.7,
+      108.5,
+      108.4
+    ],
+    "min": 61.7,
+    "median": 108.5,
+    "max": 108.6
+  },
+  "det_holdout_5req_ms": {
+    "runs": [
+      2.22,
+      0.99,
+      0.92,
+      0.94,
+      0.94
+    ],
+    "min": 0.92,
+    "median": 0.94,
+    "max": 2.22
+  },
+  "top_15_self_import_ms": [
+    {
+      "module": "sqlalchemy.util.compat",
+      "self_ms": 263.12,
+      "cumulative_ms": 274.66
+    },
+    {
+      "module": "app.api.api_lab_routes",
+      "self_ms": 84.27,
+      "cumulative_ms": 93.64
+    },
+    {
+      "module": "app.main",
+      "self_ms": 76.09,
+      "cumulative_ms": 3516.47
+    },
+    {
+      "module": "app.api.browser_routes",
+      "self_ms": 61.11,
+      "cumulative_ms": 68.73
+    },
+    {
+      "module": "fastapi.exceptions",
+      "self_ms": 58.21,
+      "cumulative_ms": 336.74
+    },
+    {
+      "module": "fastapi.openapi.models",
+      "self_ms": 56.28,
+      "cumulative_ms": 179.56
+    },
+    {
+      "module": "app.api.reporting_routes",
+      "self_ms": 47.1,
+      "cumulative_ms": 47.1
+    },
+    {
+      "module": "app.db.models.qa",
+      "self_ms": 40.83,
+      "cumulative_ms": 40.83
+    },
+    {
+      "module": "openpyxl.packaging.manifest",
+      "self_ms": 35.95,
+      "cumulative_ms": 35.95
+    },
+    {
+      "module": "app.api.routes.qa",
+      "self_ms": 35.03,
+      "cumulative_ms": 343.8
+    },
+    {
+      "module": "app.api.inspections_routes",
+      "self_ms": 30.48,
+      "cumulative_ms": 30.48
+    },
+    {
+      "module": "app.db.models.browser",
+      "self_ms": 25.39,
+      "cumulative_ms": 25.39
+    },
+    {
+      "module": "app.db.models.api_agent",
+      "self_ms": 23.84,
+      "cumulative_ms": 23.84
+    },
+    {
+      "module": "site",
+      "self_ms": 23.8,
+      "cumulative_ms": 199.49
+    },
+    {
+      "module": "app.api.routes.ai_jobs",
+      "self_ms": 22.78,
+      "cumulative_ms": 572.34
+    }
+  ],
+  "host_ram": {
+    "total_gb": 7.65,
+    "used_gb": 6.71,
+    "avail_gb": 0.94,
+    "used_pct": 87,
+    "python_rss_mb": 10.5,
+    "chromium_rss_mb": 0.0,
+    "chromium_procs": 0,
+    "status": "warning",
+    "thresholds": {
+      "warn_pct": 85,
+      "suspend_pct": 90,
+      "shutdown_pct": 95
+    },
+    "message": "Host RAM at 87% (>= 85% warning threshold). Consider closing unused apps or stopping idle browser sessions."
+  },
+  "ollama_live_reachable": false
+}

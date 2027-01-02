@@ -17,6 +17,7 @@ from collections.abc import Callable
 from typing import Any
 from urllib.parse import urljoin, urlparse
 
+from app.policy.network_policy import NetworkPolicyMode
 from app.runners.browser import _attach_listeners, _install_scope_guard
 from app.runners.contracts import ConsoleOrNetworkEvent
 from app.runners.policy_adapter import is_url_in_scope, sanitize_route
@@ -26,11 +27,40 @@ from app.runners.ui_runner import PHASE3_SCAN_SCRIPT
 MAX_CRAWL_PAGES_HARD = 20
 _NON_HTML_EXTS = frozenset(
     {
-        ".pdf", ".zip", ".rar", ".7z", ".tar", ".gz",
-        ".csv", ".xlsx", ".xls", ".doc", ".docx", ".ppt", ".pptx",
-        ".png", ".jpg", ".jpeg", ".gif", ".svg", ".webp", ".ico", ".bmp",
-        ".mp4", ".mp3", ".wav", ".avi", ".mov",
-        ".css", ".js", ".json", ".xml", ".txt", ".woff", ".woff2", ".ttf",
+        ".pdf",
+        ".zip",
+        ".rar",
+        ".7z",
+        ".tar",
+        ".gz",
+        ".csv",
+        ".xlsx",
+        ".xls",
+        ".doc",
+        ".docx",
+        ".ppt",
+        ".pptx",
+        ".png",
+        ".jpg",
+        ".jpeg",
+        ".gif",
+        ".svg",
+        ".webp",
+        ".ico",
+        ".bmp",
+        ".mp4",
+        ".mp3",
+        ".wav",
+        ".avi",
+        ".mov",
+        ".css",
+        ".js",
+        ".json",
+        ".xml",
+        ".txt",
+        ".woff",
+        ".woff2",
+        ".ttf",
     }
 )
 _DENY_LINK_RE = re.compile(
@@ -143,6 +173,7 @@ def run_read_only_site_crawl(
     skipped_links: list[dict[str, str]] = []
     stopped_reason = "completed"
     events: list[ConsoleOrNetworkEvent] = []
+    blocked_operations: list[dict[str, Any]] = []
 
     with sync_playwright() as p:
         browser = p.chromium.launch(headless=True)
@@ -160,6 +191,7 @@ def run_read_only_site_crawl(
                 allowed_origins=allowed_origins,
                 allowed_paths=allowed_paths,
                 events=events,
+                policy_mode=NetworkPolicyMode.READONLY_DISCOVERY,
             )
             page = context.new_page()
             page.on("popup", lambda pop: pop.close())
@@ -199,6 +231,7 @@ def run_read_only_site_crawl(
                             "viewport": f"{viewport[0]}x{viewport[1]}",
                             "text_items": [],
                             "layout": {},
+                            "a11y": {},
                             "screenshot_bytes": b"",
                             "masked_elements_count": 0,
                             "events": [
@@ -236,15 +269,18 @@ def run_read_only_site_crawl(
                     timeout_ms=timeout_ms,
                     mask_color=mask_color,
                 )
-                page_events = [
-                    {
+                page_events: list[dict[str, Any]] = []
+                for e in events:
+                    ev_dict = {
                         "kind": e.kind,
                         "message": e.message,
                         "route": e.route,
                         "status_code": e.status_code,
                     }
-                    for e in events
-                ]
+                    if e.kind in {"policy_blocked", "scope_blocked"}:
+                        if len(blocked_operations) < 200:
+                            blocked_operations.append(ev_dict)
+                    page_events.append(ev_dict)
                 pages_out.append(
                     {
                         "route": final_route,
@@ -253,6 +289,7 @@ def run_read_only_site_crawl(
                         "viewport": f"{viewport[0]}x{viewport[1]}",
                         "text_items": raw_scan.get("text_items") or [],
                         "layout": raw_scan.get("layout") or {},
+                        "a11y": raw_scan.get("a11y") or {},
                         "screenshot_bytes": shot,
                         "masked_elements_count": masked_count,
                         "events": page_events,
@@ -287,5 +324,6 @@ def run_read_only_site_crawl(
     return {
         "pages": pages_out,
         "skipped_links": skipped_links,
+        "blocked_operations": blocked_operations,
         "stopped_reason": stopped_reason,
     }

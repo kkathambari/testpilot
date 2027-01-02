@@ -1,0 +1,191 @@
+{
+  "demo_base_url": "http://127.0.0.1:62198",
+  "demo_mode": "clean (default)",
+  "phase2_direct": {
+    "login_positive_control": {
+      "status": 303,
+      "location": "/dashboard",
+      "session_cookie_set": true,
+      "dashboard_authenticated": true
+    },
+    "order_create_and_persistence": {
+      "create_status": 200,
+      "confirmation_shows_customer": true,
+      "orders_before_has_acme": false,
+      "orders_after_has_acme": false,
+      "orders_after_still_only_ord_1001": true
+    },
+    "order_negative_quantity_server_validation": {
+      "status": 200,
+      "accepted_negative_qty_as_saved": true
+    },
+    "product_search": {
+      "laptop": {
+        "status": 200,
+        "matched": true,
+        "empty_msg": false
+      },
+      "sample": {
+        "status": 200,
+        "matched": true,
+        "empty_msg": false
+      },
+      "Sample Laptop Pro": {
+        "status": 200,
+        "matched": false,
+        "empty_msg": true
+      },
+      "widget": {
+        "status": 200,
+        "matched": false,
+        "empty_msg": true
+      },
+      "phone": {
+        "status": 200,
+        "matched": false,
+        "empty_msg": true
+      },
+      "nonexistent-xyz-999": {
+        "status": 200,
+        "matched": false,
+        "empty_msg": true
+      }
+    }
+  },
+  "phase3_testpilot": {
+    "auto_explore": {
+      "pages_visited": 7,
+      "routes": [
+        "http://127.0.0.1:62198/",
+        "http://127.0.0.1:62198/login",
+        "http://127.0.0.1:62198/dashboard",
+        "http://127.0.0.1:62198/orders",
+        "http://127.0.0.1:62198/orders/create",
+        "http://127.0.0.1:62198/search",
+        "http://127.0.0.1:62198/orders/sample"
+      ],
+      "statuses": [
+        200,
+        200,
+        200,
+        200,
+        200,
+        200,
+        200
+      ],
+      "total_findings_created": 0,
+      "stopped_reason": "completed"
+    },
+    "workflow_order_persistence": {
+      "outcome": "fail",
+      "summary": "Step 7 (assert_text) FAIL: Orders\nSample order \u2014 ORD-1001\nCreate new order",
+      "steps": [
+        {
+          "idx": 1,
+          "action": "navigate",
+          "status": "pass",
+          "actual": "http://127.0.0.1:62198/orders/create",
+          "expected": "/orders/create"
+        },
+        {
+          "idx": 2,
+          "action": "fill",
+          "status": "pass",
+          "actual": "Executed fill (Acme Audit Corp)",
+          "expected": "Action succeeds"
+        },
+        {
+          "idx": 3,
+          "action": "fill",
+          "status": "pass",
+          "actual": "Executed fill (3)",
+          "expected": "Action succeeds"
+        },
+        {
+          "idx": 4,
+          "action": "click",
+          "status": "pass",
+          "actual": "Executed click (ok)",
+          "expected": "Action succeeds"
+        },
+        {
+          "idx": 5,
+          "action": "assert_text",
+          "status": "pass",
+          "actual": "Saved Acme Audit Corp (qty 3).",
+          "expected": "Saved Acme Audit Corp (qty 3)."
+        },
+        {
+          "idx": 6,
+          "action": "navigate",
+          "status": "pass",
+          "actual": "http://127.0.0.1:62198/orders",
+          "expected": "/orders"
+        },
+        {
+          "idx": 7,
+          "action": "assert_text",
+          "status": "fail",
+          "actual": "Orders\nSample order \u2014 ORD-1001\nCreate new order",
+          "expected": "Acme Audit Corp"
+        }
+      ]
+    },
+    "workflow_search_full_title": {
+      "outcome": "fail",
+      "summary": "Step 4 (assert_text) FAIL: Product search\nKeyword\n Search\n\nNo products found",
+      "steps": [
+        {
+          "idx": 1,
+          "action": "navigate",
+          "status": "pass",
+          "actual": "http://127.0.0.1:62198/search",
+          "expected": "/search"
+        },
+        {
+          "idx": 2,
+          "action": "fill",
+          "status": "pass",
+          "actual": "Executed fill (Sample Laptop Pro)",
+          "expected": "Action succeeds"
+        },
+        {
+          "idx": 3,
+          "action": "click",
+          "status": "pass",
+          "actual": "Executed click (ok)",
+          "expected": "Action succeeds"
+        },
+        {
+          "idx": 4,
+          "action": "assert_text",
+          "status": "fail",
+          "actual": "Product search\nKeyword\n Search\n\nNo products found",
+          "expected": "Sample Laptop Pro"
+        }
+      ]
+    },
+    "workflow_search_laptop": {
+      "outcome": "pass",
+      "summary": "All 4 step(s) passed."
+    },
+    "workflow_search_negative": {
+      "outcome": "pass",
+      "summary": "All 4 step(s) passed."
+    },
+    "findings_after_all_runs": [
+      {
+        "display_id": "FND-002",
+        "rule_id": "workflow.assertion",
+        "category": "assertion_failure",
+        "title": "WF-002: Step 4 (assert_text) FAIL: Product search\nKeyword\n Search\n\nNo products found"
+      },
+      {
+        "display_id": "FND-001",
+        "rule_id": "workflow.assertion",
+        "category": "assertion_failure",
+        "title": "WF-001: Step 7 (assert_text) FAIL: Orders\nSample order \u2014 ORD-1001\nCreate new order"
+      }
+    ]
+  }
+}

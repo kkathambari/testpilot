@@ -202,9 +202,7 @@ def run_generate_cases_task(
             warnings.append(
                 f"Rejected unverified/cross-project requirement ref(s) {invalid_refs} on '{draft.title}'."
             )
-            questions.append(
-                f"Unverified requirement ref(s) rejected: {', '.join(invalid_refs)}."
-            )
+            questions.append(f"Unverified requirement ref(s) rejected: {', '.join(invalid_refs)}.")
 
         # Strict traceability enforcement (Phase 1B Task 1):
         # Non-exploratory cases MUST map to at least one valid project-scoped requirement.

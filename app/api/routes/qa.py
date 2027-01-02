@@ -564,5 +564,3 @@ def api_transition_bug(
         note=body.note,
     )
     return _envelope(serialize_bug(bug), request)
-
-

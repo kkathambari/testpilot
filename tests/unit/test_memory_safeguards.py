@@ -6,10 +6,17 @@ import pytest
 from app.config import Settings
 from app.domain.enums import TooManyJobsError
 from app.policy.memory import enforce_memory_safeguard, evaluate_memory_status, get_memory_snapshot
+from pydantic_settings import SettingsConfigDict
+
+
+class _IsolatedSettings(Settings):
+    """Settings subclass isolated from ambient CI/host environment variables and .env."""
+
+    model_config = SettingsConfigDict(env_prefix="__TESTPILOT_ISOLATED__", env_file=None)
 
 
 def test_default_ai_provider_is_disabled_and_thresholds_configured(tmp_path) -> None:
-    cfg = Settings(data_dir=tmp_path / "cfg")
+    cfg = _IsolatedSettings(data_dir=tmp_path / "cfg")
     assert cfg.ai_provider == "disabled"
     assert cfg.memory_safeguards_enabled is True
     assert cfg.memory_warn_pct == 85
@@ -36,7 +43,15 @@ def test_enforce_memory_safeguard_with_mocked_telemetry() -> None:
 
     # Healthy <85%
     ok_snap = enforce_memory_safeguard(
-        telemetry_override={"used_pct": 62, "total_gb": 8.0, "used_gb": 4.96, "avail_gb": 3.04, "python_rss_mb": 95.0, "chromium_rss_mb": 140.0, "chromium_procs": 4},
+        telemetry_override={
+            "used_pct": 62,
+            "total_gb": 8.0,
+            "used_gb": 4.96,
+            "avail_gb": 3.04,
+            "python_rss_mb": 95.0,
+            "chromium_rss_mb": 140.0,
+            "chromium_procs": 4,
+        },
         on_shutdown=_on_shutdown,
     )
     assert ok_snap.status == "ok"
@@ -111,19 +126,20 @@ def test_custom_thresholds_and_disabled_safeguard() -> None:
 def test_memory_profiles_and_hard_emergency_cleanup_rail(tmp_path) -> None:
     from pydantic import ValidationError
 
-    std = Settings(data_dir=tmp_path / "p1")
+    std = Settings(_env_file=None, data_dir=tmp_path / "p1")
     assert std.memory_profile == "standard"
     assert std.effective_memory_thresholds() == (85, 90, 95)
 
-    low = Settings(data_dir=tmp_path / "p2", memory_profile="low_memory")
+    low = Settings(_env_file=None, data_dir=tmp_path / "p2", memory_profile="low_memory")
     assert low.effective_memory_thresholds() == (75, 85, 92)
     assert low.effective_memory_profile_spec()["ai_case_batch"] == 1
 
-    ultra = Settings(data_dir=tmp_path / "p3", memory_profile="ultra_low")
+    ultra = Settings(_env_file=None, data_dir=tmp_path / "p3", memory_profile="ultra_low")
     assert ultra.effective_memory_thresholds() == (70, 80, 88)
     assert ultra.effective_memory_profile_spec()["idle_timeout_seconds"] == 60
 
     custom = Settings(
+        _env_file=None,
         data_dir=tmp_path / "p4",
         memory_profile="custom",
         memory_warn_pct=72,
@@ -133,4 +149,4 @@ def test_memory_profiles_and_hard_emergency_cleanup_rail(tmp_path) -> None:
     assert custom.effective_memory_thresholds() == (72, 82, 91)
 
     with pytest.raises(ValidationError):
-        Settings(data_dir=tmp_path / "p5", emergency_cleanup_enabled=False)
+        Settings(_env_file=None, data_dir=tmp_path / "p5", emergency_cleanup_enabled=False)

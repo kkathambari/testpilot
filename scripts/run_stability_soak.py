@@ -3,6 +3,12 @@
 Measures exact phase-separated timings (reconciling setup/launch, per-cycle nav/capture/scan,
 and teardown), Python process RSS, Chromium child-process memory, peak host RAM usage,
 memory growth slope, and post-close reclamation. Writes results incrementally every cycle.
+
+Exit codes:
+  0 — soak completed all requested cycles/duration with HTTP 200 on every operation.
+  1 — unexpected HTTP/runtime failure.
+  2 — safety event: host RAM safeguard suspended or shut down the browser (HTTP 429).
+      Safety suspensions are NEVER reported as status="completed".
 """
 
 from __future__ import annotations
@@ -14,6 +20,7 @@ import json
 import os
 import shutil
 import socket
+import sys
 import tempfile
 import threading
 import time
@@ -21,19 +28,66 @@ from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 
-import httpx
-import uvicorn
-from alembic import command
-from alembic.config import Config
-from app.config import Settings
-from app.db.session import get_engine, init_db
-from app.main import create_app
-from demo.sample_qa_site.app import create_fixture_app
-from fastapi.testclient import TestClient
+# Bootstrap repo root so `python scripts/run_stability_soak.py` works without PYTHONPATH.
+_REPO_ROOT = Path(__file__).resolve().parent.parent
+if str(_REPO_ROOT) not in sys.path:
+    sys.path.insert(0, str(_REPO_ROOT))
+
+import httpx  # noqa: E402
+import uvicorn  # noqa: E402
+from alembic import command  # noqa: E402
+from alembic.config import Config  # noqa: E402
+from app.config import Settings  # noqa: E402
+from app.db.session import get_engine, init_db  # noqa: E402
+from app.main import create_app  # noqa: E402
+from demo.sample_qa_site.app import create_fixture_app  # noqa: E402
+from fastapi.testclient import TestClient  # noqa: E402
 
 TH32CS_SNAPPROCESS = 0x00000002
 PROCESS_QUERY_LIMITED_INFORMATION = 0x1000
 PROCESS_VM_READ = 0x0010
+
+
+class SoakSafetySuspendedError(RuntimeError):
+    """Raised when a memory safeguard returns HTTP 429 during soak execution."""
+
+    def __init__(self, *, operation: str, cycle: int, code: str, message: str) -> None:
+        self.operation = operation
+        self.cycle = cycle
+        self.code = code
+        self.message = message
+        super().__init__(f"Safety event during {operation} (cycle {cycle}): [{code}] {message}")
+
+
+def check_soak_response(
+    operation: str,
+    resp: Any,
+    *,
+    cycle: int,
+    expected_statuses: tuple[int, ...] = (200,),
+) -> dict[str, Any]:
+    """Validate that a soak HTTP operation returned an expected status; classify 429 as a safety event."""
+    if resp.status_code in expected_statuses:
+        try:
+            payload = resp.json()
+            return payload if isinstance(payload, dict) else {"raw": payload}
+        except Exception:
+            return {}
+    if resp.status_code == 429:
+        code = "memory_safety_429"
+        msg = str(getattr(resp, "text", ""))[:300]
+        try:
+            err = resp.json().get("error", {})
+            if isinstance(err, dict):
+                code = str(err.get("code") or code)
+                msg = str(err.get("message") or msg)
+        except (ValueError, TypeError, AttributeError):
+            code = "memory_safety_429"
+        raise SoakSafetySuspendedError(operation=operation, cycle=cycle, code=code, message=msg)
+    body = str(getattr(resp, "text", ""))[:300]
+    raise RuntimeError(
+        f"Soak HTTP failure during {operation} (cycle {cycle}): status={resp.status_code} body={body}"
+    )
 
 
 class _MEMSTAT(ctypes.Structure):
@@ -80,20 +134,37 @@ class _PROCESSENTRY32W(ctypes.Structure):
     ]
 
 
-_K32 = ctypes.windll.kernel32
-_K32.GetCurrentProcess.restype = wt.HANDLE
-_K32.CreateToolhelp32Snapshot.restype = wt.HANDLE
-_K32.OpenProcess.restype = wt.HANDLE
-_K32.OpenProcess.argtypes = [wt.DWORD, wt.BOOL, wt.DWORD]
-_K32.CloseHandle.argtypes = [wt.HANDLE]
-_K32.Process32FirstW.argtypes = [wt.HANDLE, ctypes.POINTER(_PROCESSENTRY32W)]
-_K32.Process32NextW.argtypes = [wt.HANDLE, ctypes.POINTER(_PROCESSENTRY32W)]
-_PSAPI = ctypes.windll.psapi
-_PSAPI.GetProcessMemoryInfo.argtypes = [wt.HANDLE, ctypes.POINTER(_PMC), wt.DWORD]
-_PSAPI.GetProcessMemoryInfo.restype = wt.BOOL
+# Use isolated WinDLL handles + c_void_p so we NEVER collide with app.policy.memory
+# or mutate global ctypes.windll.kernel32 / ctypes.windll.psapi singletons.
+if sys.platform == "win32":
+    _K32 = ctypes.WinDLL("kernel32", use_last_error=True)
+    _K32.GetCurrentProcess.restype = wt.HANDLE
+    _K32.CreateToolhelp32Snapshot.restype = wt.HANDLE
+    _K32.OpenProcess.restype = wt.HANDLE
+    _K32.OpenProcess.argtypes = [wt.DWORD, wt.BOOL, wt.DWORD]
+    _K32.CloseHandle.argtypes = [wt.HANDLE]
+    _K32.GlobalMemoryStatusEx.argtypes = [ctypes.c_void_p]
+    _K32.Process32FirstW.argtypes = [wt.HANDLE, ctypes.c_void_p]
+    _K32.Process32NextW.argtypes = [wt.HANDLE, ctypes.c_void_p]
+    _PSAPI = ctypes.WinDLL("psapi", use_last_error=True)
+    _PSAPI.GetProcessMemoryInfo.argtypes = [wt.HANDLE, ctypes.c_void_p, wt.DWORD]
+    _PSAPI.GetProcessMemoryInfo.restype = wt.BOOL
+else:  # pragma: no cover
+    _K32 = None
+    _PSAPI = None
 
 
 def _sys_ram() -> dict[str, Any]:
+    if _K32 is None:  # pragma: no cover
+        from app.policy.memory import get_memory_snapshot
+
+        snap = get_memory_snapshot()
+        return {
+            "total_gb": snap.total_gb,
+            "used_gb": snap.used_gb,
+            "avail_gb": snap.avail_gb,
+            "used_pct": snap.used_pct,
+        }
     m = _MEMSTAT()
     m.dwLength = ctypes.sizeof(m)
     _K32.GlobalMemoryStatusEx(ctypes.byref(m))
@@ -107,6 +178,10 @@ def _sys_ram() -> dict[str, Any]:
 
 
 def _pid_rss_mb(pid: int | None = None) -> float:
+    if _K32 is None or _PSAPI is None:  # pragma: no cover
+        from app.policy.memory import get_memory_snapshot
+
+        return get_memory_snapshot().python_rss_mb
     pmc = _PMC()
     pmc.cb = ctypes.sizeof(pmc)
     if pid is None:
@@ -124,7 +199,12 @@ def _pid_rss_mb(pid: int | None = None) -> float:
 
 
 def _chromium_tree_memory_mb() -> tuple[float, int]:
-    """Sum WorkingSetSize of all descendant Chromium / node driver processes of current Python PID."""
+    """Sum WorkingSetSize of all descendant Chromium / headless processes of current Python PID."""
+    if _K32 is None:  # pragma: no cover
+        from app.policy.memory import get_memory_snapshot
+
+        snap = get_memory_snapshot()
+        return snap.chromium_rss_mb, snap.chromium_procs
     my_pid = os.getpid()
     snap = _K32.CreateToolhelp32Snapshot(TH32CS_SNAPPROCESS, 0)
     if not snap or snap == ctypes.c_void_p(-1).value:
@@ -140,7 +220,6 @@ def _chromium_tree_memory_mb() -> tuple[float, int]:
     finally:
         _K32.CloseHandle(snap)
 
-    # Walk descendants of my_pid
     children: dict[int, list[int]] = {}
     names: dict[int, str] = {}
     for pid, ppid, name in procs:
@@ -178,12 +257,22 @@ def _p95(values: list[int]) -> float:
     return float(s[idx])
 
 
-def main() -> None:
+def main() -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("--cycles", type=int, default=15)
     ap.add_argument("--minutes", type=float, default=0.0)
     ap.add_argument("--sleep-s", type=float, default=10.0)
     ap.add_argument("--out", type=str, default="eval/soak_30m_live_results.json")
+    ap.add_argument(
+        "--profile",
+        type=str,
+        default=None,
+        choices=["standard", "low_memory", "ultra_low", "custom"],
+        help="Optional memory profile override (defaults to active Settings / .env without relaxing thresholds).",
+    )
+    ap.add_argument("--warn-pct", type=int, default=None)
+    ap.add_argument("--suspend-pct", type=int, default=None)
+    ap.add_argument("--shutdown-pct", type=int, default=None)
     args = ap.parse_args()
 
     out_path = Path(args.out)
@@ -193,7 +282,11 @@ def main() -> None:
     cpu0 = time.process_time()
 
     port = _free_port()
-    srv = uvicorn.Server(uvicorn.Config(create_fixture_app("clean"), host="127.0.0.1", port=port, log_level="warning"))
+    srv = uvicorn.Server(
+        uvicorn.Config(
+            create_fixture_app("clean"), host="127.0.0.1", port=port, log_level="warning"
+        )
+    )
     th = threading.Thread(target=srv.run, daemon=True)
     th.start()
     base = f"http://127.0.0.1:{port}"
@@ -206,15 +299,25 @@ def main() -> None:
 
     tmp = Path(tempfile.mkdtemp(prefix="tp_soak_"))
     db = tmp / "testpilot.db"
-    settings = Settings(
-        data_dir=tmp,
-        db_url=f"sqlite:///{db.as_posix()}",
-        ai_provider="disabled",
-        enable_browser=True,
-        enable_ui_checks=True,
-        app_token="soak-ephemeral-token-12345",  # noqa: S106
-    )
-    cfg = Config("alembic.ini")
+    settings_kwargs: dict[str, Any] = {
+        "data_dir": tmp,
+        "db_url": f"sqlite:///{db.as_posix()}",
+        "ai_provider": "disabled",
+        "enable_browser": True,
+        "enable_ui_checks": True,
+        "app_token": "soak-ephemeral-token-12345",  # noqa: S106
+    }
+    if args.profile is not None:
+        settings_kwargs["memory_profile"] = args.profile
+    if args.warn_pct is not None:
+        settings_kwargs["memory_warn_pct"] = args.warn_pct
+    if args.suspend_pct is not None:
+        settings_kwargs["memory_suspend_pct"] = args.suspend_pct
+    if args.shutdown_pct is not None:
+        settings_kwargs["memory_shutdown_pct"] = args.shutdown_pct
+    settings = Settings(**settings_kwargs)
+
+    cfg = Config(str(_REPO_ROOT / "alembic.ini"))
     cfg.set_main_option("sqlalchemy.url", settings.resolved_db_url)
     command.upgrade(cfg, "head")
     init_db(settings)
@@ -229,113 +332,205 @@ def main() -> None:
     peak_browser_mb = 0.0
     peak_python_mb = rss_start
     started_utc = datetime.now(UTC).isoformat()
+    final_status = "completed"
+    safety_event: dict[str, Any] | None = None
+    failure_detail: str | None = None
+    cycles_wall_ms = 0
+    setup_and_launch_ms = 0
+    stop_and_settle_ms = 0
+    py_before_close = rss_start
+    br_before_close = 0.0
+    br_cnt_before = 0
+    sys_before_close = sys_start
+    py_after_close = rss_start
+    br_after_close = 0.0
+    br_cnt_after = 0
+    sys_after_close = sys_start
+    exit_code = 0
 
     t_setup_start = time.monotonic()
     try:
         with TestClient(create_app(settings)) as client:
-            pid = client.post("/api/v1/projects", headers=hdr, json={"name": "Soak", "key": "SOAK", "scope_acknowledged": True}).json()["data"]["id"]
-            env_id = client.post(
-                f"/api/v1/projects/{pid}/environments",
-                headers=hdr,
-                json={"name": "Local", "kind": "local", "base_url": base, "allow_mutations": False, "authorization_note": "30-min soak"},
-            ).json()["data"]["id"]
-            sess = client.post(
-                f"/api/v1/projects/{pid}/browser/sessions",
-                headers=hdr,
-                json={
-                    "environment_id": env_id,
-                    "scope_confirmed": True,
-                    "launch_live": True,
-                    "headless": True,
-                    "idle_timeout_seconds": max(900, int(args.minutes * 60) + 300),
-                    "start_url": f"{base}/ui-showcase?mode=flawed",
-                },
-            ).json()["data"]
-            sid = sess["id"]
-            setup_and_launch_ms = int((time.monotonic() - t_setup_start) * 1000)
-            t_cycles_start = time.monotonic()
-            deadline = (t_cycles_start + args.minutes * 60.0) if args.minutes > 0 else None
+            pid = check_soak_response(
+                "create_project",
+                client.post(
+                    "/api/v1/projects",
+                    headers=hdr,
+                    json={"name": "Soak", "key": "SOAK", "scope_acknowledged": True},
+                ),
+                cycle=0,
+                expected_statuses=(200, 201),
+            )["data"]["id"]
+            env_id = check_soak_response(
+                "create_environment",
+                client.post(
+                    f"/api/v1/projects/{pid}/environments",
+                    headers=hdr,
+                    json={
+                        "name": "Local",
+                        "kind": "local",
+                        "base_url": base,
+                        "allow_mutations": False,
+                        "authorization_note": "stability soak",
+                    },
+                ),
+                cycle=0,
+                expected_statuses=(200, 201),
+            )["data"]["id"]
 
-            idx = 0
-            while True:
-                idx += 1
-                mode = "flawed" if idx % 2 else "clean"
-                t0 = time.monotonic()
-                client.post(f"/api/v1/projects/{pid}/browser/sessions/{sid}/navigate", headers=hdr, json={"url": f"{base}/ui-showcase?mode={mode}"})
-                nav_ms = int((time.monotonic() - t0) * 1000)
-                t1 = time.monotonic()
-                client.post(f"/api/v1/projects/{pid}/browser/sessions/{sid}/capture-current", headers=hdr)
-                cap_ms = int((time.monotonic() - t1) * 1000)
-                t2 = time.monotonic()
-                client.post(f"/api/v1/projects/{pid}/browser/sessions/{sid}/scan-current", headers=hdr)
-                scan_ms = int((time.monotonic() - t2) * 1000)
-                cycle_ms = nav_ms + cap_ms + scan_ms
+            sid = ""
+            try:
+                sess = check_soak_response(
+                    "launch_session",
+                    client.post(
+                        f"/api/v1/projects/{pid}/browser/sessions",
+                        headers=hdr,
+                        json={
+                            "environment_id": env_id,
+                            "scope_confirmed": True,
+                            "launch_live": True,
+                            "headless": True,
+                            "idle_timeout_seconds": max(900, int(args.minutes * 60) + 300),
+                            "start_url": f"{base}/ui-showcase?mode=flawed",
+                        },
+                    ),
+                    cycle=0,
+                    expected_statuses=(200, 201),
+                )["data"]
+                sid = sess["id"]
+                setup_and_launch_ms = int((time.monotonic() - t_setup_start) * 1000)
+                t_cycles_start = time.monotonic()
+                deadline = (t_cycles_start + args.minutes * 60.0) if args.minutes > 0 else None
 
-                py_mb = _pid_rss_mb()
-                br_mb, br_cnt = _chromium_tree_memory_mb()
-                sr = _sys_ram()
-                peak_python_mb = max(peak_python_mb, py_mb)
-                peak_browser_mb = max(peak_browser_mb, br_mb)
-                peak_sys_used_pct = max(peak_sys_used_pct, sr["used_pct"])
-                peak_sys_used_gb = max(peak_sys_used_gb, sr["used_gb"])
-                min_sys_avail_gb = min(min_sys_avail_gb, sr["avail_gb"])
-
-                samples.append(
-                    {
-                        "cycle": idx,
-                        "elapsed_s": round(time.monotonic() - t_cycles_start, 1),
-                        "nav_ms": nav_ms,
-                        "capture_ms": cap_ms,
-                        "scan_ms": scan_ms,
-                        "cycle_ms": cycle_ms,
-                        "python_rss_mb": py_mb,
-                        "browser_rss_mb": br_mb,
-                        "browser_procs": br_cnt,
-                        "sys_used_gb": sr["used_gb"],
-                        "sys_avail_gb": sr["avail_gb"],
-                        "sys_used_pct": sr["used_pct"],
-                    }
-                )
-
-                # Flush incremental snapshot every cycle
-                if idx == 1 or idx % 5 == 0:
-                    out_path.write_text(
-                        json.dumps(
-                            {
-                                "status": "running",
-                                "started_at_utc": started_utc,
-                                "cycles_completed": idx,
-                                "elapsed_minutes": round((time.monotonic() - t_cycles_start) / 60.0, 2),
-                                "peak_python_rss_mb": peak_python_mb,
-                                "peak_browser_rss_mb": peak_browser_mb,
-                                "peak_sys_used_pct": peak_sys_used_pct,
-                                "samples_tail": samples[-5:],
-                            },
-                            indent=2,
+                idx = 0
+                while True:
+                    idx += 1
+                    mode = "flawed" if idx % 2 else "clean"
+                    t0 = time.monotonic()
+                    check_soak_response(
+                        "navigate",
+                        client.post(
+                            f"/api/v1/projects/{pid}/browser/sessions/{sid}/navigate",
+                            headers=hdr,
+                            json={"url": f"{base}/ui-showcase?mode={mode}"},
                         ),
-                        encoding="utf-8",
+                        cycle=idx,
+                    )
+                    nav_ms = int((time.monotonic() - t0) * 1000)
+                    t1 = time.monotonic()
+                    check_soak_response(
+                        "capture_current",
+                        client.post(
+                            f"/api/v1/projects/{pid}/browser/sessions/{sid}/capture-current",
+                            headers=hdr,
+                        ),
+                        cycle=idx,
+                    )
+                    cap_ms = int((time.monotonic() - t1) * 1000)
+                    t2 = time.monotonic()
+                    check_soak_response(
+                        "scan_current",
+                        client.post(
+                            f"/api/v1/projects/{pid}/browser/sessions/{sid}/scan-current",
+                            headers=hdr,
+                        ),
+                        cycle=idx,
+                    )
+                    scan_ms = int((time.monotonic() - t2) * 1000)
+                    cycle_ms = nav_ms + cap_ms + scan_ms
+
+                    py_mb = _pid_rss_mb()
+                    br_mb, br_cnt = _chromium_tree_memory_mb()
+                    sr = _sys_ram()
+                    peak_python_mb = max(peak_python_mb, py_mb)
+                    peak_browser_mb = max(peak_browser_mb, br_mb)
+                    peak_sys_used_pct = max(peak_sys_used_pct, sr["used_pct"])
+                    peak_sys_used_gb = max(peak_sys_used_gb, sr["used_gb"])
+                    min_sys_avail_gb = min(min_sys_avail_gb, sr["avail_gb"])
+
+                    samples.append(
+                        {
+                            "cycle": idx,
+                            "elapsed_s": round(time.monotonic() - t_cycles_start, 1),
+                            "nav_ms": nav_ms,
+                            "capture_ms": cap_ms,
+                            "scan_ms": scan_ms,
+                            "cycle_ms": cycle_ms,
+                            "python_rss_mb": py_mb,
+                            "browser_rss_mb": br_mb,
+                            "browser_procs": br_cnt,
+                            "sys_used_gb": sr["used_gb"],
+                            "sys_avail_gb": sr["avail_gb"],
+                            "sys_used_pct": sr["used_pct"],
+                        }
                     )
 
-                if deadline is not None:
-                    if time.monotonic() >= deadline:
+                    if idx == 1 or idx % 5 == 0:
+                        out_path.write_text(
+                            json.dumps(
+                                {
+                                    "status": "running",
+                                    "started_at_utc": started_utc,
+                                    "memory_profile": settings.effective_memory_profile_spec(),
+                                    "cycles_completed": idx,
+                                    "elapsed_minutes": round(
+                                        (time.monotonic() - t_cycles_start) / 60.0, 2
+                                    ),
+                                    "peak_python_rss_mb": peak_python_mb,
+                                    "peak_browser_rss_mb": peak_browser_mb,
+                                    "peak_sys_used_pct": peak_sys_used_pct,
+                                    "samples_tail": samples[-5:],
+                                },
+                                indent=2,
+                            ),
+                            encoding="utf-8",
+                        )
+
+                    if deadline is not None:
+                        if time.monotonic() >= deadline:
+                            break
+                        time.sleep(max(0.0, min(args.sleep_s, deadline - time.monotonic())))
+                    elif idx >= args.cycles:
                         break
-                    time.sleep(max(0.0, min(args.sleep_s, deadline - time.monotonic())))
-                elif idx >= args.cycles:
-                    break
 
-            cycles_wall_ms = int((time.monotonic() - t_cycles_start) * 1000)
-            py_before_close = _pid_rss_mb()
-            br_before_close, br_cnt_before = _chromium_tree_memory_mb()
-            sys_before_close = _sys_ram()
-
-            t_stop = time.monotonic()
-            client.post(f"/api/v1/projects/{pid}/browser/sessions/{sid}/stop", headers=hdr)
-            time.sleep(2.0)
-            stop_and_settle_ms = int((time.monotonic() - t_stop) * 1000)
-
-            py_after_close = _pid_rss_mb()
-            br_after_close, br_cnt_after = _chromium_tree_memory_mb()
-            sys_after_close = _sys_ram()
+                cycles_wall_ms = int((time.monotonic() - t_cycles_start) * 1000)
+            except SoakSafetySuspendedError as exc:
+                final_status = "safety_suspended"
+                exit_code = 2
+                safety_event = {
+                    "operation": exc.operation,
+                    "cycle": exc.cycle,
+                    "code": exc.code,
+                    "message": exc.message,
+                }
+                print(f"SAFETY_EVENT: {exc}", file=sys.stderr, flush=True)
+            except Exception as exc:
+                final_status = "failed"
+                exit_code = 1
+                failure_detail = str(exc)
+                print(f"SOAK_FAILED: {exc}", file=sys.stderr, flush=True)
+            finally:
+                py_before_close = _pid_rss_mb()
+                br_before_close, br_cnt_before = _chromium_tree_memory_mb()
+                sys_before_close = _sys_ram()
+                t_stop = time.monotonic()
+                if sid:
+                    try:
+                        client.post(
+                            f"/api/v1/projects/{pid}/browser/sessions/{sid}/stop",
+                            headers=hdr,
+                        )
+                    except Exception as stop_exc:
+                        print(
+                            f"WARN: session stop failed during teardown: {stop_exc}",
+                            file=sys.stderr,
+                            flush=True,
+                        )
+                time.sleep(2.0)
+                stop_and_settle_ms = int((time.monotonic() - t_stop) * 1000)
+                py_after_close = _pid_rss_mb()
+                br_after_close, br_cnt_after = _chromium_tree_memory_mb()
+                sys_after_close = _sys_ram()
     finally:
         get_engine().dispose()
         srv.should_exit = True
@@ -351,14 +546,17 @@ def main() -> None:
     first_br = samples[0]["browser_rss_mb"] if samples else 0.0
     last_br = samples[-1]["browser_rss_mb"] if samples else 0.0
 
-    report = {
-        "status": "completed",
+    report: dict[str, Any] = {
+        "status": final_status,
         "started_at_utc": started_utc,
         "completed_at_utc": datetime.now(UTC).isoformat(),
         "ai_provider": "disabled",
+        "memory_profile": settings.effective_memory_profile_spec(),
         "target_minutes": args.minutes,
         "sleep_interval_s": args.sleep_s,
         "cycles_completed": len(samples),
+        "safety_event": safety_event,
+        "failure_detail": failure_detail,
         "timing_breakdown": {
             "setup_and_browser_launch_ms": setup_and_launch_ms,
             "cycles_wall_ms_incl_sleeps": cycles_wall_ms,
@@ -401,7 +599,8 @@ def main() -> None:
     }
     out_path.write_text(json.dumps(report, indent=2), encoding="utf-8")
     print(json.dumps({k: v for k, v in report.items() if k != "samples"}, indent=2))
+    return exit_code
 
 
 if __name__ == "__main__":
-    main()
+    raise SystemExit(main())

@@ -20,11 +20,11 @@ CASE_TYPES = [
 st.set_page_config(page_title="Test Design — TestPilot AI", layout="wide")
 client = get_client()
 active_project = render_sidebar_project_selector(client)
-st.title("Test Design (AI Drafts & Review)")
-st.warning(
-    "**EXPERIMENTAL AI DRAFTING** — Local AI test generation has **not yet passed NFR-07** "
-    "(≥80% usable on 30 live cases). Review every draft carefully against confirmed requirements, "
-    "or author test cases manually on the **Test Cases** page (works fully offline)."
+st.title("Test Design (Deterministic & AI Drafts)")
+st.info(
+    "**Deterministic mode is the default** (instant, 100% offline, EP/BVA/state-transitions/decision tables/"
+    "pairwise — zero LLM required). Optional Ollama-assisted drafting remains **EXPERIMENTAL** (NFR-07 unmet). "
+    "All generated cases require human review before approval."
 )
 
 if active_project is None:
@@ -49,34 +49,146 @@ else:
         f"{r['display_id']} — {r['title']} (rev {r['revision_no']})": r["current_revision_id"]
         for r in reqs
     }
+    gen_mode = st.radio(
+        "Generation Mode",
+        options=["deterministic", "ollama", "hybrid"],
+        format_func=lambda m: {
+            "deterministic": "Deterministic (Default — EP, BVA, State Transitions, Offline)",
+            "ollama": "Ollama-assisted (EXPERIMENTAL — requires local Ollama)",
+            "hybrid": "Hybrid (Deterministic + optional Ollama enrichment)",
+        }[m],
+        horizontal=True,
+    )
     with st.form("gen_cases_form"):
         selected_reqs = st.multiselect("Target Requirement Revisions", options=list(req_map.keys()))
         selected_types = st.multiselect(
             "Testing Techniques", options=CASE_TYPES, default=["positive", "negative", "boundary"]
         )
-        max_cases = st.slider("Max cases per job (default 2 for CPU stability)", min_value=1, max_value=10, value=2)
+        max_cases = st.slider("Max cases per requirement / job", min_value=1, max_value=10, value=6)
         instructions = st.text_area(
-            "Additional instructions (optional)",
+            "Additional instructions (optional, Ollama/Hybrid modes)",
             placeholder="Focus on edge values and clear error messages.",
         )
-        if st.form_submit_button("Generate Draft Cases"):
+        with st.expander("Optional: Decision Table & Pairwise Inputs (Deterministic)"):
+            dt_raw = st.text_input(
+                "Decision conditions (comma-separated, max 4)",
+                placeholder="Cart non-empty, Address valid, Stock available",
+            )
+            pw_raw = st.text_area(
+                "Pairwise dimensions JSON",
+                placeholder='{"viewport": ["desktop", "mobile"], "role": ["guest", "member"]}',
+            )
+        if st.form_submit_button("Generate Preview Cases"):
             if not selected_reqs:
                 st.warning("Select at least one requirement.")
             else:
+                dt_conds = [c.strip() for c in dt_raw.split(",") if c.strip()]
+                pw_dims: dict[str, list[str]] = {}
+                if pw_raw.strip():
+                    import json as _json
+
+                    try:
+                        parsed_pw = _json.loads(pw_raw)
+                        if isinstance(parsed_pw, dict):
+                            pw_dims = {
+                                str(k): [str(v) for v in vals]
+                                for k, vals in parsed_pw.items()
+                                if isinstance(vals, list)
+                            }
+                    except _json.JSONDecodeError:
+                        st.error("Pairwise dimensions must be valid JSON.")
+                        st.stop()
                 try:
-                    data = client.post(
-                        f"/projects/{pid}/ai/test-cases",
+                    resp = client.post(
+                        f"/projects/{pid}/design/generate",
                         json_body={
                             "requirement_revision_ids": [req_map[k] for k in selected_reqs],
+                            "mode": gen_mode,
                             "types": selected_types or ["positive"],
-                            "max_cases": max_cases,
+                            "max_cases_per_req": max_cases,
                             "instructions": instructions,
+                            "decision_conditions": dt_conds,
+                            "pairwise_dimensions": pw_dims,
+                            "save_as_drafts": False,
                         },
                     ).get("data", {})
-                    st.session_state["last_gen_job"] = data["job_id"]
-                    st.info(f"Generation job queued: `{data['job_id']}`")
+                    st.session_state["last_det_preview"] = resp
+                    if resp.get("queued_job_id"):
+                        st.session_state["last_gen_job"] = resp["queued_job_id"]
+                        st.info(f"AI job queued: `{resp['queued_job_id']}`")
+                    if resp.get("ai_note"):
+                        st.warning(resp["ai_note"])
+                    if resp.get("preview_cases"):
+                        st.success(
+                            f"Generated {len(resp['preview_cases'])} deterministic preview case(s) — review, edit, and save below."
+                        )
                 except ApiClientError as exc:
                     st.error(exc.message)
+
+det_preview = st.session_state.get("last_det_preview")
+if det_preview and det_preview.get("preview_cases"):
+    st.subheader("Deterministic Preview (Edit Before Saving to Draft Queue)")
+    edited_to_save: list[dict] = []
+    for idx, pc in enumerate(det_preview["preview_cases"]):
+        with st.expander(
+            f"[{pc.get('test_technique')}] {', '.join(pc.get('requirement_refs', []))} — {pc['title']} ({pc['priority']})"
+        ):
+            keep = st.checkbox("Include when saving drafts", value=True, key=f"det_keep_{idx}")
+            e_title = st.text_input("Title", value=pc["title"], key=f"det_title_{idx}")
+            e_pri = st.selectbox(
+                "Priority",
+                options=["P0", "P1", "P2", "P3"],
+                index=["P0", "P1", "P2", "P3"].index(pc["priority"])
+                if pc["priority"] in {"P0", "P1", "P2", "P3"}
+                else 2,
+                key=f"det_pri_{idx}",
+            )
+            e_exp = st.text_area(
+                "Expected Summary", value=pc["expected_summary"], key=f"det_exp_{idx}"
+            )
+            st.caption(
+                f"Source: `{pc.get('provenance', 'deterministic')}` · Confidence: `{pc.get('confidence')}` · "
+                f"Consistency: `{pc.get('consistency_status', 'OK')}`"
+            )
+            if pc.get("unanswered_questions"):
+                st.warning("Unanswered questions: " + "; ".join(pc["unanswered_questions"]))
+            if keep:
+                edited_to_save.append(
+                    {
+                        "title": e_title,
+                        "case_type": pc["type"],
+                        "priority": e_pri,
+                        "preconditions": pc.get("preconditions", []),
+                        "steps": pc.get("steps", []),
+                        "expected_summary": e_exp,
+                        "requirement_revision_ids": [pc["requirement_revision_id"]],
+                        "assumptions": pc.get("assumptions", []),
+                        "questions": pc.get("unanswered_questions", []),
+                        "test_technique": pc.get("test_technique", "deterministic"),
+                        "confidence": pc.get("confidence", "deterministic_high"),
+                        "provenance_source": "deterministic",
+                        "test_objective": pc.get("test_objective", ""),
+                        "confirmed_facts": pc.get("confirmed_facts", []),
+                        "confirm_duplicate": True,
+                    }
+                )
+    if st.button("Save Selected Preview Cases as Drafts"):
+        try:
+            saved_out = client.post(
+                f"/projects/{pid}/design/save-drafts",
+                json_body={"cases": edited_to_save},
+            ).get("data", {})
+            st.success(f"Saved {saved_out.get('count', 0)} draft case(s) to the Review Queue.")
+            st.session_state.pop("last_det_preview", None)
+            st.rerun()
+        except ApiClientError as exc:
+            st.error(exc.message)
+    if det_preview.get("decision_tables"):
+        st.markdown("**Decision Table Rules**")
+        st.dataframe(det_preview["decision_tables"], use_container_width=True)
+    if det_preview.get("pairwise_matrix"):
+        st.markdown("**Pairwise Covering Array**")
+        st.dataframe(det_preview["pairwise_matrix"], use_container_width=True)
 
 gen_job_id = st.session_state.get("last_gen_job")
 if gen_job_id:
@@ -186,7 +298,9 @@ else:
                     f"Generated expected: *{issue.get('generated_expected')}*"
                 )
             if prov.get("test_objective"):
-                st.write(f"**Objective:** {prov['test_objective']} · **Technique:** `{prov.get('test_technique', '')}`")
+                st.write(
+                    f"**Objective:** {prov['test_objective']} · **Technique:** `{prov.get('test_technique', '')}`"
+                )
             st.write(f"**Expected Summary:** {case['expected_summary']}")
             if prov.get("confirmed_facts"):
                 st.write("**Confirmed Facts:** " + "; ".join(prov["confirmed_facts"]))

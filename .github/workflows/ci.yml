@@ -1,0 +1,106 @@
+name: TestPilot CI
+
+on:
+  push:
+    branches: ["main"]
+    tags: ["v*"]
+  pull_request:
+    branches: ["main"]
+  workflow_dispatch:
+
+jobs:
+  quality-and-tests:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      AI_PROVIDER: disabled
+      ENABLE_BROWSER: "true"
+      ENABLE_UI_CHECKS: "true"
+      ENABLE_API_LAB: "true"
+      ENABLE_REPORTING: "true"
+      ENABLE_AGENT: "true"
+      MEMORY_SAFEGUARDS_ENABLED: "false"
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python 3.12
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+
+      - name: Install package, dev tools, and Playwright Chromium
+        run: |
+          python -m pip install --upgrade pip
+          pip install -e ".[dev,browser]"
+          playwright install --with-deps chromium
+
+      - name: Ruff lint
+        run: python -m ruff check app ui demo tests
+
+      - name: Static type check (mypy)
+        run: python -m mypy app
+
+      - name: Verify fresh Alembic migration & roundtrip
+        run: |
+          alembic upgrade head
+          python -m pytest tests/integration/test_migration_roundtrip.py -v
+
+      - name: Run offline pytest suite with coverage
+        run: python -m pytest -m "not ollama" -v --cov=app --cov-report=term-missing --cov-report=xml:coverage.xml
+
+      - name: Upload coverage artifact
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: coverage-xml
+          path: coverage.xml
+          retention-days: 14
+
+  security-scan:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python 3.12
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install security scanners
+        run: |
+          python -m pip install --upgrade pip
+          pip install -e . bandit pip-audit
+
+      - name: Run Bandit static security scan (medium/high severity)
+        run: bandit -r app -ll -q
+
+      - name: Run pip-audit dependency scan (documented upstream pillow ImageMath exception only)
+        run: pip-audit --desc --ignore-vuln CVE-2026-137940
+
+  secret-scan:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    steps:
+      - name: Checkout full history for secret scanning
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Install pinned Gitleaks binary (v8.24.2)
+        run: |
+          set -euo pipefail
+          curl -fsSL https://github.com/gitleaks/gitleaks/releases/download/v8.24.2/gitleaks_8.24.2_linux_x64.tar.gz -o /tmp/gitleaks.tar.gz
+          tar -xzf /tmp/gitleaks.tar.gz -C /tmp gitleaks
+          /tmp/gitleaks version
+
+      - name: Run Gitleaks on full git history and working tree (redacted output)
+        run: |
+          set -euo pipefail
+          /tmp/gitleaks detect --source . --config .gitleaks.toml --gitleaks-ignore-path .gitleaksignore --verbose --redact --no-banner --exit-code 1
+          /tmp/gitleaks dir . --config .gitleaks.toml --gitleaks-ignore-path .gitleaksignore --verbose --redact --no-banner --exit-code 1

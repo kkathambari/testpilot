@@ -54,7 +54,9 @@ with tab_plan:
             env_options[f"{e['name']} ({e['kind']} · {e['base_url']})"] = e["id"]
         env_label = st.selectbox("Authorized Environment", options=list(env_options.keys()))
         target_url = st.text_input("Approved Page URL (for UI/text scan, optional)", value="")
-        api_path = st.text_input("Approved Relative API Path (optional)", value="/api/orders/sample")
+        api_path = st.text_input(
+            "Approved Relative API Path (optional)", value="/api/orders/sample"
+        )
         if st.form_submit_button("Propose Bounded Plan (No Execution)"):
             try:
                 task = client.post(
@@ -92,7 +94,9 @@ with tab_tasks:
                 st.markdown("**Proposed Tool Steps (Allowlisted)**")
                 st.dataframe(t["plan"], use_container_width=True)
             c1, c2, c3 = st.columns(3)
-            if t["state"] == "Validated" and c1.button("Approve Exact Plan Hash", key=f"app_{t['id']}"):
+            if t["state"] == "Validated" and c1.button(
+                "Approve Exact Plan Hash", key=f"app_{t['id']}"
+            ):
                 try:
                     client.post(
                         f"/projects/{pid}/agent/tasks/{t['id']}/approve",
@@ -101,13 +105,17 @@ with tab_tasks:
                     st.rerun()
                 except ApiClientError as exc:
                     st.error(exc.message)
-            if t["state"] == "Approved" and c1.button("Execute Approved Plan", key=f"exe_{t['id']}"):
+            if t["state"] == "Approved" and c1.button(
+                "Execute Approved Plan", key=f"exe_{t['id']}"
+            ):
                 try:
                     client.post(f"/projects/{pid}/agent/tasks/{t['id']}/execute", timeout=120.0)
                     st.rerun()
                 except ApiClientError as exc:
                     st.error(exc.message)
-            if t["state"] not in {"Completed", "Canceled"} and c2.button("Cancel Task", key=f"can_{t['id']}"):
+            if t["state"] not in {"Completed", "Canceled"} and c2.button(
+                "Cancel Task", key=f"can_{t['id']}"
+            ):
                 try:
                     client.post(f"/projects/{pid}/agent/tasks/{t['id']}/cancel")
                     st.rerun()

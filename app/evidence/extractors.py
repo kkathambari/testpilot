@@ -7,10 +7,6 @@ import zipfile
 from dataclasses import dataclass
 from pathlib import Path
 
-from docx import Document as DocxDocument
-from pypdf import PdfReader
-from pypdf.errors import PdfReadError
-
 from app.domain.enums import PayloadTooLargeError, ValidationError
 
 ALLOWED_SOURCE_EXTENSIONS = {".txt", ".md", ".markdown", ".pdf", ".docx"}
@@ -82,6 +78,9 @@ def extract_source_text(
         return ExtractionResult(extracted_text=cleaned, mime_type=mime, extension=ext)
 
     if ext == ".pdf":
+        from pypdf import PdfReader
+        from pypdf.errors import PdfReadError
+
         if not data.startswith(b"%PDF-"):
             raise ValidationError(
                 "File has a .pdf extension but invalid PDF signature.",
@@ -158,6 +157,8 @@ def extract_source_text(
                     "DOCX uncompressed content exceeds safety limit.",
                     code="docx_bomb_guard",
                 )
+        from docx import Document as DocxDocument
+
         document = DocxDocument(io.BytesIO(data))
         parts: list[str] = []
         for para in document.paragraphs:

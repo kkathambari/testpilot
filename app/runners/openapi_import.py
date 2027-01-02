@@ -175,7 +175,9 @@ def _extract_security_refs(
             elif stype == "apikey":
                 secret_refs.add("auth_api_key")
                 placeholders.add("api_key")
-            elif stype == "basic" or (stype == "http" and str(sch.get("scheme") or "").lower() == "basic"):
+            elif stype == "basic" or (
+                stype == "http" and str(sch.get("scheme") or "").lower() == "basic"
+            ):
                 secret_refs.add("auth_basic")
                 placeholders.add("basic_auth")
             elif stype in {"oauth2", "openidconnect"}:
@@ -202,7 +204,9 @@ def _flag_scripts(obj: Any, warnings: list[str], ctx: str) -> None:
 def parse_openapi_spec(raw_bytes: bytes) -> OpenApiImportResult:
     """Statically parse an OpenAPI 3.x or Swagger 2.0 JSON document without executing anything."""
     if len(raw_bytes) > MAX_COLLECTION_BYTES:
-        raise ValueError(f"Spec file exceeds {MAX_COLLECTION_BYTES // (1024 * 1024)} MB safety limit.")
+        raise ValueError(
+            f"Spec file exceeds {MAX_COLLECTION_BYTES // (1024 * 1024)} MB safety limit."
+        )
     try:
         root = json.loads(raw_bytes.decode("utf-8"))
     except (UnicodeDecodeError, json.JSONDecodeError) as exc:
@@ -238,7 +242,9 @@ def parse_openapi_spec(raw_bytes: bytes) -> OpenApiImportResult:
     drafts: list[ImportedApiDraft] = []
     for raw_path, path_item in paths_obj.items():
         if len(drafts) >= MAX_IMPORTED_REQUESTS:
-            warnings.append(f"Reached import cap of {MAX_IMPORTED_REQUESTS} requests; remaining skipped.")
+            warnings.append(
+                f"Reached import cap of {MAX_IMPORTED_REQUESTS} requests; remaining skipped."
+            )
             break
         if not isinstance(path_item, dict):
             continue
@@ -249,24 +255,32 @@ def parse_openapi_spec(raw_bytes: bytes) -> OpenApiImportResult:
         # Convert path placeholders {id} to {{id}} template vars matching API Lab conventions
         tpl_path = _PATH_PARAM_RE.sub(r"{{\1}}", norm_path)
         path_vars = _PATH_PARAM_RE.findall(norm_path)
-        common_params = path_item.get("parameters") if isinstance(path_item.get("parameters"), list) else []
+        common_params = (
+            path_item.get("parameters") if isinstance(path_item.get("parameters"), list) else []
+        )
 
         for raw_method, op in path_item.items():
             if len(drafts) >= MAX_IMPORTED_REQUESTS:
-                warnings.append(f"Reached import cap of {MAX_IMPORTED_REQUESTS} requests; remaining skipped.")
+                warnings.append(
+                    f"Reached import cap of {MAX_IMPORTED_REQUESTS} requests; remaining skipped."
+                )
                 break
             method = str(raw_method).upper().strip()
             if method not in _ALLOWED_METHODS or not isinstance(op, dict):
                 continue
 
-            summary = str(op.get("summary") or op.get("operationId") or f"{method} {norm_path}").strip()
+            summary = str(
+                op.get("summary") or op.get("operationId") or f"{method} {norm_path}"
+            ).strip()
             ctx = f"{method} {norm_path}"
             _flag_scripts(op, warnings, ctx)
 
             unresolved: set[str] = set(path_vars)
             query: dict[str, str] = {}
             headers: dict[str, str] = {}
-            secret_refs, sec_placeholders = _extract_security_refs(root, op, is_swagger2, warnings, ctx)
+            secret_refs, sec_placeholders = _extract_security_refs(
+                root, op, is_swagger2, warnings, ctx
+            )
             unresolved.update(sec_placeholders)
 
             raw_op_params = op.get("parameters")

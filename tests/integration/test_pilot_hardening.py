@@ -18,6 +18,7 @@ def test_finding_evidence_statuses_health_memory_and_pilot_dashboard(tmp_path: P
     data_dir.mkdir(parents=True, exist_ok=True)
     db_path = data_dir / "testpilot.db"
     settings = Settings(
+        _env_file=None,
         data_dir=data_dir,
         db_url=f"sqlite:///{db_path.as_posix()}",
         ai_provider="disabled",
@@ -88,17 +89,31 @@ def test_finding_evidence_statuses_health_memory_and_pilot_dashboard(tmp_path: P
             assert row1["confidence_label"] == "candidate"
 
             # Explicit review statuses: NEW -> CONFIRMED, FALSE_POSITIVE, NEEDS_CLARIFICATION
-            assert client.post(
-                f"/api/v1/projects/{pid}/findings/{f1_id}/review",
-                headers=hdr,
-                json={"expected_version": 1, "status": "CONFIRMED", "review_note": "Verified on staging"},
-            ).json()["data"]["status"] == "CONFIRMED"
+            assert (
+                client.post(
+                    f"/api/v1/projects/{pid}/findings/{f1_id}/review",
+                    headers=hdr,
+                    json={
+                        "expected_version": 1,
+                        "status": "CONFIRMED",
+                        "review_note": "Verified on staging",
+                    },
+                ).json()["data"]["status"]
+                == "CONFIRMED"
+            )
 
-            assert client.post(
-                f"/api/v1/projects/{pid}/findings/{f2_id}/review",
-                headers=hdr,
-                json={"expected_version": 1, "status": "FALSE_POSITIVE", "review_note": "Brand style"},
-            ).json()["data"]["status"] == "FALSE_POSITIVE"
+            assert (
+                client.post(
+                    f"/api/v1/projects/{pid}/findings/{f2_id}/review",
+                    headers=hdr,
+                    json={
+                        "expected_version": 1,
+                        "status": "FALSE_POSITIVE",
+                        "review_note": "Brand style",
+                    },
+                ).json()["data"]["status"]
+                == "FALSE_POSITIVE"
+            )
 
             # 3) Pilot Comparison Dashboard aggregates logged runs + live findings requiring review
             comp = client.post(
@@ -116,7 +131,9 @@ def test_finding_evidence_statuses_health_memory_and_pilot_dashboard(tmp_path: P
             )
             assert comp.status_code == 201
 
-            dash = client.get(f"/api/v1/projects/{pid}/pilot/comparisons", headers=hdr).json()["data"]
+            dash = client.get(f"/api/v1/projects/{pid}/pilot/comparisons", headers=hdr).json()[
+                "data"
+            ]
             assert dash["sessions_count"] == 1
             assert dash["totals"]["manual_minutes"] == 60
             assert dash["totals"]["assisted_minutes"] == 35

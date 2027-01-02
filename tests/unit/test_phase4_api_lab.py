@@ -113,8 +113,16 @@ def test_postman_import_static_maps_requests_and_flags_scripts_and_auth() -> Non
                         "event": [{"listen": "test", "script": {"exec": ["pm.test('ok')"]}}],
                         "request": {
                             "method": "GET",
-                            "url": {"raw": "{{baseUrl}}/api/orders/sample?expand={{mode}}", "query": [{"key": "expand", "value": "{{mode}}"}]},
-                            "header": [{"key": "Authorization", "value": "Bearer super-secret-do-not-import"}],
+                            "url": {
+                                "raw": "{{baseUrl}}/api/orders/sample?expand={{mode}}",
+                                "query": [{"key": "expand", "value": "{{mode}}"}],
+                            },
+                            "header": [
+                                {
+                                    "key": "Authorization",
+                                    "value": "Bearer super-secret-do-not-import",
+                                }
+                            ],
                             "auth": {"type": "bearer"},
                         },
                     },
@@ -123,7 +131,10 @@ def test_postman_import_static_maps_requests_and_flags_scripts_and_auth() -> Non
                         "request": {
                             "method": "POST",
                             "url": "https://external.example.com/api/orders/create",
-                            "body": {"mode": "raw", "raw": '{"customer_name": "Demo", "quantity": 2}'},
+                            "body": {
+                                "mode": "raw",
+                                "raw": '{"customer_name": "Demo", "quantity": 2}',
+                            },
                         },
                     },
                 ],

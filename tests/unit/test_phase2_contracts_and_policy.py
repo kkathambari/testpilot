@@ -29,8 +29,14 @@ def test_action_plan_validation_rejects_unsafe_paths_and_actions() -> None:
             "name": "View order details",
             "steps": [
                 {"action": "navigate", "path": "/orders"},
-                {"action": "click", "locator": {"by": "role", "role": "link", "value": "Sample order"}},
-                {"action": "assert_visible", "locator": {"by": "role", "role": "heading", "value": "Order details"}},
+                {
+                    "action": "click",
+                    "locator": {"by": "role", "role": "link", "value": "Sample order"},
+                },
+                {
+                    "action": "assert_visible",
+                    "locator": {"by": "role", "role": "heading", "value": "Order details"},
+                },
             ],
         }
     )
@@ -54,7 +60,10 @@ def test_action_plan_validation_rejects_unsafe_paths_and_actions() -> None:
     # Role locator missing role rejected
     with pytest.raises(PydanticValidationError):
         ActionPlan.model_validate(
-            {"name": "Bad loc", "steps": [{"action": "click", "locator": {"by": "role", "value": "Go"}}]}
+            {
+                "name": "Bad loc",
+                "steps": [{"action": "click", "locator": {"by": "role", "value": "Go"}}],
+            }
         )
 
     # Export is labeled review-only/UNVERIFIED
@@ -67,10 +76,17 @@ def test_action_plan_validation_rejects_unsafe_paths_and_actions() -> None:
 @pytest.mark.unit
 def test_policy_adapter_scope_and_approval_checks() -> None:
     assert extract_origin("http://127.0.0.1:9001/orders?token=secret") == "http://127.0.0.1:9001"
-    assert sanitize_route("http://127.0.0.1:9001/orders?token=secret#frag") == "http://127.0.0.1:9001/orders"
+    assert (
+        sanitize_route("http://127.0.0.1:9001/orders?token=secret#frag")
+        == "http://127.0.0.1:9001/orders"
+    )
 
-    assert is_url_in_scope("http://127.0.0.1:9001/orders/sample", allowed_origins=["http://127.0.0.1:9001"])
-    assert not is_url_in_scope("https://evil.example.com/orders", allowed_origins=["http://127.0.0.1:9001"])
+    assert is_url_in_scope(
+        "http://127.0.0.1:9001/orders/sample", allowed_origins=["http://127.0.0.1:9001"]
+    )
+    assert not is_url_in_scope(
+        "https://evil.example.com/orders", allowed_origins=["http://127.0.0.1:9001"]
+    )
     assert not is_url_in_scope(
         "http://127.0.0.1:9001/admin",
         allowed_origins=["http://127.0.0.1:9001"],
@@ -85,7 +101,12 @@ def test_policy_adapter_scope_and_approval_checks() -> None:
         validate_browser_environment("local", "http://127.0.0.1:9001", allowed_paths=["../escape"])
 
     plan = ActionPlan.model_validate(
-        {"name": "Mut", "steps": [{"action": "fill", "locator": {"by": "label", "value": "Email"}, "value": "a@b.c"}]}
+        {
+            "name": "Mut",
+            "steps": [
+                {"action": "fill", "locator": {"by": "label", "value": "Email"}, "value": "a@b.c"}
+            ],
+        }
     )
     h1 = compute_plan_hash(plan, scope_origin="http://127.0.0.1:9001", env_id="env1")
 
@@ -145,7 +166,9 @@ def test_contracts_validation_branches_and_full_export() -> None:
     # Missing/invalid paths
     for bad in ("orders", "//evil.example.com/a", "http://evil/a"):
         with pytest.raises(PydanticValidationError):
-            ActionPlan.model_validate({"name": "BadPath", "steps": [{"action": "navigate", "path": bad}]})
+            ActionPlan.model_validate(
+                {"name": "BadPath", "steps": [{"action": "navigate", "path": bad}]}
+            )
 
     with pytest.raises(PydanticValidationError):
         ActionPlan.model_validate({"name": "NoPath", "steps": [{"action": "navigate"}]})
@@ -158,22 +181,34 @@ def test_contracts_validation_branches_and_full_export() -> None:
 
     with pytest.raises(PydanticValidationError):
         ActionPlan.model_validate(
-            {"name": "NoFillVal", "steps": [{"action": "fill", "locator": {"by": "css", "value": "#a"}}]}
+            {
+                "name": "NoFillVal",
+                "steps": [{"action": "fill", "locator": {"by": "css", "value": "#a"}}],
+            }
         )
 
     with pytest.raises(PydanticValidationError):
         ActionPlan.model_validate(
-            {"name": "NoExpText", "steps": [{"action": "assert_text", "locator": {"by": "css", "value": "#a"}}]}
+            {
+                "name": "NoExpText",
+                "steps": [{"action": "assert_text", "locator": {"by": "css", "value": "#a"}}],
+            }
         )
 
     with pytest.raises(PydanticValidationError):
         ActionPlan.model_validate(
-            {"name": "NoExpVal", "steps": [{"action": "assert_value", "locator": {"by": "css", "value": "#a"}}]}
+            {
+                "name": "NoExpVal",
+                "steps": [{"action": "assert_value", "locator": {"by": "css", "value": "#a"}}],
+            }
         )
 
     with pytest.raises(PydanticValidationError):
         ActionPlan.model_validate(
-            {"name": "NoExpCnt", "steps": [{"action": "assert_count", "locator": {"by": "css", "value": "li"}}]}
+            {
+                "name": "NoExpCnt",
+                "steps": [{"action": "assert_count", "locator": {"by": "css", "value": "li"}}],
+            }
         )
 
     # Plan exercising every action & locator type for export_playwright_python()
@@ -185,15 +220,34 @@ def test_contracts_validation_branches_and_full_export() -> None:
                 {"action": "navigate", "path": "/form"},
                 {"action": "click", "locator": {"by": "test_id", "value": "open-btn"}},
                 {"action": "fill", "locator": {"by": "label", "value": "User"}, "value": "alice"},
-                {"action": "fill", "locator": {"by": "css", "value": "#pw"}, "secret_ref": "DEMO_PW"},
+                {
+                    "action": "fill",
+                    "locator": {"by": "css", "value": "#pw"},
+                    "secret_ref": "DEMO_PW",
+                },
                 {"action": "select", "locator": {"by": "css", "value": "#role"}, "value": "qa"},
                 {"action": "check", "locator": {"by": "css", "value": "#agree"}},
                 {"action": "wait_for", "locator": {"by": "css", "value": "#done"}},
-                {"action": "assert_visible", "locator": {"by": "role", "role": "heading", "value": "OK"}},
-                {"action": "assert_text", "locator": {"by": "css", "value": "#msg"}, "expected": "Saved"},
+                {
+                    "action": "assert_visible",
+                    "locator": {"by": "role", "role": "heading", "value": "OK"},
+                },
+                {
+                    "action": "assert_text",
+                    "locator": {"by": "css", "value": "#msg"},
+                    "expected": "Saved",
+                },
                 {"action": "assert_url", "expected": "/form"},
-                {"action": "assert_count", "locator": {"by": "css", "value": "li"}, "expected_count": 2},
-                {"action": "assert_value", "locator": {"by": "css", "value": "#role"}, "expected": "qa"},
+                {
+                    "action": "assert_count",
+                    "locator": {"by": "css", "value": "li"},
+                    "expected_count": 2,
+                },
+                {
+                    "action": "assert_value",
+                    "locator": {"by": "css", "value": "#role"},
+                    "expected": "qa",
+                },
             ],
         }
     )
@@ -202,7 +256,7 @@ def test_contracts_validation_branches_and_full_export() -> None:
     assert canon["name"] == "All actions"
     code = export_playwright_python(full_plan, base_url_placeholder="http://127.0.0.1:9001")
     for snippet in (
-        'page.get_by_test_id(\'open-btn\').click()',
+        "page.get_by_test_id('open-btn').click()",
         "os.environ['DEMO_PW']",
         ".select_option('qa')",
         ".check()",

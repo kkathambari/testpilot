@@ -6,7 +6,6 @@ import csv
 import io
 from typing import Any
 
-from openpyxl import Workbook
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
@@ -21,12 +20,13 @@ from app.db.models import (
     Requirement,
     RequirementRevision,
     TestCase,
+    Workflow,
 )
 from app.db.repositories import get_project_or_404, record_audit_event
 from app.domain.enums import CaseLifecycle, ValidationError
 from app.domain.time_utils import format_local
 from app.evidence.storage import write_bytes_atomic
-from app.policy.redaction import sanitize_spreadsheet_cell
+from app.policy.redaction import redact_for_export
 
 # Stable export column schemas (SRS Section 12.1)
 CASE_STEP_COLUMNS = [
@@ -78,6 +78,8 @@ BUG_COLUMNS = [
     "Status",
     "Reproducibility",
     "Linked Case",
+    "Linked Workflow",
+    "Linked Requirement",
     "Evidence IDs",
     "Created At",
     "Updated At",
@@ -90,12 +92,14 @@ def _write_csv_bytes(headers: list[str], rows: list[list[Any]]) -> bytes:
     writer = csv.writer(buf, lineterminator="\r\n")
     writer.writerow(headers)
     for row in rows:
-        writer.writerow([sanitize_spreadsheet_cell(val) for val in row])
+        writer.writerow([redact_for_export(val) for val in row])
     # UTF-8 with BOM for Windows Excel compatibility (Section 12.1)
     return buf.getvalue().encode("utf-8-sig")
 
 
 def _write_xlsx_bytes(sheets: list[tuple[str, list[str], list[list[Any]]]]) -> bytes:
+    from openpyxl import Workbook
+
     wb = Workbook()
     first = True
     for sheet_name, headers, rows in sheets:
@@ -105,7 +109,7 @@ def _write_xlsx_bytes(sheets: list[tuple[str, list[str], list[list[Any]]]]) -> b
         ws.title = sheet_name
         ws.append(headers)
         for row in rows:
-            safe_row = [sanitize_spreadsheet_cell(val) for val in row]
+            safe_row = [redact_for_export(val) for val in row]
             ws.append(safe_row)
         # Force all cells to text format so formula-like strings remain literal text (FR-107).
         for row_cells in ws.iter_rows(min_row=2):
@@ -234,10 +238,29 @@ def _collect_bug_rows(
         .scalars()
         .all()
     }
+    reqs = {
+        r.id: r.display_id
+        for r in session.execute(select(Requirement).where(Requirement.project_id == project.id))
+        .scalars()
+        .all()
+    }
+    wf_by_case: dict[str, tuple[str, str]] = {}
+    for wf in (
+        session.execute(
+            select(Workflow).where(
+                Workflow.project_id == project.id, Workflow.archived_at.is_(None)
+            )
+        )
+        .scalars()
+        .all()
+    ):
+        if wf.case_id:
+            wf_by_case[wf.case_id] = (wf.display_id, reqs.get(wf.requirement_id or "", ""))
 
     rows: list[list[Any]] = []
     for bug in bugs:
         steps_text = "\n".join(f"{i}. {s}" for i, s in enumerate(bug.steps_json, start=1))
+        linked_wf, linked_req = wf_by_case.get(bug.related_case_id or "", ("", ""))
         rows.append(
             [
                 bug.display_id,
@@ -255,6 +278,8 @@ def _collect_bug_rows(
                 bug.status,
                 bug.reproducibility,
                 cases.get(bug.related_case_id or "", ""),
+                linked_wf,
+                linked_req,
                 "",
                 format_local(bug.created_at, project.timezone),
                 format_local(bug.updated_at, project.timezone),

@@ -133,7 +133,6 @@ class Build(Base):
     )
 
 
-
 class AuditEvent(Base):
     __tablename__ = "audit_events"
     __table_args__ = (Index("ix_audit_proj_ts", "project_id", "created_at"),)
@@ -180,5 +179,3 @@ class AppSetting(Base):
     updated_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), default=utc_now, onupdate=utc_now, nullable=False
     )
-
-

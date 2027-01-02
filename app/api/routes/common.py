@@ -19,6 +19,7 @@ from app.jobs.worker import execute_job
 
 router = APIRouter(prefix="/api/v1", dependencies=[Depends(require_token)])
 
+
 def _envelope(
     data: Any, request: Request, extra_meta: dict[str, Any] | None = None
 ) -> dict[str, Any]:
@@ -62,5 +63,3 @@ def _submit_job(
         execute_job(session, job, provider)
         session.refresh(job)
     return job
-
-

@@ -81,4 +81,6 @@ def format_boundaries_for_prompt(
     if not items:
         return ""
     lines = [f"- {item.label} -> {item.expected_side}" for item in items]
-    return "EXPLICIT_BOUNDARIES (computed deterministically; do NOT invent others):\n" + "\n".join(lines)
+    return "EXPLICIT_BOUNDARIES (computed deterministically; do NOT invent others):\n" + "\n".join(
+        lines
+    )

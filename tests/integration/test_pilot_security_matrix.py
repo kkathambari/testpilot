@@ -67,7 +67,9 @@ def pilot_sec_url() -> Generator[str, None, None]:
     @fx.get("/set-cookie", response_class=HTMLResponse)
     def set_cookie() -> HTMLResponse:
         resp = HTMLResponse("<h1>Cookie Set</h1>")
-        resp.set_cookie("pilot_session_cookie", "SESSION_COOKIE_SECRET_112233", httponly=True, samesite="lax")
+        resp.set_cookie(
+            "pilot_session_cookie", "SESSION_COOKIE_SECRET_112233", httponly=True, samesite="lax"
+        )
         return resp
 
     @fx.get("/check-cookie", response_class=HTMLResponse)
@@ -108,6 +110,7 @@ def test_pilot_redaction_isolation_and_scope_matrix(tmp_path: Path, pilot_sec_ur
     data_dir.mkdir(parents=True, exist_ok=True)
     db_path = data_dir / "testpilot.db"
     settings = Settings(
+        _env_file=None,
         data_dir=data_dir,
         db_url=f"sqlite:///{db_path.as_posix()}",
         ai_provider="disabled",
@@ -116,6 +119,10 @@ def test_pilot_redaction_isolation_and_scope_matrix(tmp_path: Path, pilot_sec_ur
         enable_api_lab=True,
         enable_reporting=True,
         memory_safeguards_enabled=False,
+        memory_profile="custom",
+        memory_warn_pct=97,
+        memory_suspend_pct=98,
+        memory_shutdown_pct=100,
         app_token="pilot-sec-token-12345678",
     )
     cfg = Config("alembic.ini")
@@ -131,21 +138,39 @@ def test_pilot_redaction_isolation_and_scope_matrix(tmp_path: Path, pilot_sec_ur
 
     try:
         with TestClient(create_app(settings)) as client:
-            pid = client.post("/api/v1/projects", headers=hdr, json={"name": "PilotSec", "key": "PSEC", "scope_acknowledged": True}).json()["data"]["id"]
+            pid = client.post(
+                "/api/v1/projects",
+                headers=hdr,
+                json={"name": "PilotSec", "key": "PSEC", "scope_acknowledged": True},
+            ).json()["data"]["id"]
             env_id = client.post(
                 f"/api/v1/projects/{pid}/environments",
                 headers=hdr,
-                json={"name": "Local", "kind": "local", "base_url": pilot_sec_url, "allow_mutations": False, "authorization_note": "Pilot security matrix"},
+                json={
+                    "name": "Local",
+                    "kind": "local",
+                    "base_url": pilot_sec_url,
+                    "allow_mutations": False,
+                    "authorization_note": "Pilot security matrix",
+                },
             ).json()["data"]["id"]
 
             # 1) Session A: Password value absent, iframe/img/fetch/popup blocked, human-review status='NEW'
             s1 = client.post(
                 f"/api/v1/projects/{pid}/browser/sessions",
                 headers=hdr,
-                json={"environment_id": env_id, "scope_confirmed": True, "launch_live": True, "headless": True, "start_url": f"{pilot_sec_url}/auth-form"},
+                json={
+                    "environment_id": env_id,
+                    "scope_confirmed": True,
+                    "launch_live": True,
+                    "headless": True,
+                    "start_url": f"{pilot_sec_url}/auth-form",
+                },
             ).json()["data"]["id"]
 
-            cap = client.post(f"/api/v1/projects/{pid}/browser/sessions/{s1}/capture-current", headers=hdr).json()["data"]
+            cap = client.post(
+                f"/api/v1/projects/{pid}/browser/sessions/{s1}/capture-current", headers=hdr
+            ).json()["data"]
             assert pw_secret not in str(cap)
             blocked_events = [e for e in cap["events"] if e["kind"] == "scope_blocked"]
             # Expect external iframe, img, and fetch requests to be blocked!
@@ -167,7 +192,9 @@ def test_pilot_redaction_isolation_and_scope_matrix(tmp_path: Path, pilot_sec_ur
             )
             assert nav_back.status_code == 200, nav_back.text
             # Live scan logs finding strictly in NEW status (never auto-confirmed!)
-            scan_resp = client.post(f"/api/v1/projects/{pid}/browser/sessions/{s1}/scan-current", headers=hdr)
+            scan_resp = client.post(
+                f"/api/v1/projects/{pid}/browser/sessions/{s1}/scan-current", headers=hdr
+            )
             assert scan_resp.status_code == 200, scan_resp.text
             scan = scan_resp.json()["data"]
             assert scan["text_findings_count"] >= 1
@@ -175,9 +202,19 @@ def test_pilot_redaction_isolation_and_scope_matrix(tmp_path: Path, pilot_sec_ur
             assert all(f["status"] == "NEW" for f in inbox)
 
             # Set cookie in Session A, verify present in Session A, then STOP Session A
-            client.post(f"/api/v1/projects/{pid}/browser/sessions/{s1}/navigate", headers=hdr, json={"url": f"{pilot_sec_url}/set-cookie"})
-            client.post(f"/api/v1/projects/{pid}/browser/sessions/{s1}/navigate", headers=hdr, json={"url": f"{pilot_sec_url}/check-cookie"})
-            cap_a = client.post(f"/api/v1/projects/{pid}/browser/sessions/{s1}/capture-current", headers=hdr).json()["data"]
+            client.post(
+                f"/api/v1/projects/{pid}/browser/sessions/{s1}/navigate",
+                headers=hdr,
+                json={"url": f"{pilot_sec_url}/set-cookie"},
+            )
+            client.post(
+                f"/api/v1/projects/{pid}/browser/sessions/{s1}/navigate",
+                headers=hdr,
+                json={"url": f"{pilot_sec_url}/check-cookie"},
+            )
+            cap_a = client.post(
+                f"/api/v1/projects/{pid}/browser/sessions/{s1}/capture-current", headers=hdr
+            ).json()["data"]
             assert sess_cookie_secret in str(cap_a["inventory"]["visible_text_sample"])
             client.post(f"/api/v1/projects/{pid}/browser/sessions/{s1}/stop", headers=hdr)
 
@@ -185,9 +222,17 @@ def test_pilot_redaction_isolation_and_scope_matrix(tmp_path: Path, pilot_sec_ur
             s2 = client.post(
                 f"/api/v1/projects/{pid}/browser/sessions",
                 headers=hdr,
-                json={"environment_id": env_id, "scope_confirmed": True, "launch_live": True, "headless": True, "start_url": f"{pilot_sec_url}/check-cookie"},
+                json={
+                    "environment_id": env_id,
+                    "scope_confirmed": True,
+                    "launch_live": True,
+                    "headless": True,
+                    "start_url": f"{pilot_sec_url}/check-cookie",
+                },
             ).json()["data"]["id"]
-            cap_b = client.post(f"/api/v1/projects/{pid}/browser/sessions/{s2}/capture-current", headers=hdr).json()["data"]
+            cap_b = client.post(
+                f"/api/v1/projects/{pid}/browser/sessions/{s2}/capture-current", headers=hdr
+            ).json()["data"]
             assert sess_cookie_secret not in str(cap_b["inventory"]["visible_text_sample"])
             assert "NONE" in str(cap_b["inventory"]["visible_text_sample"])
             client.post(f"/api/v1/projects/{pid}/browser/sessions/{s2}/stop", headers=hdr)
@@ -196,7 +241,12 @@ def test_pilot_redaction_isolation_and_scope_matrix(tmp_path: Path, pilot_sec_ur
             rq = client.post(
                 f"/api/v1/projects/{pid}/api-requests",
                 headers=hdr,
-                json={"name": "Cookie/Key Redact", "method": "GET", "path": "/api/cookie-and-key", "assertions": [{"operator": "status_eq", "expected": 200}]},
+                json={
+                    "name": "Cookie/Key Redact",
+                    "method": "GET",
+                    "path": "/api/cookie-and-key",
+                    "assertions": [{"operator": "status_eq", "expected": 200}],
+                },
             ).json()["data"]
             ap = client.post(
                 f"/api/v1/projects/{pid}/api-requests/{rq['id']}/approve",

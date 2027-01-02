@@ -82,7 +82,9 @@ def _simplify_schema_for_ollama(obj: Any, *, _is_property_map: bool = False) -> 
         for key, value in obj.items():
             if key in _UNSUPPORTED_OLLAMA_SCHEMA_KEYS:
                 continue
-            cleaned[key] = _simplify_schema_for_ollama(value, _is_property_map=(key == "properties"))
+            cleaned[key] = _simplify_schema_for_ollama(
+                value, _is_property_map=(key == "properties")
+            )
         return cleaned
     if isinstance(obj, list):
         return [_simplify_schema_for_ollama(item, _is_property_map=False) for item in obj]

@@ -31,7 +31,14 @@ if active_project is None:
 
 pid = active_project["id"]
 tab_dash, tab_inbox, tab_runs, tab_rep, tab_pilot, tab_bak = st.tabs(
-    ["Dashboard Metrics", "Unified Findings → Bug", "Runs & Retest", "Daily / Weekly Report", "Pilot Comparison", "Backup & Verify"]
+    [
+        "Dashboard Metrics",
+        "Unified Findings → Bug",
+        "Runs & Retest",
+        "Daily / Weekly Report",
+        "Pilot Comparison",
+        "Backup & Verify",
+    ]
 )
 
 with tab_dash:
@@ -61,12 +68,15 @@ with tab_dash:
             st.json(fnd.get("by_status", {}))
         with col_b:
             st.markdown("**Distinct Bugs by Severity / Status**")
-            st.json({"by_status": bugs.get("by_status", {}), "by_severity": bugs.get("by_severity", {})})
+            st.json(
+                {"by_status": bugs.get("by_status", {}), "by_severity": bugs.get("by_severity", {})}
+            )
 
 with tab_inbox:
     st.subheader("Unified Findings Inbox (Browser · UI/Text · Field · API)")
     status_f = st.selectbox(
-        "Filter Status", options=["ALL", "NEW", "NEEDS_REVIEW", "CONFIRMED", "REJECTED", "NEEDS_CLARIFICATION"]
+        "Filter Status",
+        options=["ALL", "NEW", "NEEDS_REVIEW", "CONFIRMED", "REJECTED", "NEEDS_CLARIFICATION"],
     )
     params = {} if status_f == "ALL" else {"status_filter": status_f}
     try:
@@ -78,14 +88,24 @@ with tab_inbox:
     if not items:
         st.info("No findings match the active filter.")
     for item in items[:40]:
-        with st.expander(f"[{item['status']}] {item['display_id']} · {item['source']} · {item['title']}"):
-            st.write(f"**Rule**: `{item['rule_id']}` · **Route**: `{item['route']}` · **Viewport**: `{item['viewport']}`")
+        with st.expander(
+            f"[{item['status']}] {item['display_id']} · {item['source']} · {item['title']}"
+        ):
+            st.write(
+                f"**Rule**: `{item['rule_id']}` · **Route**: `{item['route']}` · **Viewport**: `{item['viewport']}`"
+            )
             st.write(f"**Actual**: {item['actual']}")
-            st.write(f"**Expected**: {item['expected'] or 'Needs clarification — no approved expectation recorded.'}")
+            st.write(
+                f"**Expected**: {item['expected'] or 'Needs clarification — no approved expectation recorded.'}"
+            )
             if st.button("Convert to Draft Bug", key=f"conv_bug_{item['id']}"):
                 try:
-                    bug = client.post(f"/projects/{pid}/findings/{item['id']}/bug-draft", json_body={}).get("data", {})
-                    st.success(f"Created Draft Bug `{bug['display_id']}` (no unverified root cause added).")
+                    bug = client.post(
+                        f"/projects/{pid}/findings/{item['id']}/bug-draft", json_body={}
+                    ).get("data", {})
+                    st.success(
+                        f"Created Draft Bug `{bug['display_id']}` (no unverified root cause added)."
+                    )
                 except ApiClientError as exc:
                     st.error(exc.message)
 
@@ -100,7 +120,9 @@ with tab_runs:
         st.info("No manual/mixed test runs created yet.")
     for r in runs:
         rm = r.get("metrics", {})
-        with st.expander(f"[{r['state'].upper()}] {r['name']} — Pass Rate: {rm.get('pass_rate_display')} · Completion: {rm.get('completion_display')}"):
+        with st.expander(
+            f"[{r['state'].upper()}] {r['name']} — Pass Rate: {rm.get('pass_rate_display')} · Completion: {rm.get('completion_display')}"
+        ):
             st.dataframe(r.get("cases", []), use_container_width=True)
 
 with tab_rep:
@@ -110,7 +132,9 @@ with tab_rep:
         sd = c1.date_input("Start Date", value=date.today())
         ed = c2.date_input("End Date", value=date.today())
         tz = c3.text_input("IANA Timezone", value="Asia/Kolkata")
-        notes = st.text_area("Tester Work Notes (optional)", placeholder="Reviewed login & checkout flows")
+        notes = st.text_area(
+            "Tester Work Notes (optional)", placeholder="Reviewed login & checkout flows"
+        )
         if st.form_submit_button("Generate Report"):
             try:
                 rep = client.post(

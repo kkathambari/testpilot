@@ -209,7 +209,9 @@ def test_worker_all_kinds_midrun_cancel_unexpected_error_and_loop(
         monkeypatch.setattr(worker_mod, "run_analyze_task", lambda *_a, **_kw: {"loop": True})
 
         handlers: dict[int, Any] = {}
-        monkeypatch.setattr(worker_mod.signal, "signal", lambda sig, fn: handlers.setdefault(sig, fn))
+        monkeypatch.setattr(
+            worker_mod.signal, "signal", lambda sig, fn: handlers.setdefault(sig, fn)
+        )
         monkeypatch.setattr(worker_mod, "init_db", lambda _cfg: None)
 
         def _stop_on_sleep(_secs: float) -> None:

@@ -25,6 +25,7 @@ from app.domain.enums import (
     ValidationError,
 )
 from app.domain.time_utils import utc_now
+from app.policy.redaction import redact_text
 
 
 def compute_missing_bug_fields(
@@ -108,7 +109,7 @@ def create_bug(
     auto_commit: bool = True,
 ) -> Bug:
     get_project_or_404(session, project_id)
-    clean_title = title.strip()
+    clean_title = redact_text(title.strip())
     if len(clean_title) < 3:
         raise ValidationError("Bug title must be at least 3 characters.")
     if module_id is not None:
@@ -116,11 +117,19 @@ def create_bug(
     if related_case_id is not None:
         get_scoped_or_404(session, TestCase, project_id, related_case_id, "Test case")
 
-    clean_steps = [s.strip() for s in (steps or []) if s.strip()]
-    clean_actual = actual.strip() if actual.strip() else "Unknown (not provided by tester)"
+    clean_desc = redact_text(description.strip())
+    clean_pre = redact_text(preconditions.strip())
+    clean_steps = [redact_text(s.strip()) for s in (steps or []) if s.strip()]
+    clean_exp = redact_text(expected.strip())
+    clean_actual = (
+        redact_text(actual.strip()) if actual.strip() else "Unknown (not provided by tester)"
+    )
+    clean_sev_rat = redact_text(severity_rationale.strip())
+    clean_pri_rat = redact_text(priority_rationale.strip())
+    clean_cause = redact_text(suspected_cause.strip())
     missing = compute_missing_bug_fields(
         actual=clean_actual,
-        expected=expected,
+        expected=clean_exp,
         steps=clean_steps,
         environment_label=environment_label,
         build_label=build_label,
@@ -133,20 +142,20 @@ def create_bug(
         display_id=display_id,
         module_id=module_id,
         title=clean_title,
-        description=description.strip(),
-        preconditions=preconditions.strip(),
+        description=clean_desc,
+        preconditions=clean_pre,
         steps_json=clean_steps,
-        expected=expected.strip(),
+        expected=clean_exp,
         actual=clean_actual,
         environment_label=environment_label.strip(),
         build_label=build_label.strip(),
         severity=severity,
-        severity_rationale=severity_rationale.strip(),
+        severity_rationale=clean_sev_rat,
         priority=priority,
-        priority_rationale=priority_rationale.strip(),
+        priority_rationale=clean_pri_rat,
         status=status,
         reproducibility=reproducibility,
-        suspected_cause=suspected_cause.strip(),
+        suspected_cause=clean_cause,
         missing_fields_json=missing,
         related_case_id=related_case_id,
         provenance_json=provenance or {"origin": "manual"},
@@ -209,17 +218,17 @@ def update_bug(
         get_scoped_or_404(session, Module, project_id, module_id, "Module")
         bug.module_id = module_id
     if title is not None:
-        bug.title = title.strip() or bug.title
+        bug.title = redact_text(title.strip()) or bug.title
     if description is not None:
-        bug.description = description.strip()
+        bug.description = redact_text(description.strip())
     if preconditions is not None:
-        bug.preconditions = preconditions.strip()
+        bug.preconditions = redact_text(preconditions.strip())
     if steps is not None:
-        bug.steps_json = [s.strip() for s in steps if s.strip()]
+        bug.steps_json = [redact_text(s.strip()) for s in steps if s.strip()]
     if expected is not None:
-        bug.expected = expected.strip()
+        bug.expected = redact_text(expected.strip())
     if actual is not None:
-        bug.actual = actual.strip() or "Unknown (not provided by tester)"
+        bug.actual = redact_text(actual.strip()) or "Unknown (not provided by tester)"
     if environment_label is not None:
         bug.environment_label = environment_label.strip()
     if build_label is not None:
@@ -227,17 +236,17 @@ def update_bug(
     if severity is not None:
         bug.severity = severity
     if severity_rationale is not None:
-        bug.severity_rationale = severity_rationale.strip()
+        bug.severity_rationale = redact_text(severity_rationale.strip())
     if priority is not None:
         bug.priority = priority
     if priority_rationale is not None:
-        bug.priority_rationale = priority_rationale.strip()
+        bug.priority_rationale = redact_text(priority_rationale.strip())
     if reproducibility is not None:
         bug.reproducibility = reproducibility
     if suspected_cause is not None:
-        bug.suspected_cause = suspected_cause.strip()
+        bug.suspected_cause = redact_text(suspected_cause.strip())
     if retest_note is not None:
-        bug.retest_note = retest_note.strip()
+        bug.retest_note = redact_text(retest_note.strip())
 
     bug.missing_fields_json = compute_missing_bug_fields(
         actual=bug.actual,

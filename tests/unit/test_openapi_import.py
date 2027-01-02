@@ -37,7 +37,11 @@ def test_parse_openapi_3_extracts_templates_security_and_warnings() -> None:
                     "summary": "Get Order",
                     "security": [{"BearerAuth": []}],
                     "parameters": [
-                        {"name": "includeItems", "in": "query", "schema": {"type": "boolean", "default": True}},
+                        {
+                            "name": "includeItems",
+                            "in": "query",
+                            "schema": {"type": "boolean", "default": True},
+                        },
                         {"name": "Authorization", "in": "header", "schema": {"type": "string"}},
                     ],
                 }
@@ -98,7 +102,13 @@ def test_parse_swagger_2_json() -> None:
                 "post": {
                     "operationId": "createUser",
                     "security": [{"KeyAuth": []}],
-                    "parameters": [{"name": "body", "in": "body", "schema": {"$ref": "#/definitions/UserInput"}}],
+                    "parameters": [
+                        {
+                            "name": "body",
+                            "in": "body",
+                            "schema": {"$ref": "#/definitions/UserInput"},
+                        }
+                    ],
                 }
             }
         },

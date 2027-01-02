@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import logging
+import time
 import uuid
 from collections.abc import AsyncIterator, Awaitable, Callable
 from contextlib import asynccontextmanager
@@ -21,6 +22,11 @@ from app.api.routes import router as api_v1_router
 from app.config import Settings, get_settings
 from app.db.session import get_session_factory, init_db
 from app.domain.enums import AppError
+from app.domain.logging_utils import (
+    clear_correlation_context,
+    install_structured_logging,
+    set_correlation_context,
+)
 from app.evidence.storage import cleanup_orphan_temp_files
 from app.jobs.queue import recover_interrupted_jobs
 from app.runners.auth_state_store import auth_state_store
@@ -35,6 +41,7 @@ def create_app(settings_override: Settings | None = None) -> FastAPI:
 
     @asynccontextmanager
     async def lifespan(_app: FastAPI) -> AsyncIterator[None]:
+        install_structured_logging()
         cfg.ensure_directories()
         cfg.get_or_create_token()
         init_db(cfg)
@@ -70,9 +77,22 @@ def create_app(settings_override: Settings | None = None) -> FastAPI:
     ) -> Response:
         req_id = request.headers.get("X-Request-ID") or str(uuid.uuid4())
         request.state.request_id = req_id
-        response = await call_next(request)
-        response.headers["X-Request-ID"] = req_id
-        return response
+        set_correlation_context(request_id=req_id)
+        t0 = time.monotonic()
+        try:
+            response = await call_next(request)
+            response.headers["X-Request-ID"] = req_id
+            elapsed_ms = int((time.monotonic() - t0) * 1000)
+            logger.info(
+                "%s %s -> %d",
+                request.method,
+                request.url.path,
+                response.status_code,
+                extra={"request_id": req_id, "duration_ms": elapsed_ms},
+            )
+            return response
+        finally:
+            clear_correlation_context()
 
     @application.exception_handler(AppError)
     async def handle_app_error(request: Request, exc: AppError) -> JSONResponse:

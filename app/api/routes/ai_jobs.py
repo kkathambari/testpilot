@@ -2,13 +2,20 @@
 
 from __future__ import annotations
 
-from typing import Any
+from typing import Any, Literal
 
 from fastapi import APIRouter, Depends, Header, Query, Request, status
 from fastapi.responses import Response
+from pydantic import BaseModel, Field
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from app.ai.consistency import check_case_consistency
+from app.ai.test_design import (
+    generate_decision_table,
+    generate_deterministic_cases,
+    generate_pairwise_matrix,
+)
 from app.api.routes.common import _envelope, _get_effective_model, _submit_job
 from app.api.schemas import (
     AnalyzeRequest,
@@ -24,6 +31,8 @@ from app.db.models import (
     ChatSession,
     ExportRecord,
     Job,
+    Requirement,
+    RequirementRevision,
 )
 from app.db.repositories import get_project_or_404, get_scoped_or_404
 from app.db.session import get_db
@@ -34,8 +43,10 @@ from app.domain.enums import (
     ValidationError,
 )
 from app.evidence.storage import read_bytes_safe
-from app.jobs.queue import request_cancel_job, serialize_job
+from app.jobs.queue import request_cancel_job, requeue_job_bounded, serialize_job
+from app.jobs.worker import DEFAULT_MAX_JOB_RETRIES, RETRYABLE_ERROR_CODES
 from app.policy.redaction import redact_text
+from app.services.cases import create_case
 from app.services.exports import generate_export
 from app.services.projects import (
     get_project_metrics,
@@ -44,6 +55,205 @@ from app.services.projects import (
 router = APIRouter()
 
 # ---- AI Job Submission ----
+
+
+class DesignGenerateRequest(BaseModel):
+    requirement_revision_ids: list[str] = Field(min_length=1, max_length=20)
+    mode: Literal["deterministic", "ollama", "hybrid"] = "deterministic"
+    max_cases_per_req: int = Field(default=6, ge=1, le=12)
+    types: list[str] = Field(default_factory=lambda: ["positive", "negative", "boundary"])
+    instructions: str = ""
+    decision_conditions: list[str] = Field(default_factory=list)
+    pairwise_dimensions: dict[str, list[str]] = Field(default_factory=dict)
+    save_as_drafts: bool = False
+
+
+class DesignDraftItem(BaseModel):
+    title: str = Field(min_length=3, max_length=255)
+    case_type: str = "positive"
+    priority: str = "P2"
+    preconditions: list[str] = Field(default_factory=list)
+    steps: list[dict[str, Any]] = Field(min_length=1)
+    expected_summary: str = ""
+    requirement_revision_ids: list[str] = Field(default_factory=list)
+    assumptions: list[str] = Field(default_factory=list)
+    questions: list[str] = Field(default_factory=list)
+    test_technique: str = "deterministic"
+    confidence: str = "deterministic_high"
+    provenance_source: str = "deterministic"
+    test_objective: str = ""
+    confirmed_facts: list[str] = Field(default_factory=list)
+    confirm_duplicate: bool = False
+
+
+class DesignSaveDraftsRequest(BaseModel):
+    cases: list[DesignDraftItem] = Field(min_length=1, max_length=50)
+
+
+@router.post("/projects/{project_id}/design/generate")
+def api_design_generate(
+    project_id: str,
+    body: DesignGenerateRequest,
+    request: Request,
+    idempotency_key: str | None = Header(default=None, alias="Idempotency-Key"),
+    session: Session = Depends(get_db),
+    settings: Settings = Depends(get_settings),
+) -> dict[str, Any]:
+    """Generate test cases in deterministic (default), ollama, or hybrid mode."""
+    get_project_or_404(session, project_id)
+    req_revs: list[tuple[Requirement, RequirementRevision]] = []
+    for rev_id in body.requirement_revision_ids:
+        rev = get_scoped_or_404(
+            session, RequirementRevision, project_id, rev_id, "Requirement revision"
+        )
+        req = get_scoped_or_404(session, Requirement, project_id, rev.requirement_id, "Requirement")
+        req_revs.append((req, rev))
+
+    preview_cases: list[dict[str, Any]] = []
+    decision_tables: list[dict[str, Any]] = []
+    if body.mode in {"deterministic", "hybrid"}:
+        for req, rev in req_revs:
+            designed = generate_deterministic_cases(
+                req_id=req.display_id,
+                title=req.title,
+                text=rev.content,
+                max_cases=body.max_cases_per_req,
+            )
+            for item in designed:
+                d = item.to_dict()
+                rep = check_case_consistency(
+                    d, requirement_id=req.display_id, requirement_text=rev.content
+                )
+                d["requirement_revision_id"] = rev.id
+                d["consistency_status"] = rep.status
+                d["consistency_issues"] = [
+                    {
+                        "code": iss.code,
+                        "severity": iss.severity,
+                        "requirement_id": iss.requirement_id,
+                        "conflicting_requirement": iss.conflicting_requirement,
+                        "generated_expected": iss.generated_expected,
+                        "message": iss.message,
+                    }
+                    for iss in rep.issues
+                ]
+                preview_cases.append(d)
+            if body.decision_conditions:
+                decision_tables.extend(
+                    generate_decision_table(req.display_id, req.title, body.decision_conditions)
+                )
+
+    pairwise_rows = (
+        generate_pairwise_matrix(body.pairwise_dimensions) if body.pairwise_dimensions else []
+    )
+
+    saved_ids: list[str] = []
+    if body.save_as_drafts and preview_cases:
+        for pc in preview_cases:
+            tc, _rev, _dups = create_case(
+                session,
+                project_id,
+                title=pc["title"],
+                case_type=pc["type"],
+                priority=pc["priority"],
+                preconditions=pc["preconditions"],
+                steps=pc["steps"],
+                expected_summary=pc["expected_summary"],
+                requirement_revision_ids=[pc["requirement_revision_id"]],
+                assumptions=pc["assumptions"],
+                questions=pc["unanswered_questions"],
+                provenance={
+                    "origin": "deterministic",
+                    "test_technique": pc["test_technique"],
+                    "test_objective": pc["test_objective"],
+                    "confirmed_facts": pc["confirmed_facts"],
+                    "confidence": pc["confidence"],
+                    "consistency_status": pc["consistency_status"],
+                    "consistency_issues": pc["consistency_issues"],
+                    "ai_generated": False,
+                },
+                confirm_duplicate=True,
+                as_draft=True,
+            )
+            saved_ids.append(tc.display_id)
+
+    queued_job_id: str | None = None
+    ai_note = ""
+    if body.mode in {"ollama", "hybrid"}:
+        if settings.ai_provider == "disabled":
+            ai_note = (
+                "Ollama enrichment skipped because AI_PROVIDER=disabled. "
+                "Deterministic drafts remain fully usable offline."
+            )
+        else:
+            job = _submit_job(
+                session,
+                settings,
+                request,
+                project_id=project_id,
+                kind=JobKind.GENERATE_CASES.value,
+                input_ref={
+                    "requirement_revision_ids": body.requirement_revision_ids,
+                    "types": body.types,
+                    "max_cases": min(10, body.max_cases_per_req),
+                    "instructions": body.instructions,
+                    "model": _get_effective_model(session, settings),
+                },
+                idempotency_key=idempotency_key,
+            )
+            queued_job_id = job.id
+
+    return _envelope(
+        {
+            "mode": body.mode,
+            "ai_provider": settings.ai_provider,
+            "ai_note": ai_note,
+            "preview_cases": preview_cases,
+            "decision_tables": decision_tables,
+            "pairwise_matrix": pairwise_rows,
+            "saved_draft_display_ids": saved_ids,
+            "queued_job_id": queued_job_id,
+        },
+        request,
+    )
+
+
+@router.post("/projects/{project_id}/design/save-drafts", status_code=status.HTTP_201_CREATED)
+def api_design_save_drafts(
+    project_id: str,
+    body: DesignSaveDraftsRequest,
+    request: Request,
+    session: Session = Depends(get_db),
+) -> dict[str, Any]:
+    """Persist user-reviewed/edited deterministic preview cases into draft TestCase records."""
+    get_project_or_404(session, project_id)
+    saved: list[dict[str, Any]] = []
+    for item in body.cases:
+        tc, _rev, dups = create_case(
+            session,
+            project_id,
+            title=item.title,
+            case_type=item.case_type,
+            priority=item.priority,
+            preconditions=item.preconditions,
+            steps=item.steps,
+            expected_summary=item.expected_summary,
+            requirement_revision_ids=item.requirement_revision_ids or None,
+            assumptions=item.assumptions,
+            questions=item.questions,
+            provenance={
+                "origin": item.provenance_source,
+                "test_technique": item.test_technique,
+                "test_objective": item.test_objective,
+                "confirmed_facts": item.confirmed_facts,
+                "confidence": item.confidence,
+                "ai_generated": item.provenance_source != "deterministic",
+            },
+            confirm_duplicate=item.confirm_duplicate,
+            as_draft=True,
+        )
+        saved.append({"id": tc.id, "display_id": tc.display_id, "duplicate_warnings": len(dups)})
+    return _envelope({"saved": saved, "count": len(saved)}, request)
 
 
 @router.post("/projects/{project_id}/ai/analyze", status_code=status.HTTP_202_ACCEPTED)
@@ -363,6 +573,27 @@ def api_cancel_job(
 ) -> dict[str, Any]:
     job = request_cancel_job(session, job_id, project_id=project_id)
     return _envelope(serialize_job(job), request)
+
+
+@router.post("/jobs/{job_id}/retry")
+def api_retry_job(
+    job_id: str,
+    request: Request,
+    project_id: str | None = Query(default=None),
+    session: Session = Depends(get_db),
+) -> dict[str, Any]:
+    """Bounded retry for transient failed/interrupted jobs only (never permanent config errors)."""
+    job = session.get(Job, job_id)
+    if job is None or (project_id is not None and job.project_id != project_id):
+        raise NotFoundError("Job not found.")
+    if job.error_code and job.error_code not in RETRYABLE_ERROR_CODES:
+        raise ValidationError(
+            f"Job failure '{job.error_code}' is non-retryable and must be fixed before running again."
+        )
+    updated = requeue_job_bounded(
+        session, job_id, project_id=project_id, max_retries=DEFAULT_MAX_JOB_RETRIES
+    )
+    return _envelope(serialize_job(updated), request)
 
 
 # ---- Later-Phase Gated Endpoints (clear 503 responses) ----

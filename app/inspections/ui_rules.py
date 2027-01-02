@@ -191,7 +191,7 @@ def run_layout_rules(
             LayoutFindingCandidate(
                 rule_id="a11y.missing_label",
                 rule_version="1.1",
-                category="layout_candidate",
+                category="accessibility_finding",
                 title=f"Input missing accessible label: '{name}'",
                 actual=f"Visible <{inp.get('tag')}> type='{inp.get('type')}' name='{name}' has no label/aria-label.",
                 viewport=viewport,

@@ -1,0 +1,143 @@
+{
+  "aut_url": "http://127.0.0.1:1051",
+  "api_url": "http://127.0.0.1:1052",
+  "ui_url": "http://127.0.0.1:1053",
+  "stages": {
+    "health": {
+      "ok": true,
+      "db_migration": "ae347fb4fadc",
+      "provider": "disabled"
+    },
+    "setup": {
+      "ok": true,
+      "project_id": "f8b451a0-0468-41c5-815b-c25acec4cd12",
+      "env_id": "a9fa24bb-6902-45d1-b6cf-7f7e2bc5b882"
+    },
+    "test_design": {
+      "ok": true,
+      "preview_count": 8,
+      "decision_rows": 4,
+      "pairwise_rows": 4,
+      "saved_drafts": 3,
+      "approved_case_id": "ee05177b-c79b-4807-871e-5539bc291b1e"
+    },
+    "browser_ui_a11y_scan": {
+      "ok": true,
+      "ui_scan_viewports": 2,
+      "total_findings": 24,
+      "a11y_findings_count": 8,
+      "a11y_rule_ids": [
+        "a11y.duplicate_id",
+        "a11y.heading_level_skip",
+        "a11y.img_missing_alt",
+        "a11y.missing_accessible_name",
+        "a11y.missing_label",
+        "a11y.missing_lang"
+      ],
+      "all_rule_ids": [
+        "a11y.duplicate_id",
+        "a11y.heading_level_skip",
+        "a11y.img_missing_alt",
+        "a11y.missing_accessible_name",
+        "a11y.missing_label",
+        "a11y.missing_lang",
+        "layout.broken_image",
+        "layout.clipped_content",
+        "layout.horizontal_overflow",
+        "layout.misaligned_controls",
+        "layout.overlapping_elements",
+        "text.duplicate_word",
+        "text.repeated_punctuation",
+        "text.replacement_char"
+      ],
+      "defect_categories": [
+        "accessibility_finding",
+        "responsive_defect",
+        "text_defect",
+        "visual_defect"
+      ],
+      "a11y_disclaimer_present": true
+    },
+    "api_lab": {
+      "ok": true,
+      "results": [
+        {
+          "name": "GET /api/orders/sample (missing id)",
+          "http_status": 200,
+          "overall_status": null,
+          "response_status": null
+        },
+        {
+          "name": "GET /api/broken-widget (500)",
+          "http_status": 200,
+          "overall_status": null,
+          "response_status": null
+        },
+        {
+          "name": "GET /api/orders/invalid-json",
+          "http_status": 200,
+          "overall_status": null,
+          "response_status": null
+        }
+      ],
+      "external_redirect_status": 200,
+      "external_redirect_outcome": null
+    },
+    "evidence_privacy": {
+      "tested": true,
+      "original_key": "f8b451a0-0468-41c5-815b-c25acec4cd12/b5cf5b78-d39e-488c-99ee-dc525c861336.png",
+      "privacy_warnings": [
+        "Limitation: Automated masking cannot detect arbitrary PII embedded in images, canvas, or custom widgets."
+      ],
+      "masked_created_and_deleted": true,
+      "ssd_caveat_present": true
+    },
+    "canary_redaction": {
+      "ok": true,
+      "leaked_in_sqlite": false,
+      "leaked_in_csv": false,
+      "leaked_in_xlsx": false,
+      "leaked_in_api_log": false
+    },
+    "auth_and_isolation": {
+      "ok": true,
+      "cross_project_status": 404,
+      "unauth_status": 401
+    },
+    "streamlit_ui": {
+      "ok": true,
+      "page_errors": [],
+      "screenshots_captured": 7
+    },
+    "db_consistency": {
+      "ok": true,
+      "integrity_check": [
+        [
+          "ok"
+        ]
+      ],
+      "foreign_key_check": [],
+      "row_counts": {
+        "projects": 2,
+        "requirements": 1,
+        "test_cases": 3,
+        "findings": 28,
+        "bugs": 2,
+        "export_records": 2,
+        "api_requests": 4,
+        "api_runs": 4
+      }
+    }
+  },
+  "defects_found": [],
+  "screenshots": [
+    "E:\\Test pilot\\docs\\improvement\\audit_screenshots\\01_dashboard.png",
+    "E:\\Test pilot\\docs\\improvement\\audit_screenshots\\02_test_design.png",
+    "E:\\Test pilot\\docs\\improvement\\audit_screenshots\\03_ui_text_checks.png",
+    "E:\\Test pilot\\docs\\improvement\\audit_screenshots\\04_findings_populated.png",
+    "E:\\Test pilot\\docs\\improvement\\audit_screenshots\\05_api_lab.png",
+    "E:\\Test pilot\\docs\\improvement\\audit_screenshots\\06_bugs_redacted.png",
+    "E:\\Test pilot\\docs\\improvement\\audit_screenshots\\07_settings_health.png"
+  ],
+  "startup_seconds": 3.2
+}

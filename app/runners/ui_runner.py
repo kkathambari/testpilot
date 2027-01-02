@@ -5,6 +5,7 @@ from __future__ import annotations
 from typing import Any
 
 from app.inspections.input_cases import FieldTestCase
+from app.policy.network_policy import NetworkPolicyMode
 from app.runners.browser import _install_scope_guard
 from app.runners.contracts import ConsoleOrNetworkEvent
 from app.runners.policy_adapter import is_url_in_scope, sanitize_route
@@ -212,6 +213,49 @@ PHASE3_SCAN_SCRIPT = r"""() => {
       selector: cssSelector(el),
     }));
 
+  // Accessibility structural snapshot (Phase 3 — deterministic, non-exhaustive WCAG helper)
+  const htmlLang = (document.documentElement.getAttribute('lang') || '').trim();
+  const a11yImages = Array.from(document.querySelectorAll('img')).slice(0, 60).map(el => ({
+    src: (el.getAttribute('src') || '').slice(0, 240),
+    alt: el.hasAttribute('alt') ? (el.getAttribute('alt') || '') : null,
+    selector: cssSelector(el),
+  }));
+  const a11yInteractive = Array.from(document.querySelectorAll('button,a[href]'))
+    .filter(isVisible)
+    .slice(0, 60)
+    .map(el => {
+      const ariaLbl = (el.getAttribute('aria-label') || '').trim();
+      const labelledBy = (el.getAttribute('aria-labelledby') || '').trim();
+      const txt = (el.innerText || '').trim();
+      const titleAttr = (el.getAttribute('title') || '').trim();
+      const imgAlt = el.querySelector('img[alt]') ? (el.querySelector('img[alt]').getAttribute('alt') || '').trim() : '';
+      return {
+        tag: el.tagName.toLowerCase(),
+        accessible_name: (ariaLbl || labelledBy || txt || titleAttr || imgAlt).slice(0, 120),
+        selector: cssSelector(el),
+      };
+    });
+  const a11yHeadings = Array.from(document.querySelectorAll('h1,h2,h3,h4,h5,h6'))
+    .filter(isVisible)
+    .slice(0, 40)
+    .map(el => ({
+      level: parseInt(el.tagName.slice(1), 10) || 0,
+      text: (el.innerText || '').trim().slice(0, 80),
+      selector: cssSelector(el),
+    }));
+  const idCounts = {};
+  for (const el of Array.from(document.querySelectorAll('[id]')).slice(0, 200)) {
+    const idVal = (el.getAttribute('id') || '').trim();
+    if (idVal) idCounts[idVal] = (idCounts[idVal] || 0) + 1;
+  }
+  const duplicateIds = Object.keys(idCounts).filter(k => idCounts[k] > 1).slice(0, 30);
+  const ariaRoles = Array.from(document.querySelectorAll('[role]'))
+    .slice(0, 60)
+    .map(el => ({
+      role: (el.getAttribute('role') || '').trim(),
+      selector: cssSelector(el),
+    }));
+
   return {
     title: (document.title || '').slice(0, 200),
     text_items: textItems,
@@ -226,6 +270,14 @@ PHASE3_SCAN_SCRIPT = r"""() => {
       misaligned_controls: misalignedControls,
       broken_images: brokenImages,
       unlabeled_inputs: unlabeledInputs,
+    },
+    a11y: {
+      html_lang: htmlLang,
+      images: a11yImages,
+      interactive_controls: a11yInteractive,
+      headings: a11yHeadings,
+      duplicate_ids: duplicateIds,
+      aria_roles: ariaRoles,
     },
   };
 }"""
@@ -271,6 +323,7 @@ def run_ui_scan(
                         allowed_origins=allowed_origins,
                         allowed_paths=allowed_paths,
                         events=events,
+                        policy_mode=NetworkPolicyMode.READONLY_INSPECTION,
                     )
                     page = context.new_page()
                     page.on("popup", lambda pop: pop.close())
@@ -292,6 +345,7 @@ def run_ui_scan(
                             "title": raw.get("title", ""),
                             "text_items": raw.get("text_items", []),
                             "layout": raw.get("layout", {}),
+                            "a11y": raw.get("a11y", {}),
                             "screenshot_bytes": shot,
                             "masked_elements_count": masked_count,
                         }
@@ -316,7 +370,9 @@ def run_field_validation_matrix(
 ) -> list[dict[str, Any]]:
     """Run benign field-validation inputs strictly without submitting unless opt-in is enabled."""
     if allow_submit:
-        raise ValueError("Form submission is disabled in default field-matrix mode; use explicit workflow approval.")
+        raise ValueError(
+            "Form submission is disabled in default field-matrix mode; use explicit workflow approval."
+        )
     if not is_url_in_scope(url, allowed_origins=allowed_origins, allowed_paths=allowed_paths):
         raise ValueError("Field test URL is outside the approved environment scope.")
 
@@ -343,7 +399,9 @@ def run_field_validation_matrix(
             page.goto(url, wait_until="load", timeout=timeout_ms)
             loc = page.locator(field_selector)
             if loc.count() != 1:
-                raise ValueError(f"Field selector '{field_selector}' matched {loc.count()} elements (expected 1).")
+                raise ValueError(
+                    f"Field selector '{field_selector}' matched {loc.count()} elements (expected 1)."
+                )
 
             for tc in cases:
                 loc.fill("", timeout=timeout_ms)
@@ -359,7 +417,9 @@ def run_field_validation_matrix(
                 )
                 actual_valid = bool(validity.get("valid"))
                 val_len = int(validity.get("valueLength") or 0)
-                max_attr = int(validity.get("maxLength") if validity.get("maxLength") is not None else -1)
+                max_attr = int(
+                    validity.get("maxLength") if validity.get("maxLength") is not None else -1
+                )
                 val_msg = str(validity.get("message") or "")
                 # HTML5 maxlength enforces the limit by truncating input rather than marking checkValidity() false.
                 if (

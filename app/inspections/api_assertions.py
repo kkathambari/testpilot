@@ -170,7 +170,9 @@ def evaluate_assertions(
                     expected,
                     actual,
                     ok,
-                    f"Header '{target}' matched." if ok else f"Expected '{expected}', got '{actual}'.",
+                    f"Header '{target}' matched."
+                    if ok
+                    else f"Expected '{expected}', got '{actual}'.",
                 )
             )
         elif op == "json_valid":
@@ -222,7 +224,12 @@ def evaluate_assertions(
             if not json_parse_ok:
                 results.append(
                     AssertionResult(
-                        op, path, expected, "<invalid_json>", False, "Response body is not valid JSON."
+                        op,
+                        path,
+                        expected,
+                        "<invalid_json>",
+                        False,
+                        "Response body is not valid JSON.",
                     )
                 )
                 continue

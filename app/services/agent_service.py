@@ -129,7 +129,9 @@ def parse_task_intent(prompt_text: str) -> dict[str, Any]:
         "task_type": task_type,
         "requested_actions": actions,
         "parser_mode": "deterministic",
-        "requires_external_access": any(a in {"ui_text_scan", "input_validation", "api_check"} for a in actions),
+        "requires_external_access": any(
+            a in {"ui_text_scan", "input_validation", "api_check"} for a in actions
+        ),
     }
 
 
@@ -159,11 +161,19 @@ def _validate_steps(
                     f"Tool '{tool}' requires an approved non-production environment.",
                     code="missing_environment",
                 )
-            origin = validate_browser_environment(env.kind, env.base_url, env.allowed_paths_json or None)
-            allowed_origins = list({origin, *[extract_origin(o) for o in (env.allowed_origins_json or [])]})
+            origin = validate_browser_environment(
+                env.kind, env.base_url, env.allowed_paths_json or None
+            )
+            allowed_origins = list(
+                {origin, *[extract_origin(o) for o in (env.allowed_origins_json or [])]}
+            )
             if tool in {"scan_text_layout", "run_input_matrix"}:
                 url = str(args.get("url") or "")
-                if not url or not is_url_in_scope(url, allowed_origins=allowed_origins, allowed_paths=env.allowed_paths_json or None):
+                if not url or not is_url_in_scope(
+                    url,
+                    allowed_origins=allowed_origins,
+                    allowed_paths=env.allowed_paths_json or None,
+                ):
                     raise PolicyDeniedError(
                         f"Step {idx + 1} ({tool}) URL is missing or outside approved environment scope.",
                         code="out_of_scope_url",
@@ -253,7 +263,9 @@ def create_agent_task_and_plan(
                     }
                 )
             else:
-                questions.append("Specify the approved relative API path (e.g. /api/orders/sample).")
+                questions.append(
+                    "Specify the approved relative API path (e.g. /api/orders/sample)."
+                )
         if "regression" in intent["requested_actions"]:
             steps.append(
                 {
@@ -267,7 +279,11 @@ def create_agent_task_and_plan(
             steps.append(
                 {
                     "tool": "create_report",
-                    "args": {"start_date": today_iso, "end_date": today_iso, "timezone": "Asia/Kolkata"},
+                    "args": {
+                        "start_date": today_iso,
+                        "end_date": today_iso,
+                        "timezone": "Asia/Kolkata",
+                    },
                     "expected_source": "database_records",
                 }
             )
@@ -317,7 +333,11 @@ def create_agent_task_and_plan(
         task.id,
         "plan_proposed",
         status=state,
-        details={"steps_count": len(steps), "questions_count": len(questions), "plan_hash": plan_hash},
+        details={
+            "steps_count": len(steps),
+            "questions_count": len(questions),
+            "plan_hash": plan_hash,
+        },
     )
     record_audit_event(
         session,
@@ -387,7 +407,10 @@ def get_regression_recommendations(session: Session, project_id: str) -> dict[st
     findings = list(
         session.execute(
             select(Finding)
-            .where(Finding.project_id == project_id, Finding.status.in_(["NEW", "NEEDS_REVIEW", "CONFIRMED"]))
+            .where(
+                Finding.project_id == project_id,
+                Finding.status.in_(["NEW", "NEEDS_REVIEW", "CONFIRMED"]),
+            )
             .order_by(Finding.created_at.desc())
             .limit(20)
         )
@@ -456,7 +479,9 @@ def execute_agent_task(
     if exp is not None and exp.tzinfo is None:
         exp = exp.replace(tzinfo=now.tzinfo)
     if exp is None or now > exp:
-        raise PolicyDeniedError("Approval has expired. Re-approve before executing.", code="approval_expired")
+        raise PolicyDeniedError(
+            "Approval has expired. Re-approve before executing.", code="approval_expired"
+        )
 
     recomputed = _compute_agent_plan_hash(
         project_id=project_id,
@@ -465,11 +490,15 @@ def execute_agent_task(
         steps=task.plan_json,
     )
     if recomputed != task.approved_plan_hash or task.plan_hash != task.approved_plan_hash:
-        raise PolicyDeniedError("Plan changed after approval. Re-approve required.", code="plan_hash_mismatch")
+        raise PolicyDeniedError(
+            "Plan changed after approval. Re-approve required.", code="plan_hash_mismatch"
+        )
 
     env: Environment | None = None
     if task.environment_id:
-        env = get_scoped_or_404(session, Environment, project_id, task.environment_id, "Environment")
+        env = get_scoped_or_404(
+            session, Environment, project_id, task.environment_id, "Environment"
+        )
         validate_browser_environment(env.kind, env.base_url, env.allowed_paths_json or None)
 
     # Atomically consume single-use approval BEFORE executing any tool (race-safe!).
@@ -499,7 +528,9 @@ def execute_agent_task(
         # Honor cancellation before each step
         session.refresh(task)
         if task.state == "Canceled":
-            _log_audit(session, project_id, task.id, "execution_stopped_canceled", status="canceled")
+            _log_audit(
+                session, project_id, task.id, "execution_stopped_canceled", status="canceled"
+            )
             break
 
         tool = str(step["tool"])
@@ -524,7 +555,12 @@ def execute_agent_task(
                     f"Scanned {args['url']} across {len(res['scans'])} viewport(s): "
                     f"{res['total_findings_created']} new finding(s), {res['total_findings_deduplicated']} deduplicated."
                 )
-                entry = {"step_no": step["step_no"], "tool": tool, "status": "ok", "observation_ids": step_obs}
+                entry = {
+                    "step_no": step["step_no"],
+                    "tool": tool,
+                    "status": "ok",
+                    "observation_ids": step_obs,
+                }
             elif tool == "run_input_matrix":
                 if env is None:
                     raise PolicyDeniedError("Environment required for run_input_matrix.")
@@ -546,12 +582,21 @@ def execute_agent_task(
                 asserted_outcomes.append(
                     f"Field '{args.get('field_name', 'field')}' non-submitting matrix: {res_inp['counts']}."
                 )
-                entry = {"step_no": step["step_no"], "tool": tool, "status": "ok", "counts": res_inp["counts"]}
+                entry = {
+                    "step_no": step["step_no"],
+                    "tool": tool,
+                    "status": "ok",
+                    "counts": res_inp["counts"],
+                }
             elif tool == "send_api_request":
                 if env is None:
                     raise PolicyDeniedError("Environment required for send_api_request.")
-                origin = validate_browser_environment(env.kind, env.base_url, env.allowed_paths_json or None)
-                allowed_origins = list({origin, *[extract_origin(o) for o in (env.allowed_origins_json or [])]})
+                origin = validate_browser_environment(
+                    env.kind, env.base_url, env.allowed_paths_json or None
+                )
+                allowed_origins = list(
+                    {origin, *[extract_origin(o) for o in (env.allowed_origins_json or [])]}
+                )
                 api_res = execute_api_request(
                     base_origin=origin,
                     allowed_origins=allowed_origins,
@@ -591,36 +636,73 @@ def execute_agent_task(
             elif tool == "get_observations":
                 rows = list(
                     session.execute(
-                        select(Observation).where(Observation.project_id == project_id).order_by(Observation.created_at.desc()).limit(10)
+                        select(Observation)
+                        .where(Observation.project_id == project_id)
+                        .order_by(Observation.created_at.desc())
+                        .limit(10)
                     )
                     .scalars()
                     .all()
                 )
                 observed_facts.append(f"Retrieved {len(rows)} recent project observation(s).")
-                entry = {"step_no": step["step_no"], "tool": tool, "status": "ok", "count": len(rows)}
+                entry = {
+                    "step_no": step["step_no"],
+                    "tool": tool,
+                    "status": "ok",
+                    "count": len(rows),
+                }
             elif tool == "draft_bug":
                 fid = str(args["finding_id"])
                 bug = create_bug_draft_from_finding(session, project_id, fid)
-                observed_facts.append(f"Drafted bug {bug['display_id']} from finding {fid} (status=Draft, unconfirmed).")
-                entry = {"step_no": step["step_no"], "tool": tool, "status": "ok", "bug_display_id": bug["display_id"]}
+                observed_facts.append(
+                    f"Drafted bug {bug['display_id']} from finding {fid} (status=Draft, unconfirmed)."
+                )
+                entry = {
+                    "step_no": step["step_no"],
+                    "tool": tool,
+                    "status": "ok",
+                    "bug_display_id": bug["display_id"],
+                }
             elif tool == "regression_recommend":
                 recs = get_regression_recommendations(session, project_id)
-                observed_facts.append(f"Generated {len(recs['recommendations'])} advisory regression recommendation(s) (auto_run=False).")
-                entry = {"step_no": step["step_no"], "tool": tool, "status": "ok", "count": len(recs["recommendations"])}
+                observed_facts.append(
+                    f"Generated {len(recs['recommendations'])} advisory regression recommendation(s) (auto_run=False)."
+                )
+                entry = {
+                    "step_no": step["step_no"],
+                    "tool": tool,
+                    "status": "ok",
+                    "count": len(recs["recommendations"]),
+                }
             elif tool == "create_report":
                 sd = date.fromisoformat(str(args.get("start_date") or date.today().isoformat()))
                 ed = date.fromisoformat(str(args.get("end_date") or date.today().isoformat()))
                 tz = str(args.get("timezone") or "Asia/Kolkata")
-                rep = generate_qa_report(session, project_id, start_date=sd, end_date=ed, tz_name=tz)
+                rep = generate_qa_report(
+                    session, project_id, start_date=sd, end_date=ed, tz_name=tz
+                )
                 observed_facts.append(
                     f"Generated QA report for {sd.isoformat()}..{ed.isoformat()} ({rep['findings_count']} finding(s) in period)."
                 )
-                entry = {"step_no": step["step_no"], "tool": tool, "status": "ok", "report_period": f"{sd}..{ed}"}
+                entry = {
+                    "step_no": step["step_no"],
+                    "tool": tool,
+                    "status": "ok",
+                    "report_period": f"{sd}..{ed}",
+                }
             else:
                 raise PolicyDeniedError(f"Unsupported tool '{tool}'.")
 
             exec_log.append(entry)
-            _log_audit(session, project_id, task.id, "tool_executed", tool_name=tool, status=entry["status"], details=entry)
+            _log_audit(
+                session,
+                project_id,
+                task.id,
+                "tool_executed",
+                tool_name=tool,
+                status=entry["status"],
+                details=entry,
+            )
         except Exception as exc:
             blocked = True
             err_entry = {
@@ -631,7 +713,15 @@ def execute_agent_task(
                 "error": str(exc)[:300],
             }
             exec_log.append(err_entry)
-            _log_audit(session, project_id, task.id, "tool_blocked", tool_name=tool, status="blocked", details=err_entry)
+            _log_audit(
+                session,
+                project_id,
+                task.id,
+                "tool_blocked",
+                tool_name=tool,
+                status="blocked",
+                details=err_entry,
+            )
             break
 
     task.execution_log_json = exec_log
@@ -656,19 +746,26 @@ def list_agent_tasks(session: Session, project_id: str) -> list[AgentTask]:
     get_project_or_404(session, project_id)
     return list(
         session.execute(
-            select(AgentTask).where(AgentTask.project_id == project_id).order_by(AgentTask.created_at.desc()).limit(50)
+            select(AgentTask)
+            .where(AgentTask.project_id == project_id)
+            .order_by(AgentTask.created_at.desc())
+            .limit(50)
         )
         .scalars()
         .all()
     )
 
 
-def get_agent_audit_events(session: Session, project_id: str, task_id: str) -> list[AgentAuditEvent]:
+def get_agent_audit_events(
+    session: Session, project_id: str, task_id: str
+) -> list[AgentAuditEvent]:
     get_scoped_or_404(session, AgentTask, project_id, task_id, "Agent task")
     return list(
         session.execute(
             select(AgentAuditEvent)
-            .where(AgentAuditEvent.project_id == project_id, AgentAuditEvent.agent_task_id == task_id)
+            .where(
+                AgentAuditEvent.project_id == project_id, AgentAuditEvent.agent_task_id == task_id
+            )
             .order_by(AgentAuditEvent.created_at.asc())
         )
         .scalars()

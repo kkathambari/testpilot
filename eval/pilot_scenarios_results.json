@@ -1,0 +1,130 @@
+{
+  "total_pilots": 5,
+  "automated_ground_truth_passed": 5,
+  "human_pilot_sessions_completed": 0,
+  "human_feedback_status": "NOT_RUN_NO_PARTICIPANTS",
+  "total_wall_s": 7.51,
+  "pilots": [
+    {
+      "pilot": "Pilot 1 \u2014 Login & Authentication",
+      "execution_type": "automated_ground_truth",
+      "human_tester_status": "NOT_RUN",
+      "setup_s": 2.28,
+      "cases_generated": 2,
+      "password_field_masked_in_screenshot": true,
+      "ground_truth_checks": {
+        "cases_generated_gt_0": true,
+        "password_masked_in_png": true
+      },
+      "passed": true
+    },
+    {
+      "pilot": "Pilot 2 \u2014 Registration & Form Validation",
+      "execution_type": "automated_ground_truth",
+      "human_tester_status": "NOT_RUN",
+      "setup_s": 1.48,
+      "cases_generated": 2,
+      "missing_label_detected": true,
+      "missing_label_category": "accessibility_finding",
+      "ground_truth_checks": {
+        "missing_label_detected": true,
+        "classified_as_accessibility_finding": true
+      },
+      "passed": true
+    },
+    {
+      "pilot": "Pilot 3 \u2014 E-Commerce Workflow",
+      "execution_type": "automated_ground_truth",
+      "human_tester_status": "NOT_RUN",
+      "setup_s": 1.32,
+      "total_findings": 3,
+      "rules_triggered": [
+        "layout.broken_image",
+        "text.repeated_punctuation",
+        "text.replacement_char"
+      ],
+      "ground_truth_tp": 3,
+      "ground_truth_fn": 0,
+      "recall": 1.0,
+      "passed": true
+    },
+    {
+      "pilot": "Pilot 4 \u2014 API Testing (GET/POST/PUT/DELETE/Auth/Redirect)",
+      "execution_type": "automated_ground_truth",
+      "human_tester_status": "NOT_RUN",
+      "setup_s": 0.5,
+      "runs": [
+        {
+          "name": "GET sample flawed",
+          "method": "GET",
+          "path": "/api/orders/sample?mode=flawed",
+          "status": "fail",
+          "http_status": null
+        },
+        {
+          "name": "POST create order",
+          "method": "POST",
+          "path": "/api/orders/create",
+          "status": "pass",
+          "http_status": null
+        },
+        {
+          "name": "PUT update item",
+          "method": "PUT",
+          "path": "/api/pilot/items/101",
+          "status": "pass",
+          "http_status": null
+        },
+        {
+          "name": "DELETE item",
+          "method": "DELETE",
+          "path": "/api/pilot/items/101",
+          "status": "pass",
+          "http_status": null
+        },
+        {
+          "name": "GET unauth 401",
+          "method": "GET",
+          "path": "/api/auth-echo",
+          "status": "pass",
+          "http_status": null
+        },
+        {
+          "name": "GET external redirect blocked",
+          "method": "GET",
+          "path": "/api/orders/redirect-outside",
+          "status": "blocked",
+          "http_status": null
+        }
+      ],
+      "findings_created": 2,
+      "passed": true
+    },
+    {
+      "pilot": "Pilot 5 \u2014 Accessibility & Responsive UI",
+      "execution_type": "automated_ground_truth",
+      "human_tester_status": "NOT_RUN",
+      "setup_s": 1.65,
+      "total_findings": 15,
+      "rules_triggered": [
+        "a11y.duplicate_id",
+        "a11y.heading_level_skip",
+        "a11y.img_missing_alt",
+        "a11y.missing_accessible_name",
+        "a11y.missing_label",
+        "a11y.missing_lang",
+        "layout.broken_image",
+        "layout.horizontal_overflow",
+        "layout.misaligned_controls",
+        "text.duplicate_word",
+        "text.repeated_punctuation",
+        "text.replacement_char"
+      ],
+      "ground_truth_tp": 11,
+      "ground_truth_fn": 0,
+      "recall": 1.0,
+      "tamil_unicode_preserved": true,
+      "passed": true
+    }
+  ]
+}

@@ -187,7 +187,13 @@ def api_post_suite(
 ) -> dict[str, Any]:
     _gate(settings)
     return _env(
-        create_suite(session, project_id, name=body.name, description=body.description, case_ids=body.case_ids),
+        create_suite(
+            session,
+            project_id,
+            name=body.name,
+            description=body.description,
+            case_ids=body.case_ids,
+        ),
         request,
     )
 
@@ -328,7 +334,9 @@ def api_report_export_csv(
     return Response(
         content=blob,
         media_type="text/csv; charset=utf-8",
-        headers={"Content-Disposition": f'attachment; filename="qa_report_{body.start_date}_{body.end_date}.csv"'},
+        headers={
+            "Content-Disposition": f'attachment; filename="qa_report_{body.start_date}_{body.end_date}.csv"'
+        },
     )
 
 

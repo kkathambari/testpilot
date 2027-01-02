@@ -22,7 +22,7 @@ from app.services.sources_reqs import create_requirement
 def test_p1_03_generate_prompt_is_domain_neutral() -> None:
     """No business-specific Login/64-char/email/lockout anchors may exist in global prompt."""
     low = GENERATE_CASES_SYSTEM_PROMPT.lower()
-    assert PROMPT_VERSION == "v3.1"
+    assert PROMPT_VERSION == "v3.2"
     for forbidden in ("login", "64", "7-char", "email", "lockout", "req-001", "logged in", "promo"):
         assert forbidden not in low, f"Found domain-specific anchor '{forbidden}' in global prompt!"
 
@@ -46,10 +46,17 @@ def test_consistency_flags_cross_module_bleed() -> None:
     checkout_req = "Authenticated users apply a promo code capped at 20% discount."
     bleed_case = {
         "title": "Invalid promo code",
-        "steps": [{"action": "Enter invalid promo code", "expected": "Generic error shown; user not logged in"}],
+        "steps": [
+            {
+                "action": "Enter invalid promo code",
+                "expected": "Generic error shown; user not logged in",
+            }
+        ],
         "expected_summary": "Generic error without revealing the email.",
     }
-    rep = check_case_consistency(bleed_case, requirement_id="REQ-005", requirement_text=checkout_req)
+    rep = check_case_consistency(
+        bleed_case, requirement_id="REQ-005", requirement_text=checkout_req
+    )
     assert rep.status == "NEEDS_REQUIREMENT_CLARIFICATION"
     codes = {i.code for i in rep.issues}
     assert "cross_module_bleed_login" in codes
@@ -91,7 +98,9 @@ class _OneCaseProvider:
             ],
             "coverage_notes": ["Only 1 returned"],
         }
-        return ProviderResponse(raw_content=json.dumps(payload), model_tag="one", model_digest="", duration_ms=1)
+        return ProviderResponse(
+            raw_content=json.dumps(payload), model_tag="one", model_digest="", duration_ms=1
+        )
 
     def chat(self, **kwargs: Any) -> ProviderResponse:
         return self.generate_structured(**kwargs)
@@ -105,7 +114,9 @@ def test_p1_06_incomplete_batch_reported_explicitly(temp_settings: Settings) -> 
         session.add(proj)
         session.commit()
         session.refresh(proj)
-        _req, req_rev = create_requirement(session, proj.id, title="Rule", content="Confirmed rule.")
+        _req, req_rev = create_requirement(
+            session, proj.id, title="Rule", content="Confirmed rule."
+        )
         job = Job(project_id=proj.id, kind=JobKind.GENERATE_CASES.value, input_ref_json={})
         session.add(job)
         session.commit()
@@ -123,18 +134,25 @@ def test_p1_06_incomplete_batch_reported_explicitly(temp_settings: Settings) -> 
         assert out["failed_count"] == 1
         assert out["batch_status"] == "incomplete"
         assert out["experimental"] is True
-        assert out["prompt_version"] == "v3.1"
+        assert out["prompt_version"] == "v3.2"
         assert any("Incomplete batch" in w for w in out["validation_warnings"])
 
 
 @pytest.mark.unit
 def test_p1_08_capabilities_expose_experimental_status(tmp_path) -> None:
-    cfg = Settings(data_dir=tmp_path / "d")
+    from pydantic_settings import SettingsConfigDict
+
+    class _IsolatedSettings(Settings):
+        """Isolate default capability assertions from ambient CI/host env vars."""
+
+        model_config = SettingsConfigDict(env_prefix="__TESTPILOT_ISOLATED__", env_file=None)
+
+    cfg = _IsolatedSettings(data_dir=tmp_path / "d")
     caps = cfg.capabilities()
     assert caps["srs_version"] == "2.0"
     assert caps["ai_generation_status"] == "experimental"
     assert caps["nfr_07_ai_quality_gate"] == "unmet_experimental"
-    assert caps["prompt_version"] == "v3.1"
+    assert caps["prompt_version"] == "v3.2"
     assert caps["ai_case_batch"] == 2
     assert caps["phase_2_browser"] is False
     assert caps["phase_3_ui_checks"] is False

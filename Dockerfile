@@ -1,4 +1,4 @@
-# TestPilot AI — Local-first QA Workstation (v1.0.0)
+# TestPilot AI — Local-first QA Workstation (v1.2.0)
 # Single-user container image; binds loopback ports only via docker-compose.yml.
 
 FROM python:3.12-slim

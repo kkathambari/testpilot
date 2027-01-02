@@ -102,29 +102,61 @@ def test_staging_auth_state_reuse_isolation_and_zero_persistence(
 
     try:
         with TestClient(create_app(settings)) as client:
-            p1 = client.post("/api/v1/projects", headers=hdr, json={"name": "P1", "key": "AP1", "scope_acknowledged": True}).json()["data"]["id"]
-            p2 = client.post("/api/v1/projects", headers=hdr, json={"name": "P2", "key": "AP2", "scope_acknowledged": True}).json()["data"]["id"]
+            p1 = client.post(
+                "/api/v1/projects",
+                headers=hdr,
+                json={"name": "P1", "key": "AP1", "scope_acknowledged": True},
+            ).json()["data"]["id"]
+            p2 = client.post(
+                "/api/v1/projects",
+                headers=hdr,
+                json={"name": "P2", "key": "AP2", "scope_acknowledged": True},
+            ).json()["data"]["id"]
             env1 = client.post(
                 f"/api/v1/projects/{p1}/environments",
                 headers=hdr,
-                json={"name": "Staging", "kind": "staging", "base_url": auth_fixture_url, "allow_mutations": False, "authorization_note": "Auth reuse test"},
+                json={
+                    "name": "Staging",
+                    "kind": "local",
+                    "base_url": auth_fixture_url,
+                    "allow_mutations": False,
+                    "authorization_note": "Auth reuse test",
+                },
             ).json()["data"]["id"]
             env1_b = client.post(
                 f"/api/v1/projects/{p1}/environments",
                 headers=hdr,
-                json={"name": "OtherQA", "kind": "qa", "base_url": auth_fixture_url, "allow_mutations": False, "authorization_note": "Isolation env"},
+                json={
+                    "name": "OtherQA",
+                    "kind": "local",
+                    "base_url": auth_fixture_url,
+                    "allow_mutations": False,
+                    "authorization_note": "Isolation env",
+                },
             ).json()["data"]["id"]
             env2 = client.post(
                 f"/api/v1/projects/{p2}/environments",
                 headers=hdr,
-                json={"name": "Staging2", "kind": "staging", "base_url": auth_fixture_url, "allow_mutations": False, "authorization_note": "Isolation proj"},
+                json={
+                    "name": "Staging2",
+                    "kind": "local",
+                    "base_url": auth_fixture_url,
+                    "allow_mutations": False,
+                    "authorization_note": "Isolation proj",
+                },
             ).json()["data"]["id"]
 
             # 1) Session A logs in and saves storage_state in memory only
             s1 = client.post(
                 f"/api/v1/projects/{p1}/browser/sessions",
                 headers=hdr,
-                json={"environment_id": env1, "scope_confirmed": True, "launch_live": True, "headless": True, "start_url": f"{auth_fixture_url}/login"},
+                json={
+                    "environment_id": env1,
+                    "scope_confirmed": True,
+                    "launch_live": True,
+                    "headless": True,
+                    "start_url": f"{auth_fixture_url}/login",
+                },
             ).json()["data"]["id"]
             saved_resp = client.post(
                 f"/api/v1/projects/{p1}/browser/sessions/{s1}/auth-state/save", headers=hdr
@@ -138,19 +170,47 @@ def test_staging_auth_state_reuse_isolation_and_zero_persistence(
             client.post(f"/api/v1/projects/{p1}/browser/sessions/{s1}/stop", headers=hdr)
 
             # 2) Metadata endpoint exposes zero secrets + strict project/env isolation
-            m1 = client.get(f"/api/v1/projects/{p1}/browser/environments/{env1}/auth-state", headers=hdr).json()["data"]
+            m1 = client.get(
+                f"/api/v1/projects/{p1}/browser/environments/{env1}/auth-state", headers=hdr
+            ).json()["data"]
             assert m1["has_saved_state"] is True
             assert COOKIE_SECRET not in str(m1)
-            assert client.get(f"/api/v1/projects/{p1}/browser/environments/{env1_b}/auth-state", headers=hdr).json()["data"]["has_saved_state"] is False
-            assert client.get(f"/api/v1/projects/{p2}/browser/environments/{env2}/auth-state", headers=hdr).json()["data"]["has_saved_state"] is False
-            assert client.get(f"/api/v1/projects/{p2}/browser/environments/{env1}/auth-state", headers=hdr).status_code == 404
-            assert client.delete(f"/api/v1/projects/{p2}/browser/environments/{env1}/auth-state", headers=hdr).status_code == 404
+            assert (
+                client.get(
+                    f"/api/v1/projects/{p1}/browser/environments/{env1_b}/auth-state", headers=hdr
+                ).json()["data"]["has_saved_state"]
+                is False
+            )
+            assert (
+                client.get(
+                    f"/api/v1/projects/{p2}/browser/environments/{env2}/auth-state", headers=hdr
+                ).json()["data"]["has_saved_state"]
+                is False
+            )
+            assert (
+                client.get(
+                    f"/api/v1/projects/{p2}/browser/environments/{env1}/auth-state", headers=hdr
+                ).status_code
+                == 404
+            )
+            assert (
+                client.delete(
+                    f"/api/v1/projects/{p2}/browser/environments/{env1}/auth-state", headers=hdr
+                ).status_code
+                == 404
+            )
 
             # 3) Fresh session with reuse_auth_state=False (default) MUST NOT leak cookies
             s2 = client.post(
                 f"/api/v1/projects/{p1}/browser/sessions",
                 headers=hdr,
-                json={"environment_id": env1, "scope_confirmed": True, "launch_live": True, "headless": True, "start_url": f"{auth_fixture_url}/protected"},
+                json={
+                    "environment_id": env1,
+                    "scope_confirmed": True,
+                    "launch_live": True,
+                    "headless": True,
+                    "start_url": f"{auth_fixture_url}/protected",
+                },
             ).json()["data"]
             assert s2["title"] == "LOGIN_REQUIRED"
             client.post(f"/api/v1/projects/{p1}/browser/sessions/{s2['id']}/stop", headers=hdr)
@@ -183,12 +243,20 @@ def test_staging_auth_state_reuse_isolation_and_zero_persistence(
                         "name": "Auth Protected Check",
                         "steps": [
                             {"action": "navigate", "path": "/protected"},
-                            {"action": "assert_text", "locator": {"by": "css", "value": "#status"}, "expected": "WELCOME_AUTH_OK"},
+                            {
+                                "action": "assert_text",
+                                "locator": {"by": "css", "value": "#status"},
+                                "expected": "WELCOME_AUTH_OK",
+                            },
                         ],
                     },
                 },
             ).json()["data"]
-            ap = client.post(f"/api/v1/projects/{p1}/workflows/{wf['id']}/approve", headers=hdr, json={"environment_id": env1}).json()["data"]
+            ap = client.post(
+                f"/api/v1/projects/{p1}/workflows/{wf['id']}/approve",
+                headers=hdr,
+                json={"environment_id": env1},
+            ).json()["data"]
             run_out = client.post(
                 f"/api/v1/projects/{p1}/workflows/{wf['id']}/run",
                 headers=hdr,
@@ -197,7 +265,9 @@ def test_staging_auth_state_reuse_isolation_and_zero_persistence(
             assert run_out["outcome"] == "pass"
 
             # 6) Explicit DELETE wipes saved state immediately
-            clr = client.delete(f"/api/v1/projects/{p1}/browser/environments/{env1}/auth-state", headers=hdr).json()["data"]
+            clr = client.delete(
+                f"/api/v1/projects/{p1}/browser/environments/{env1}/auth-state", headers=hdr
+            ).json()["data"]
             assert clr["cleared"] is True and clr["has_saved_state"] is False
 
         # 7) Shutdown cleared any remaining state & ZERO secret bytes hit SQLite DB

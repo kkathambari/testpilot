@@ -15,22 +15,39 @@ from app.db.models import (
     BrowserSession,
     Finding,
     Observation,
+    Requirement,
+    TestCase,
     Workflow,
     WorkflowRevision,
     WorkflowRun,
     WorkflowRunStep,
 )
-from app.db.repositories import get_project_or_404
+from app.db.repositories import get_project_or_404, record_audit_event
 from app.db.session import get_db
 from app.domain.enums import CapabilityUnavailableError, NotFoundError
-from app.evidence.storage import read_bytes_safe
+from app.domain.outcomes import (
+    OUTCOME_DESCRIPTIONS,
+    is_product_defect_outcome,
+    normalize_outcome,
+)
+from app.evidence.storage import read_bytes_safe, secure_delete_file, write_bytes_atomic
+from app.inspections.taxonomy import (
+    classify_rule_to_category,
+    normalize_confidence,
+    normalize_severity,
+)
 from app.runners.browser import check_playwright_available
+from app.runners.screenshot_privacy import (
+    apply_manual_masks,
+    estimate_sensitive_evidence_warnings,
+)
 from app.services.browser_service import (
     approve_workflow_revision,
     capture_live_session_page,
     capture_session_checkpoint,
     clear_env_auth_state,
     create_workflow,
+    discover_project_forms,
     execute_approved_workflow,
     export_workflow_script,
     field_check_live_session_page,
@@ -107,10 +124,17 @@ class SiteCrawlRequest(BaseModel):
     scope_confirmed: bool = False
 
 
+class DiscoverFormsRequest(BaseModel):
+    environment_id: str
+    url: str = Field(min_length=4, max_length=1000)
+    reuse_auth_state: bool = False
+
+
 class WorkflowCreateRequest(BaseModel):
     title: str = Field(min_length=2, max_length=255)
     plan: dict[str, Any]
     case_id: str | None = None
+    requirement_id: str | None = None
     unresolved_questions: list[str] = Field(default_factory=list)
 
 
@@ -118,6 +142,8 @@ class WorkflowReviseRequest(BaseModel):
     expected_version: int = Field(ge=1)
     title: str | None = None
     plan: dict[str, Any]
+    case_id: str | None = None
+    requirement_id: str | None = None
     unresolved_questions: list[str] = Field(default_factory=list)
 
 
@@ -140,7 +166,9 @@ class FindingReviewRequest(BaseModel):
 
 
 @browser_router.get("/browser/capability")
-def api_browser_capability(request: Request, settings: Settings = Depends(get_settings)) -> dict[str, Any]:
+def api_browser_capability(
+    request: Request, settings: Settings = Depends(get_settings)
+) -> dict[str, Any]:
     pw_ok, pw_msg = check_playwright_available()
     return _env(
         {
@@ -406,6 +434,26 @@ def api_stop_session(
     return _env({"id": bs.id, "state": bs.state}, request)
 
 
+@browser_router.post("/projects/{project_id}/browser/discover-forms")
+def api_discover_forms(
+    project_id: str,
+    body: DiscoverFormsRequest,
+    request: Request,
+    session: Session = Depends(get_db),
+    settings: Settings = Depends(get_settings),
+) -> dict[str, Any]:
+    _env_gate(settings)
+    data = discover_project_forms(
+        session,
+        settings,
+        project_id,
+        environment_id=body.environment_id,
+        url=body.url,
+        reuse_auth_state=body.reuse_auth_state,
+    )
+    return _env(data, request)
+
+
 @browser_router.get("/projects/{project_id}/workflows")
 def api_list_workflows(
     project_id: str,
@@ -424,9 +472,54 @@ def api_list_workflows(
         .scalars()
         .all()
     )
+    req_display = {
+        r.id: r.display_id
+        for r in session.execute(select(Requirement).where(Requirement.project_id == project_id))
+        .scalars()
+        .all()
+    }
+    case_display = {
+        c.id: c.display_id
+        for c in session.execute(select(TestCase).where(TestCase.project_id == project_id))
+        .scalars()
+        .all()
+    }
     items = []
     for wf in wfs:
-        rev = session.get(WorkflowRevision, wf.current_revision_id) if wf.current_revision_id else None
+        rev = (
+            session.get(WorkflowRevision, wf.current_revision_id)
+            if wf.current_revision_id
+            else None
+        )
+        rev_ids = list(
+            session.execute(
+                select(WorkflowRevision.id).where(WorkflowRevision.workflow_id == wf.id)
+            )
+            .scalars()
+            .all()
+        )
+        run_ids = (
+            list(
+                session.execute(
+                    select(WorkflowRun.id).where(WorkflowRun.workflow_revision_id.in_(rev_ids))
+                )
+                .scalars()
+                .all()
+            )
+            if rev_ids
+            else []
+        )
+        finding_count = (
+            len(
+                list(
+                    session.execute(select(Finding.id).where(Finding.run_id.in_(run_ids)))
+                    .scalars()
+                    .all()
+                )
+            )
+            if run_ids
+            else 0
+        )
         items.append(
             {
                 "id": wf.id,
@@ -436,6 +529,13 @@ def api_list_workflows(
                 "revision_no": rev.revision_no if rev else None,
                 "steps": rev.steps_json if rev else [],
                 "allow_mutations": rev.allow_mutations if rev else False,
+                "unresolved_questions": rev.unresolved_questions_json if rev else [],
+                "requirement_id": wf.requirement_id,
+                "requirement_display_id": req_display.get(wf.requirement_id or ""),
+                "case_id": wf.case_id,
+                "case_display_id": case_display.get(wf.case_id or ""),
+                "run_count": len(run_ids),
+                "finding_count": finding_count,
             }
         )
     return _env(items, request)
@@ -456,6 +556,7 @@ def api_create_workflow(
         title=body.title,
         plan_dict=body.plan,
         case_id=body.case_id,
+        requirement_id=body.requirement_id,
         unresolved_questions=body.unresolved_questions,
     )
     return _env(
@@ -466,6 +567,8 @@ def api_create_workflow(
             "version": wf.version,
             "revision_no": rev.revision_no,
             "steps": rev.steps_json,
+            "requirement_id": wf.requirement_id,
+            "case_id": wf.case_id,
         },
         request,
     )
@@ -488,10 +591,19 @@ def api_revise_workflow(
         expected_version=body.expected_version,
         title=body.title,
         plan_dict=body.plan,
+        case_id=body.case_id,
+        requirement_id=body.requirement_id,
         unresolved_questions=body.unresolved_questions,
     )
     return _env(
-        {"id": wf.id, "display_id": wf.display_id, "version": wf.version, "revision_no": rev.revision_no},
+        {
+            "id": wf.id,
+            "display_id": wf.display_id,
+            "version": wf.version,
+            "revision_no": rev.revision_no,
+            "requirement_id": wf.requirement_id,
+            "case_id": wf.case_id,
+        },
         request,
     )
 
@@ -596,6 +708,9 @@ def api_list_workflow_runs(
                 "workflow_revision_id": r.workflow_revision_id,
                 "state": r.state,
                 "outcome": r.outcome,
+                "standardized_outcome": normalize_outcome(r.outcome).value,
+                "is_product_defect": is_product_defect_outcome(r.outcome),
+                "outcome_meaning": OUTCOME_DESCRIPTIONS[normalize_outcome(r.outcome)],
                 "summary": r.summary,
                 "created_at": r.created_at.isoformat(),
                 "steps": [
@@ -663,7 +778,9 @@ def api_list_findings(
 ) -> dict[str, Any]:
     _env_gate(settings)
     get_project_or_404(session, project_id)
-    stmt = select(Finding).where(Finding.project_id == project_id).order_by(Finding.created_at.desc())
+    stmt = (
+        select(Finding).where(Finding.project_id == project_id).order_by(Finding.created_at.desc())
+    )
     if status_filter:
         stmt = stmt.where(Finding.status == status_filter)
     rows = list(session.execute(stmt.limit(100)).scalars().all())
@@ -675,6 +792,9 @@ def api_list_findings(
                 "rule_id": f.rule_id,
                 "category": f.category,
                 "title": f.title,
+                "defect_category": classify_rule_to_category(f.rule_id).value,
+                "severity": normalize_severity(f.suspected_severity).value,
+                "confidence": normalize_confidence(f.confidence_label).value,
                 "actual": f.actual,
                 "expected": f.expected,
                 "expected_source": f.expected_source,
@@ -746,3 +866,152 @@ def api_download_evidence(
     except FileNotFoundError as exc:
         raise NotFoundError("Evidence file missing on disk.") from exc
     return Response(content=blob, media_type="image/png")
+
+
+class EvidenceMaskRequest(BaseModel):
+    regions: list[list[int]] = Field(min_length=1, max_length=20)
+    color: str = Field(default="#1f2937", max_length=32)
+
+
+@browser_router.get("/projects/{project_id}/evidence-privacy/{storage_key:path}")
+def api_evidence_privacy_warnings(
+    project_id: str,
+    storage_key: str,
+    request: Request,
+    session: Session = Depends(get_db),
+    settings: Settings = Depends(get_settings),
+) -> dict[str, Any]:
+    _env_gate(settings)
+    if not storage_key.startswith(f"{project_id}/"):
+        raise NotFoundError("Evidence not found in this project.")
+    obs = session.execute(
+        select(Observation).where(
+            Observation.project_id == project_id, Observation.screenshot_key == storage_key
+        )
+    ).scalar_one_or_none()
+    route = obs.route if obs else ""
+    warnings = estimate_sensitive_evidence_warnings(
+        url=route,
+        masked_count=0,
+        mask_enabled=settings.screenshot_mask_sensitive,
+        visible_text_sample="",
+    )
+    return _env(
+        {
+            "storage_key": storage_key,
+            "route": route,
+            "warnings": warnings,
+            "retention_days": settings.evidence_retention_days,
+        },
+        request,
+    )
+
+
+@browser_router.post("/projects/{project_id}/evidence-mask/{storage_key:path}")
+def api_mask_evidence(
+    project_id: str,
+    storage_key: str,
+    body: EvidenceMaskRequest,
+    request: Request,
+    session: Session = Depends(get_db),
+    settings: Settings = Depends(get_settings),
+) -> dict[str, Any]:
+    """Apply user-specified manual rectangular masks and save a redacted screenshot copy."""
+    _env_gate(settings)
+    if not storage_key.startswith(f"{project_id}/"):
+        raise NotFoundError("Evidence not found in this project.")
+    try:
+        raw_png = read_bytes_safe(settings.attachments_dir, storage_key)
+    except FileNotFoundError as exc:
+        raise NotFoundError("Evidence file missing on disk.") from exc
+    tuples = [(int(r[0]), int(r[1]), int(r[2]), int(r[3])) for r in body.regions if len(r) == 4]
+    masked_png = apply_manual_masks(raw_png, tuples, color=body.color)
+    new_key, new_sha = write_bytes_atomic(settings.attachments_dir, project_id, "png", masked_png)
+
+    obs = session.execute(
+        select(Observation).where(
+            Observation.project_id == project_id, Observation.screenshot_key == storage_key
+        )
+    ).scalar_one_or_none()
+    if obs is not None:
+        obs.screenshot_key = new_key
+        obs.screenshot_sha256 = new_sha
+    for fnd in (
+        session.execute(
+            select(Finding).where(
+                Finding.project_id == project_id, Finding.evidence_key == storage_key
+            )
+        )
+        .scalars()
+        .all()
+    ):
+        fnd.evidence_key = new_key
+    record_audit_event(
+        session,
+        project_id=project_id,
+        event_type="evidence_manually_masked",
+        object_type="evidence",
+        object_id=new_key,
+        details={"regions_count": len(tuples), "sha256": new_sha},
+    )
+    session.commit()
+    return _env(
+        {"storage_key": new_key, "sha256": new_sha, "regions_masked": len(tuples)},
+        request,
+    )
+
+
+@browser_router.delete("/projects/{project_id}/evidence/{storage_key:path}")
+def api_delete_evidence(
+    project_id: str,
+    storage_key: str,
+    request: Request,
+    session: Session = Depends(get_db),
+    settings: Settings = Depends(get_settings),
+) -> dict[str, Any]:
+    """Best-effort overwrite-then-delete evidence file and unlink DB references."""
+    _env_gate(settings)
+    if not storage_key.startswith(f"{project_id}/"):
+        raise NotFoundError("Evidence not found in this project.")
+    deleted = secure_delete_file(settings.attachments_dir, storage_key)
+    for obs in (
+        session.execute(
+            select(Observation).where(
+                Observation.project_id == project_id, Observation.screenshot_key == storage_key
+            )
+        )
+        .scalars()
+        .all()
+    ):
+        obs.screenshot_key = ""
+        obs.screenshot_sha256 = ""
+    for fnd in (
+        session.execute(
+            select(Finding).where(
+                Finding.project_id == project_id, Finding.evidence_key == storage_key
+            )
+        )
+        .scalars()
+        .all()
+    ):
+        fnd.evidence_key = None
+    record_audit_event(
+        session,
+        project_id=project_id,
+        event_type="evidence_deleted",
+        object_type="evidence",
+        object_id=storage_key,
+        details={"file_deleted": deleted},
+    )
+    session.commit()
+    return _env(
+        {
+            "deleted": deleted,
+            "storage_key": storage_key,
+            "ssd_caveat": (
+                "Single-pass overwrite + unlink performed. On SSDs or copy-on-write filesystems, "
+                "physical erasure is not guaranteed; enable OS full-disk encryption (BitLocker)."
+            ),
+        },
+        request,
+    )

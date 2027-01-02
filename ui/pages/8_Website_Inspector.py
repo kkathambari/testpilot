@@ -37,7 +37,9 @@ except ApiClientError as exc:
     st.stop()
 
 if not envs:
-    st.warning("Add an authorized non-production environment (e.g. http://127.0.0.1:9001) in Project Settings first.")
+    st.warning(
+        "Add an authorized non-production environment (e.g. http://127.0.0.1:9001) in Project Settings first."
+    )
     st.stop()
 
 active_sess = next((s for s in sessions if s["state"] == "active"), None)
@@ -50,7 +52,9 @@ if active_sess is None:
         vw = c1.number_input("Viewport Width", min_value=320, max_value=2560, value=1440)
         vh = c2.number_input("Viewport Height", min_value=320, max_value=2560, value=900)
         launch_live = c3.checkbox("Launch Persistent Live Browser (Manual Login)", value=True)
-        headless_mode = st.checkbox("Run Headless (uncheck for visible window on desktop)", value=False)
+        headless_mode = st.checkbox(
+            "Run Headless (uncheck for visible window on desktop)", value=False
+        )
         reuse_auth = st.checkbox(
             "Reuse saved staging login state (in-memory only, non-production)",
             value=False,
@@ -119,9 +123,7 @@ else:
                 st.error(exc.message)
         if auth_meta.get("has_saved_state") and ac3.button("Clear saved login state"):
             try:
-                client.delete(
-                    f"/projects/{pid}/browser/environments/{active_env_id}/auth-state"
-                )
+                client.delete(f"/projects/{pid}/browser/environments/{active_env_id}/auth-state")
                 st.info("Saved staging login state cleared from memory.")
                 st.rerun()
             except ApiClientError as exc:
@@ -257,7 +259,11 @@ else:
 
         try:
             img_bytes = client.download(f"/projects/{pid}/evidence/{cap_data['screenshot_key']}")
-            st.image(img_bytes, caption=f"{cap_data['route']} ({cap_data['viewport']})", use_container_width=True)
+            st.image(
+                img_bytes,
+                caption=f"{cap_data['route']} ({cap_data['viewport']})",
+                use_container_width=True,
+            )
         except ApiClientError:
             st.caption("Screenshot preview unavailable.")
 

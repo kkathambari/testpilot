@@ -179,8 +179,18 @@ def test_phase3_real_playwright_acceptance_at3_01_to_at3_05(
 
             # Screenshot downloadable and cross-project isolated
             shot_key = by_vp["1440x900"]["screenshot_key"]
-            assert client.get(f"/api/v1/projects/{pid}/evidence/{shot_key}", headers=headers).status_code == 200
-            assert client.get(f"/api/v1/projects/{other_pid}/evidence/{shot_key}", headers=headers).status_code == 404
+            assert (
+                client.get(
+                    f"/api/v1/projects/{pid}/evidence/{shot_key}", headers=headers
+                ).status_code
+                == 200
+            )
+            assert (
+                client.get(
+                    f"/api/v1/projects/{other_pid}/evidence/{shot_key}", headers=headers
+                ).status_code
+                == 404
+            )
 
             # P3-10: Repeated scan deduplicates findings by fingerprint
             rescan = client.post(
@@ -260,7 +270,12 @@ def test_phase3_real_playwright_acceptance_at3_01_to_at3_05(
             matrix_preview = client.post(
                 f"/api/v1/projects/{pid}/fields/matrix",
                 headers=headers,
-                json={"field_name": "quantity", "input_type": "number", "min_num": 1, "max_num": 99},
+                json={
+                    "field_name": "quantity",
+                    "input_type": "number",
+                    "min_num": 1,
+                    "max_num": 99,
+                },
             ).json()["data"]["cases"]
             assert any(c["value"] == "100" for c in matrix_preview)
 
@@ -329,7 +344,14 @@ def test_phase3_real_playwright_acceptance_at3_01_to_at3_05(
             )
             assert exc_rec.status_code == 201
             exc_id = exc_rec.json()["data"]["id"]
-            assert len(client.get(f"/api/v1/projects/{pid}/inspections/exceptions", headers=headers).json()["data"]) == 1
+            assert (
+                len(
+                    client.get(
+                        f"/api/v1/projects/{pid}/inspections/exceptions", headers=headers
+                    ).json()["data"]
+                )
+                == 1
+            )
 
             suppressed_scan = client.post(
                 f"/api/v1/projects/{pid}/inspections/scan",
@@ -343,15 +365,23 @@ def test_phase3_real_playwright_acceptance_at3_01_to_at3_05(
             assert not any("Submit!!" in f["excerpt"] for f in suppressed_scan["text_findings"])
 
             # Cross-project exception deletion denied (404)
-            assert client.delete(
-                f"/api/v1/projects/{other_pid}/inspections/exceptions/{exc_id}", headers=headers
-            ).status_code == 404
-            assert client.delete(
-                f"/api/v1/projects/{pid}/inspections/exceptions/{exc_id}", headers=headers
-            ).status_code == 204
+            assert (
+                client.delete(
+                    f"/api/v1/projects/{other_pid}/inspections/exceptions/{exc_id}", headers=headers
+                ).status_code
+                == 404
+            )
+            assert (
+                client.delete(
+                    f"/api/v1/projects/{pid}/inspections/exceptions/{exc_id}", headers=headers
+                ).status_code
+                == 204
+            )
 
             # All generated findings remain status='NEW' until human review
-            all_findings = client.get(f"/api/v1/projects/{pid}/findings", headers=headers).json()["data"]
+            all_findings = client.get(f"/api/v1/projects/{pid}/findings", headers=headers).json()[
+                "data"
+            ]
             assert len(all_findings) > 0
             assert all(f["status"] == "NEW" for f in all_findings)
     finally:
