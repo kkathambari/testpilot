@@ -1,0 +1,186 @@
+{
+  "generated_at_utc": "2027-01-02T07:56:38.680494+00:00",
+  "ai_provider": "disabled",
+  "total_duration_s": 38.22,
+  "memory": {
+    "python_rss_start_mb": 46.5,
+    "python_rss_end_mb": 30.2,
+    "host_ram_pct": 91
+  },
+  "workflow_suggestion_eval": {
+    "pages_scanned": 2,
+    "forms_discovered": 2,
+    "suggestions_generated": 2,
+    "all_require_approval": true,
+    "all_valid_action_plans": true,
+    "password_uses_secret_ref": true,
+    "all_have_unresolved_questions": true,
+    "read_only_blocked_ops": 0
+  },
+  "dev_split": {
+    "domain": "Library Catalog",
+    "metrics": {
+      "total": 5,
+      "tp": 2,
+      "tn": 3,
+      "fp": 0,
+      "fn": 0,
+      "unsupported_or_blocked": 0,
+      "precision": 1.0,
+      "recall": 1.0,
+      "f1": 1.0,
+      "evidence_complete_pct": 100.0,
+      "median_duration_ms": 1390
+    },
+    "scenarios": [
+      {
+        "id": "DEV-01",
+        "label": "Working catalog lists books",
+        "ground_truth": "PASS",
+        "outcome": "pass",
+        "classification": "TN",
+        "duration_ms": 1077,
+        "summary": "All 2 step(s) passed.",
+        "evidence_complete": true
+      },
+      {
+        "id": "DEV-02",
+        "label": "Working catalog search filters by query",
+        "ground_truth": "PASS",
+        "outcome": "pass",
+        "classification": "TN",
+        "duration_ms": 1202,
+        "summary": "All 3 step(s) passed.",
+        "evidence_complete": true
+      },
+      {
+        "id": "DEV-03",
+        "label": "Broken catalog ignores query",
+        "ground_truth": "DEFECT",
+        "outcome": "fail",
+        "classification": "TP",
+        "duration_ms": 1390,
+        "summary": "Step 2 (assert_text) FAIL: All books unchanged",
+        "evidence_complete": true
+      },
+      {
+        "id": "DEV-04",
+        "label": "Borrow confirmation message present",
+        "ground_truth": "PASS",
+        "outcome": "pass",
+        "classification": "TN",
+        "duration_ms": 10609,
+        "summary": "All 5 step(s) passed.",
+        "evidence_complete": true
+      },
+      {
+        "id": "DEV-05",
+        "label": "Borrow fails to persist in active loans",
+        "ground_truth": "DEFECT",
+        "outcome": "fail",
+        "classification": "TP",
+        "duration_ms": 2812,
+        "summary": "Step 5 (assert_text) FAIL: No active loans",
+        "evidence_complete": true
+      }
+    ]
+  },
+  "holdout_split": {
+    "domain": "Support Ticket Portal (blind)",
+    "metrics": {
+      "total": 8,
+      "tp": 4,
+      "tn": 4,
+      "fp": 0,
+      "fn": 0,
+      "unsupported_or_blocked": 0,
+      "precision": 1.0,
+      "recall": 1.0,
+      "f1": 1.0,
+      "evidence_complete_pct": 100.0,
+      "median_duration_ms": 1891
+    },
+    "scenarios": [
+      {
+        "id": "HLD-01",
+        "label": "Create ticket returns HTTP 201 and extracts code",
+        "ground_truth": "PASS",
+        "outcome": "pass",
+        "classification": "TN",
+        "duration_ms": 3296,
+        "summary": "All 9 step(s) passed.",
+        "evidence_complete": true
+      },
+      {
+        "id": "HLD-02",
+        "label": "Ticket filter finds existing VPN ticket",
+        "ground_truth": "PASS",
+        "outcome": "pass",
+        "classification": "TN",
+        "duration_ms": 1594,
+        "summary": "All 4 step(s) passed.",
+        "evidence_complete": true
+      },
+      {
+        "id": "HLD-03",
+        "label": "Ticket filter returns zero matches for nonexistent query",
+        "ground_truth": "PASS",
+        "outcome": "pass",
+        "classification": "TN",
+        "duration_ms": 1891,
+        "summary": "All 4 step(s) passed.",
+        "evidence_complete": true
+      },
+      {
+        "id": "HLD-04",
+        "label": "No error trace on healthy ticket list",
+        "ground_truth": "PASS",
+        "outcome": "pass",
+        "classification": "TN",
+        "duration_ms": 1483,
+        "summary": "All 2 step(s) passed.",
+        "evidence_complete": true
+      },
+      {
+        "id": "HLD-05",
+        "label": "Legacy ticket fails to persist after reload",
+        "ground_truth": "DEFECT",
+        "outcome": "fail",
+        "classification": "TP",
+        "duration_ms": 1937,
+        "summary": "Step 6 (assert_text) FAIL: TKT-501 \u2014 VPN disconnect [High] (Open)\nTKT-502 \u2014 Printer offline [High] (Open)",
+        "evidence_complete": true
+      },
+      {
+        "id": "HLD-06",
+        "label": "Broken search fails to return VPN ticket",
+        "ground_truth": "DEFECT",
+        "outcome": "fail",
+        "classification": "TP",
+        "duration_ms": 1359,
+        "summary": "Step 2 (assert_text) FAIL: Zero matching tickets",
+        "evidence_complete": true
+      },
+      {
+        "id": "HLD-07",
+        "label": "Broken endpoint returns HTTP 500 instead of 200",
+        "ground_truth": "DEFECT",
+        "outcome": "fail",
+        "classification": "TP",
+        "duration_ms": 7062,
+        "summary": "Step 2 (assert_network_status) FAIL: GET http://127.0.0.1:9122/tickets-broken-status returned HTTP 500",
+        "evidence_complete": true
+      },
+      {
+        "id": "HLD-08",
+        "label": "A11y detector flags missing lang/alt on unseen ticket page",
+        "ground_truth": "DEFECT",
+        "outcome": "fail",
+        "classification": "TP",
+        "duration_ms": 1,
+        "summary": "Detected ['a11y.img_missing_alt', 'a11y.missing_lang']",
+        "evidence_complete": true
+      }
+    ]
+  }
+}
