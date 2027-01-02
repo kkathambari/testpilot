@@ -840,7 +840,7 @@ def approve_workflow_revision(
     )
     if plan.has_mutating_steps() and not (allow_mutations and env.allow_mutations):
         raise ValidationError(
-            "Workflow contains mutating actions (fill/select/check). "
+            "Workflow contains mutating actions (fill/select/check/clear/press). "
             "Enable mutations on both the environment and approval."
         )
     plan_hash = compute_plan_hash(plan, scope_origin=origin, env_id=env.id)
@@ -994,24 +994,73 @@ def execute_approved_workflow(
                 "error_category": sres.error_category,
                 "duration_ms": sres.duration_ms,
                 "screenshot_key": shot_key,
+                "current_url": sres.current_url,
+                "timestamp_utc": sres.timestamp_utc,
+                "network_meta": sres.network_meta,
             }
         )
 
     if result.outcome in {"fail", "blocked"}:
+        failed_step = result.step_results[-1] if result.step_results else None
+        is_assertion = result.outcome == "fail"
+        err_cat = (failed_step.error_category if failed_step else "") or (
+            "assertion" if is_assertion else "runner"
+        )
+        req_id = getattr(wf, "requirement_id", None)
+        case_id = getattr(wf, "case_id", None)
+        net_line = ""
+        if failed_step and failed_step.network_meta:
+            import json as _json
+
+            net_line = f" | Network: {_json.dumps(failed_step.network_meta, sort_keys=True)}"
+        trace_parts = [f"Workflow: {wf.display_id}"]
+        if req_id:
+            trace_parts.append(f"RequirementID: {req_id}")
+        if case_id:
+            trace_parts.append(f"TestCaseID: {case_id}")
+        if failed_step:
+            trace_parts.append(f"FailedStep: #{failed_step.step_index} ({failed_step.action})")
+            if failed_step.current_url:
+                trace_parts.append(f"URL: {failed_step.current_url}")
+            if failed_step.timestamp_utc:
+                trace_parts.append(f"TimestampUTC: {failed_step.timestamp_utc}")
+        actual_detail = (
+            f"{failed_step.actual}{net_line} [{'; '.join(trace_parts)}]"
+            if failed_step
+            else result.summary
+        )
+        expected_detail = (
+            (failed_step.expected or "Workflow assertion succeeds")
+            if is_assertion and failed_step
+            else None
+        )
+        repro_steps = [
+            f"Step {sr.step_index}: {sr.action}"
+            + (f" — {sr.expected}" if sr.expected else "")
+            + (f" [status={sr.status}]" if sr.status != "pass" else "")
+            for sr in result.step_results
+        ]
         _create_finding(
             session,
             project_id,
             run_id=run.id,
             build_id=approval.build_id,
-            rule_id="workflow.assertion" if result.outcome == "fail" else "workflow.runner_blocked",
-            category="assertion_failure" if result.outcome == "fail" else "runner_or_scope",
+            rule_id="workflow.assertion" if is_assertion else f"workflow.blocked_{err_cat}",
+            category="assertion_failure" if is_assertion else "runner_or_scope",
             title=f"{wf.display_id}: {result.summary[:180]}",
-            actual=result.summary,
-            expected="Workflow steps and assertions succeed" if result.outcome == "fail" else None,
-            expected_source="approved_workflow" if result.outcome == "fail" else None,
-            suspected_severity="High" if result.outcome == "fail" else "Medium",
-            confidence_label="asserted" if result.outcome == "fail" else "blocked",
+            actual=actual_detail,
+            expected=expected_detail,
+            expected_source="approved_workflow" if is_assertion else None,
+            suspected_severity="High" if is_assertion else "Medium",
+            confidence_label="asserted" if is_assertion else "blocked",
             evidence_key=failure_shot_key,
+            rationale=(
+                f"Deterministic functional assertion failed at step {failed_step.step_index} "
+                f"({failed_step.action}) while running approved workflow {wf.display_id}."
+                if is_assertion and failed_step
+                else f"Workflow execution stopped with category '{err_cat}' (not classified as an application defect)."
+            ),
+            repro_steps=repro_steps,
         )
 
     run.state = "completed" if result.outcome != "canceled" else "canceled"

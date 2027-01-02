@@ -10,10 +10,14 @@ Enforces:
 
 from __future__ import annotations
 
+import contextlib
+import re
 import threading
 import time
 from collections.abc import Callable
+from datetime import UTC, datetime
 from typing import Any
+from urllib.parse import urlparse
 
 from app.policy.network_policy import (
     READONLY_INIT_SCRIPT,
@@ -24,15 +28,68 @@ from app.policy.network_policy import (
 from app.policy.redaction import redact_text
 from app.runners.browser_inspect import READ_ONLY_INSPECT_SCRIPT, summarize_inventory
 from app.runners.contracts import (
+    ALLOWED_PRESS_KEYS,
     ActionPlan,
     ConsoleOrNetworkEvent,
     LocatorSpec,
     StepExecutionResult,
     WebActionStep,
     WorkflowRunResult,
+    is_sensitive_var_name,
 )
 from app.runners.policy_adapter import is_url_in_scope, sanitize_route
 from app.runners.screenshot_privacy import DEFAULT_MASK_COLOR, capture_masked_screenshot
+
+_VAR_REF_RE = re.compile(r"\{\{vars\.([a-zA-Z][a-zA-Z0-9_]{0,63})\}\}")
+_SECRET_VALUE_RE = re.compile(
+    r"(^eyJ[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,}|Bearer\s+[A-Za-z0-9._-]{12,}|"
+    r"\b(?:sk|ghp|gho|glpat|AKIA)[A-Za-z0-9_-]{12,})",
+    re.IGNORECASE,
+)
+
+
+def _utc_now_iso() -> str:
+    return datetime.now(UTC).isoformat()
+
+
+def _substitute_vars(text: str | None, extracted_vars: dict[str, str]) -> tuple[str | None, str | None]:
+    """Replace {{vars.NAME}} strictly in-memory. Returns (result, missing_var_name)."""
+    if text is None or "{{vars." not in text:
+        return text, None
+    missing: list[str] = []
+
+    def _repl(match: re.Match[str]) -> str:
+        name = match.group(1)
+        if name not in extracted_vars:
+            missing.append(name)
+            return match.group(0)
+        return extracted_vars[name]
+
+    out = _VAR_REF_RE.sub(_repl, text)
+    if missing:
+        return out, missing[0]
+    return out, None
+
+
+def _matches_network_entry(
+    entry: dict[str, Any],
+    *,
+    method: str,
+    path_pattern: str,
+    allowed_origins: list[str],
+    allowed_paths: list[str] | None,
+) -> bool:
+    if str(entry.get("method") or "").upper() != method.upper():
+        return False
+    url = str(entry.get("url") or "")
+    if not is_url_in_scope(url, allowed_origins=allowed_origins, allowed_paths=allowed_paths):
+        return False
+    parsed_path = urlparse(url).path or "/"
+    pat = path_pattern.strip()
+    if "*" in pat:
+        rx = "^" + re.escape(pat).replace(r"\*", ".*") + "$"
+        return bool(re.match(rx, parsed_path))
+    return parsed_path == pat or parsed_path.startswith(pat) or pat in parsed_path
 
 
 def check_playwright_available() -> tuple[bool, str]:
@@ -310,205 +367,410 @@ def _execute_step(
     allowed_paths: list[str] | None,
     default_timeout_ms: int,
     secrets: dict[str, str],
+    extracted_vars: dict[str, str] | None = None,
+    response_log: list[dict[str, Any]] | None = None,
+    action_resp_cursor: int = 0,
+    page_load_error: str = "",
 ) -> StepExecutionResult:
     from playwright.sync_api import TimeoutError as PwTimeoutError
 
     timeout = step.timeout_ms or default_timeout_ms
     t0 = time.monotonic()
+    vars_store = extracted_vars if extracted_vars is not None else {}
+    resp_entries = response_log if response_log is not None else []
+    ts_utc = _utc_now_iso()
+
+    def _finish(
+        status: str,
+        *,
+        actual: str = "",
+        expected: str = "",
+        error_category: str = "",
+        network_meta: dict[str, Any] | None = None,
+    ) -> StepExecutionResult:
+        try:
+            cur_url = sanitize_route(page.url)
+        except Exception:
+            cur_url = ""
+        return StepExecutionResult(
+            step_index=0,
+            action=step.action,
+            status=status,
+            actual=actual,
+            expected=expected,
+            error_category=error_category,
+            duration_ms=int((time.monotonic() - t0) * 1000),
+            current_url=cur_url,
+            timestamp_utc=ts_utc,
+            network_meta=network_meta,
+        )
+
+    # Resolve {{vars.NAME}} in memory only (no persistence or secret vars)
+    step_path, miss = _substitute_vars(step.path, vars_store)
+    if miss:
+        return _finish(
+            "blocked",
+            actual=f"Missing extracted variable '{{{{vars.{miss}}}}}' referenced in path.",
+            expected="Defined prior extract_text variable",
+            error_category="runner",
+        )
+    step_value, miss = _substitute_vars(step.value, vars_store)
+    if miss:
+        return _finish(
+            "blocked",
+            actual=f"Missing extracted variable '{{{{vars.{miss}}}}}' referenced in value.",
+            expected="Defined prior extract_text variable",
+            error_category="runner",
+        )
+    step_expected, miss = _substitute_vars(step.expected, vars_store)
+    if miss:
+        return _finish(
+            "blocked",
+            actual=f"Missing extracted variable '{{{{vars.{miss}}}}}' referenced in expected.",
+            expected="Defined prior extract_text variable",
+            error_category="runner",
+        )
+    step_path_pattern, miss = _substitute_vars(step.path_pattern, vars_store)
+    if miss:
+        return _finish(
+            "blocked",
+            actual=f"Missing extracted variable '{{{{vars.{miss}}}}}' referenced in path_pattern.",
+            expected="Defined prior extract_text variable",
+            error_category="runner",
+        )
 
     try:
         if step.action == "navigate":
-            target = f"{base_origin.rstrip('/')}{step.path}"
+            target = f"{base_origin.rstrip('/')}{step_path}"
             if not is_url_in_scope(
                 target, allowed_origins=allowed_origins, allowed_paths=allowed_paths
             ):
-                return StepExecutionResult(
-                    step_index=0,
-                    action=step.action,
-                    status="blocked",
+                return _finish(
+                    "blocked",
                     actual="Navigation blocked by environment scope policy.",
-                    expected=step.path or "",
+                    expected=step_path or "",
                     error_category="scope",
-                    duration_ms=int((time.monotonic() - t0) * 1000),
                 )
             page.goto(target, wait_until="load", timeout=timeout)
             page.wait_for_timeout(200)
             if not is_url_in_scope(
                 page.url, allowed_origins=allowed_origins, allowed_paths=allowed_paths
             ):
-                return StepExecutionResult(
-                    step_index=0,
-                    action=step.action,
-                    status="blocked",
+                return _finish(
+                    "blocked",
                     actual="Redirected outside approved scope; aborted.",
-                    expected=step.path or "",
+                    expected=step_path or "",
                     error_category="scope",
-                    duration_ms=int((time.monotonic() - t0) * 1000),
                 )
-            return StepExecutionResult(
-                step_index=0,
-                action=step.action,
-                status="pass",
+            return _finish(
+                "pass",
                 actual=sanitize_route(page.url),
-                expected=step.path or "",
-                duration_ms=int((time.monotonic() - t0) * 1000),
+                expected=step_path or "",
+            )
+
+        if step.action == "reload":
+            page.reload(wait_until="load", timeout=timeout)
+            page.wait_for_timeout(200)
+            if not is_url_in_scope(
+                page.url, allowed_origins=allowed_origins, allowed_paths=allowed_paths
+            ):
+                return _finish(
+                    "blocked",
+                    actual="Reload redirected outside approved scope; aborted.",
+                    expected="Same approved origin",
+                    error_category="scope",
+                )
+            return _finish(
+                "pass",
+                actual=f"Reloaded {sanitize_route(page.url)}",
+                expected="Page reloads within scope",
             )
 
         if step.action == "assert_url":
-            want = step.expected or step.path or ""
+            want = step_expected or step_path or ""
             actual_url = sanitize_route(page.url)
             ok = want in actual_url
-            return StepExecutionResult(
-                step_index=0,
-                action=step.action,
-                status="pass" if ok else "fail",
+            return _finish(
+                "pass" if ok else "fail",
                 actual=actual_url,
                 expected=want,
                 error_category="" if ok else "assertion",
-                duration_ms=int((time.monotonic() - t0) * 1000),
             )
+
+        if step.action == "assert_network_status":
+            method = (step.http_method or "GET").upper()
+            pat = step_path_pattern or step_path or "/"
+            want_status = int(step.expected_status or 200)
+            # Search responses recorded since the previous action first, bounded to approved scope.
+            window = resp_entries[action_resp_cursor:]
+            matches = [
+                e
+                for e in window
+                if _matches_network_entry(
+                    e,
+                    method=method,
+                    path_pattern=pat,
+                    allowed_origins=allowed_origins,
+                    allowed_paths=allowed_paths,
+                )
+            ]
+            if not matches:
+                return _finish(
+                    "fail",
+                    actual=f"No in-scope {method} response matching '{pat}' captured since last action.",
+                    expected=f"{method} {pat} -> HTTP {want_status}",
+                    error_category="assertion",
+                    network_meta={
+                        "method": method,
+                        "path_pattern": pat,
+                        "expected_status": want_status,
+                        "observed_statuses": [],
+                        "recent_count": len(window),
+                    },
+                )
+            last_match = matches[-1]
+            got_status = int(last_match.get("status_code") or 0)
+            ok = got_status == want_status
+            net_meta = {
+                "method": method,
+                "path_pattern": pat,
+                "matched_route": last_match.get("route", ""),
+                "expected_status": want_status,
+                "actual_status": got_status,
+                "timestamp_utc": last_match.get("timestamp_utc", ""),
+                "match_count": len(matches),
+            }
+            return _finish(
+                "pass" if ok else "fail",
+                actual=f"{method} {last_match.get('route', pat)} returned HTTP {got_status}",
+                expected=f"{method} {pat} -> HTTP {want_status}",
+                error_category="" if ok else "assertion",
+                network_meta=net_meta,
+            )
+
+        if step.action == "press" and step.locator is None:
+            key = (step_value or "").strip()
+            if key not in ALLOWED_PRESS_KEYS:
+                return _finish(
+                    "blocked",
+                    actual=f"Disallowed key '{key}'.",
+                    expected=f"One of {sorted(ALLOWED_PRESS_KEYS)}",
+                    error_category="runner",
+                )
+            page.keyboard.press(key)
+            page.wait_for_timeout(200)
+            return _finish("pass", actual=f"Pressed key '{key}'", expected="Key press succeeds")
 
         assert step.locator is not None
         loc = _resolve_locator(page, step.locator)
 
-        if step.action in {"click", "fill", "select", "check", "wait_for"}:
+        if step.action in {"click", "fill", "clear", "select", "check", "press", "wait_for"}:
             cnt = loc.count()
             if cnt == 0:
-                return StepExecutionResult(
-                    step_index=0,
-                    action=step.action,
-                    status="blocked",
+                return _finish(
+                    "blocked",
                     actual=f"Locator matched 0 elements ({step.locator.by}:{step.locator.value}).",
                     expected="1 matching element",
                     error_category="locator",
-                    duration_ms=int((time.monotonic() - t0) * 1000),
                 )
             if cnt > 1:
-                return StepExecutionResult(
-                    step_index=0,
-                    action=step.action,
-                    status="blocked",
+                return _finish(
+                    "blocked",
                     actual=f"Ambiguous locator matched {cnt} elements ({step.locator.by}:{step.locator.value}).",
                     expected="1 unique matching element",
                     error_category="locator",
-                    duration_ms=int((time.monotonic() - t0) * 1000),
                 )
 
             if step.action == "click":
                 loc.click(timeout=timeout)
                 page.wait_for_timeout(200)
             elif step.action == "fill":
-                val = secrets.get(step.secret_ref, "") if step.secret_ref else (step.value or "")
+                val = secrets.get(step.secret_ref, "") if step.secret_ref else (step_value or "")
                 if step.secret_ref and step.secret_ref not in secrets:
-                    return StepExecutionResult(
-                        step_index=0,
-                        action=step.action,
-                        status="blocked",
+                    return _finish(
+                        "blocked",
                         actual=f"Missing secret reference '{step.secret_ref}'.",
                         expected="Resolved secret ref",
                         error_category="runner",
-                        duration_ms=int((time.monotonic() - t0) * 1000),
                     )
                 loc.fill(val, timeout=timeout)
+            elif step.action == "clear":
+                loc.clear(timeout=timeout)
             elif step.action == "select":
-                loc.select_option(step.value or "", timeout=timeout)
+                loc.select_option(step_value or "", timeout=timeout)
             elif step.action == "check":
                 loc.check(timeout=timeout)
+            elif step.action == "press":
+                key = (step_value or "").strip()
+                if key not in ALLOWED_PRESS_KEYS:
+                    return _finish(
+                        "blocked",
+                        actual=f"Disallowed key '{key}'.",
+                        expected=f"One of {sorted(ALLOWED_PRESS_KEYS)}",
+                        error_category="runner",
+                    )
+                loc.press(key, timeout=timeout)
+                page.wait_for_timeout(200)
             elif step.action == "wait_for":
                 loc.wait_for(state="visible", timeout=timeout)
 
-            actual_label = "[REDACTED_SECRET]" if step.secret_ref else (step.value or "ok")
-            return StepExecutionResult(
-                step_index=0,
-                action=step.action,
-                status="pass",
+            actual_label = "[REDACTED_SECRET]" if step.secret_ref else (step_value or "ok")
+            return _finish(
+                "pass",
                 actual=f"Executed {step.action} ({actual_label})",
                 expected="Action succeeds",
-                duration_ms=int((time.monotonic() - t0) * 1000),
+            )
+
+        if step.action == "extract_text":
+            assert step.var_name is not None
+            if is_sensitive_var_name(step.var_name):
+                return _finish(
+                    "blocked",
+                    actual=f"Refused to extract into sensitive variable '{step.var_name}'.",
+                    expected="Non-sensitive variable name",
+                    error_category="runner",
+                )
+            if loc.count() == 0:
+                return _finish(
+                    "blocked",
+                    actual=f"Locator matched 0 elements ({step.locator.by}:{step.locator.value}).",
+                    expected="1 matching element to extract text from",
+                    error_category="locator",
+                )
+            raw_txt = loc.first.inner_text(timeout=timeout).strip()
+            extracted = raw_txt
+            if step.regex:
+                m = re.search(step.regex, raw_txt)
+                if not m:
+                    return _finish(
+                        "fail",
+                        actual=f"Text '{redact_text(raw_txt)[:160]}' did not match regex '{step.regex}'.",
+                        expected=f"Match for regex '{step.regex}'",
+                        error_category="assertion",
+                    )
+                extracted = m.group(1) if m.groups() else m.group(0)
+            if _SECRET_VALUE_RE.search(extracted):
+                return _finish(
+                    "blocked",
+                    actual="Refused to store extracted text that resembles a credential/token.",
+                    expected="Non-sensitive text value",
+                    error_category="runner",
+                )
+            vars_store[step.var_name] = extracted[:500]
+            return _finish(
+                "pass",
+                actual=f"Extracted {{{{vars.{step.var_name}}}}} = '{redact_text(extracted)[:120]}'",
+                expected=f"Capture variable '{step.var_name}'",
             )
 
         if step.action == "assert_visible":
             visible = loc.count() > 0 and loc.first.is_visible()
-            return StepExecutionResult(
-                step_index=0,
-                action=step.action,
-                status="pass" if visible else "fail",
+            return _finish(
+                "pass" if visible else "fail",
                 actual="visible" if visible else "not visible",
                 expected="visible",
                 error_category="" if visible else "assertion",
-                duration_ms=int((time.monotonic() - t0) * 1000),
+            )
+
+        if step.action == "assert_not_visible":
+            if page_load_error or (page.url or "").startswith("about:blank"):
+                return _finish(
+                    "blocked",
+                    actual=f"Cannot run negative visibility assertion because page did not load cleanly ({page_load_error or page.url}).",
+                    expected="Loaded page without element visible",
+                    error_category="network",
+                )
+            with contextlib.suppress(Exception):
+                page.wait_for_load_state("domcontentloaded", timeout=min(timeout, 5000))
+            page.wait_for_timeout(150)
+            visible = loc.count() > 0 and loc.first.is_visible()
+            return _finish(
+                "pass" if not visible else "fail",
+                actual="not visible" if not visible else "visible",
+                expected="not visible",
+                error_category="" if not visible else "assertion",
             )
 
         if step.action == "assert_text":
-            want = step.expected or ""
+            want = step_expected or ""
             actual_txt = loc.first.inner_text(timeout=timeout).strip() if loc.count() > 0 else ""
             ok = want in actual_txt
-            return StepExecutionResult(
-                step_index=0,
-                action=step.action,
-                status="pass" if ok else "fail",
+            return _finish(
+                "pass" if ok else "fail",
                 actual=actual_txt[:240] or "(element missing)",
                 expected=want,
                 error_category="" if ok else "assertion",
-                duration_ms=int((time.monotonic() - t0) * 1000),
+            )
+
+        if step.action == "assert_not_text":
+            if page_load_error or (page.url or "").startswith("about:blank"):
+                return _finish(
+                    "blocked",
+                    actual=f"Cannot run negative text assertion because page did not load cleanly ({page_load_error or page.url}).",
+                    expected=f"Loaded page without text '{step_expected or ''}'",
+                    error_category="network",
+                )
+            with contextlib.suppress(Exception):
+                page.wait_for_load_state("domcontentloaded", timeout=min(timeout, 5000))
+            page.wait_for_timeout(150)
+            want = step_expected or ""
+            if loc.count() == 0:
+                return _finish(
+                    "blocked",
+                    actual=f"Locator matched 0 elements ({step.locator.by}:{step.locator.value}); negative text check requires a present container element.",
+                    expected=f"Present element not containing '{want}'",
+                    error_category="locator",
+                )
+            actual_txt = loc.first.inner_text(timeout=timeout).strip()
+            ok = want not in actual_txt
+            return _finish(
+                "pass" if ok else "fail",
+                actual=actual_txt[:240] or "(empty)",
+                expected=f"Must NOT contain: {want}",
+                error_category="" if ok else "assertion",
             )
 
         if step.action == "assert_count":
             actual_cnt = int(loc.count())
             ok = actual_cnt == int(step.expected_count or 0)
-            return StepExecutionResult(
-                step_index=0,
-                action=step.action,
-                status="pass" if ok else "fail",
+            return _finish(
+                "pass" if ok else "fail",
                 actual=str(actual_cnt),
                 expected=str(step.expected_count),
                 error_category="" if ok else "assertion",
-                duration_ms=int((time.monotonic() - t0) * 1000),
             )
 
         if step.action == "assert_value":
-            want = step.expected or ""
+            want = step_expected or ""
             actual_val = loc.first.input_value(timeout=timeout) if loc.count() > 0 else ""
             ok = actual_val == want
-            return StepExecutionResult(
-                step_index=0,
-                action=step.action,
-                status="pass" if ok else "fail",
+            return _finish(
+                "pass" if ok else "fail",
                 actual=redact_text(actual_val)[:200],
                 expected=want,
                 error_category="" if ok else "assertion",
-                duration_ms=int((time.monotonic() - t0) * 1000),
             )
 
-        return StepExecutionResult(
-            step_index=0,
-            action=step.action,
-            status="blocked",
+        return _finish(
+            "blocked",
             actual=f"Unsupported action '{step.action}'.",
             error_category="runner",
-            duration_ms=int((time.monotonic() - t0) * 1000),
         )
     except PwTimeoutError:
-        return StepExecutionResult(
-            step_index=0,
-            action=step.action,
-            status="blocked",
+        return _finish(
+            "blocked",
             actual=f"Step timed out after {timeout} ms.",
-            expected=step.expected or "",
+            expected=step_expected or "",
             error_category="timeout",
-            duration_ms=int((time.monotonic() - t0) * 1000),
         )
     except Exception as exc:
         err_msg = redact_text(str(exc))[:240]
         cat = "scope" if "ERR_BLOCKED_BY_CLIENT" in err_msg else "runner"
-        return StepExecutionResult(
-            step_index=0,
-            action=step.action,
-            status="blocked",
+        return _finish(
+            "blocked",
             actual=f"Runner error: {err_msg}",
-            expected=step.expected or "",
+            expected=step_expected or "",
             error_category=cat,
-            duration_ms=int((time.monotonic() - t0) * 1000),
         )
 
 
@@ -565,6 +827,36 @@ def run_workflow_plan(
             page.on("popup", lambda popup: popup.close())
             _attach_listeners(page, events)
 
+            response_log: list[dict[str, Any]] = []
+            extracted_vars: dict[str, str] = {}
+            page_state: dict[str, str] = {"load_error": ""}
+            action_resp_cursor = 0
+
+            def _on_wf_response(resp: Any) -> None:
+                with contextlib.suppress(Exception):
+                    req = resp.request
+                    method = str(getattr(req, "method", "GET") or "GET").upper()
+                    res_type = str(getattr(req, "resource_type", "") or "")
+                    status_code = int(resp.status)
+                    entry = {
+                        "method": method,
+                        "url": str(resp.url),
+                        "route": sanitize_route(resp.url),
+                        "status_code": status_code,
+                        "resource_type": res_type,
+                        "timestamp_utc": _utc_now_iso(),
+                    }
+                    if len(response_log) >= 200:
+                        response_log.pop(0)
+                    response_log.append(entry)
+                    if res_type == "document":
+                        if status_code >= 400:
+                            page_state["load_error"] = f"HTTP {status_code} on {entry['route']}"
+                        else:
+                            page_state["load_error"] = ""
+
+            page.on("response", _on_wf_response)
+
             for idx, step in enumerate(plan.steps, start=1):
                 if cancel_check and cancel_check():
                     return WorkflowRunResult(
@@ -585,6 +877,11 @@ def run_workflow_plan(
                         final_title=page.title(),
                     )
 
+                if step.action in {"navigate", "reload", "click", "press"}:
+                    action_resp_cursor = len(response_log)
+                    if step.action in {"navigate", "reload"}:
+                        page_state["load_error"] = ""
+
                 res = _execute_step(
                     page,
                     step,
@@ -593,7 +890,13 @@ def run_workflow_plan(
                     allowed_paths=allowed_paths,
                     default_timeout_ms=step_timeout_ms,
                     secrets=secret_map,
+                    extracted_vars=extracted_vars,
+                    response_log=response_log,
+                    action_resp_cursor=action_resp_cursor,
+                    page_load_error=page_state["load_error"],
                 )
+                if step.action in {"navigate", "reload"} and res.status == "blocked":
+                    page_state["load_error"] = res.actual
                 res.step_index = idx
                 if res.status in {"fail", "blocked"}:
                     try:

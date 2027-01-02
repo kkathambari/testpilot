@@ -231,6 +231,7 @@ def run_read_only_site_crawl(
                             "viewport": f"{viewport[0]}x{viewport[1]}",
                             "text_items": [],
                             "layout": {},
+                            "a11y": {},
                             "screenshot_bytes": b"",
                             "masked_elements_count": 0,
                             "events": [
@@ -288,6 +289,7 @@ def run_read_only_site_crawl(
                         "viewport": f"{viewport[0]}x{viewport[1]}",
                         "text_items": raw_scan.get("text_items") or [],
                         "layout": raw_scan.get("layout") or {},
+                        "a11y": raw_scan.get("a11y") or {},
                         "screenshot_bytes": shot,
                         "masked_elements_count": masked_count,
                         "events": page_events,
